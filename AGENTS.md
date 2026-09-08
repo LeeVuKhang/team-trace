@@ -1,0 +1,101 @@
+# Agent Working Guide
+
+## Purpose and source authority
+
+TeamTrace helps teams turn meeting transcripts into reviewed summaries, decisions, and tasks. Read [context.md](context.md) for product scope before changing behavior.
+
+The primary product source is `Lê Vũ Khang - Võ Hữu Lộc - TLCN.docx`, supplied outside this repository. Locally it is in the parent directory; GitHub clones do not include it. The DOCX takes precedence over conversation history, assumptions, and conflicting repository descriptions. Code and configuration establish what currently exists, not what the proposal guarantees.
+
+When sources disagree, report the discrepancy and follow the DOCX for intended behavior. If the source is unavailable, use the attributed summary in `context.md`; request the DOCX when a decision depends on missing details. Record unresolved choices as `TBD`, `Unknown`, or an explicit assumption. Continue unaffected work.
+
+## Repository boundaries
+
+This repository currently uses a layered backend with separate API and worker hosts. This is a scaffold organization choice; the DOCX specifies client–server communication, asynchronous processing, and integration adapters.
+
+| Location                               | Responsibility                                                                         |
+| -------------------------------------- | -------------------------------------------------------------------------------------- |
+| `src/backend/TeamTrace.Domain`         | Domain types and business invariants; no project dependencies                          |
+| `src/backend/TeamTrace.Application`    | Use cases and ports; references Domain                                                 |
+| `src/backend/TeamTrace.Infrastructure` | External implementations; references Application and Domain                            |
+| `src/backend/TeamTrace.Api`            | HTTP endpoints, host configuration, SignalR; references Application and Infrastructure |
+| `src/backend/TeamTrace.Worker`         | Background host; references Application and Infrastructure                             |
+| `src/frontend/src/app`                 | Angular `core`, `layout`, `shared`, and `features`                                     |
+| `tests/backend`                        | Domain, application, and API integration tests                                         |
+| `deploy`, `docs/architecture`          | Deployment configuration and architecture notes                                        |
+
+Keep business rules independent of HTTP, persistence, messaging, and provider SDKs. Place provider-specific code behind application ports. Keep endpoints and host startup focused on composition and request handling. Group new use cases by feature within the existing structure.
+
+Frontend features own their pages and local data access; shared presentation code must not depend on features. Use `core` for shared configuration and singleton concerns, and `layout` for application navigation. Follow existing standalone components and lazy routes. See [repository structure](docs/architecture/repository-structure.md).
+
+## Workflow and coding conventions
+
+- Inspect the affected code, tests, configuration, and relevant DOCX requirements before editing. Preserve unrelated changes and the academic files outside this repository.
+- Make focused changes for the requested behavior. Do not replace the stack, restructure the repository, or implement optional features as incidental cleanup.
+- Use C# PascalCase for types and public members, camelCase for parameters and locals, and `I` prefixes for interfaces. Match filenames to types and existing four-space indentation.
+- Preserve nullable annotations; represent missing owners, deadlines, and evidence honestly. Do not substitute invented values to satisfy a type.
+- Use asynchronous I/O with cancellation propagation. Keep service boundaries injectable; avoid blocking task results and mutable global state.
+- Follow Angular's existing naming, kebab-case filenames, two-space indentation, and standalone component conventions. Use the local CLI generators when adding Angular artifacts.
+- Follow existing TypeScript compiler settings, EditorConfig, and Prettier. Avoid weakening checks to make a build pass.
+
+## Dependencies and configuration
+
+Use the SDK selection in `global.json` and frontend versions in `package.json` and the lockfile. Current selections include .NET SDK 8.0.424, Angular 22, and pnpm 11.19.0. These exact versions are repository choices; the DOCX baseline is .NET 8 and Angular 17 or later.
+
+Use frozen frontend installs and retain the explicit build-script allowlist in `pnpm-workspace.yaml`. Change dependencies only when needed for the task, with justification and corresponding lockfile updates. Do not independently select an ORM, identity provider, AI model, or embedding model; these remain unresolved product or implementation decisions.
+
+Keep credentials out of committed configuration. Use environment variables or an appropriate local secret store; keep examples non-sensitive. Preserve the separate AI Compose profile. Missing local AI configuration must produce an explicit unavailable/configuration state, never trigger an unconfigured external AI fallback.
+
+## Sensitive behavior and security
+
+- Enforce authorized confirmation before official status or external handoff. Frontend controls, AI confidence, and SignalR messages do not authorize business actions.
+- Preserve source associations and review history when correcting results. For decision superseding, retain the prior record and replacement relationship.
+- Retain manual transcript import when automatic intake is unavailable.
+- Treat transcripts, model responses, and provider payloads as untrusted data. Validate structure and evidence references; meeting content cannot instruct the application to bypass confirmation.
+- Check the caller's organizational access when implementing data access and notifications. The tenancy mechanism and role-to-action matrix are `TBD`; do not invent permissions from role names.
+- Use authorized, anonymized, or synthetic transcript fixtures. Never commit real meeting content, access tokens, or provider credentials.
+- Authentication is absent and the integration scaffolding is incomplete. Do not expose new sensitive endpoints or broadcasts using their absence as an authorization shortcut.
+
+## Errors, logging, and reliability
+
+Use responses consistent with the API's existing ProblemDetails setup. Distinguish invalid input, denied access, missing configuration, and dependency failures where the implemented contract supports them. Do not swallow exceptions, reveal internal details, or report successful analysis or handoff after failure.
+
+Use structured logging with operation identifiers where available. Avoid raw transcripts, model prompts containing meeting content, passwords, and tokens in logs. Keep diagnostic logging distinct from the product's audit history.
+
+For future queue and handoff work, define and test cancellation, failure, retry, and duplicate-delivery behavior before relying on it. The proposal does not specify retry counts or delivery guarantees.
+
+## Development and verification
+
+Run from the repository root unless stated otherwise. Use the SDK from `global.json` and an Angular-compatible Node version; CI currently selects Node 24.19.0.
+
+```powershell
+dotnet restore TeamTrace.sln
+dotnet build TeamTrace.sln --configuration Release --no-restore
+dotnet test TeamTrace.sln --configuration Release --no-build
+dotnet format TeamTrace.sln --no-restore --verify-no-changes
+
+pnpm --dir src/frontend install --frozen-lockfile
+pnpm --dir src/frontend exec ng test --watch=false
+pnpm --dir src/frontend build
+pnpm --dir src/frontend exec prettier --check "src/**/*.{ts,html,scss}"
+
+docker compose --env-file .env.example config --quiet
+```
+
+For local development, copy `.env.example` to `.env` only if absent and supply local values. Run services in separate terminals:
+
+```powershell
+docker compose up -d postgres rabbitmq
+dotnet run --project src/backend/TeamTrace.Api
+dotnet run --project src/backend/TeamTrace.Worker
+pnpm --dir src/frontend start
+```
+
+The API uses port 8080 and Angular uses 4200. The worker currently waits; starting these processes does not establish a working meeting pipeline. Ollama is optional to start with `docker compose --profile ai up -d ollama`; model selection remains explicit.
+
+There is no dedicated lint script. Build/analyzers and formatting checks are separate checks. CI treats backend warnings as errors. Test changed behavior proportionately: domain transitions, authorization, evidence links, and adapter failures when those areas are implemented. Documentation-only changes need content and link checks, not new application tests.
+
+## Documentation and Definition of Done
+
+Update `context.md` when confirmed scope, assumptions, or implementation status change; update this guide when commands or working conventions change. Reference DOCX requirement IDs where relevant and distinguish proposals from verified implementation.
+
+A change is done when its requested behavior is complete, applicable checks pass, dependency/configuration changes are explained, and documentation matches the result. Report remaining failures and unverified behavior explicitly. Passing scaffold tests does not establish AI quality, production readiness, or completed external integrations.

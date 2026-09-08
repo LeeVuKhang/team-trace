@@ -1,0 +1,84 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{8359D5CD-6519-48CD-B00B-B75904CD9EE6}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "backend", "backend", "{D730B86E-B03D-4C93-830F-06249BA6F430}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TeamTrace.Api", "src\backend\TeamTrace.Api\TeamTrace.Api.csproj", "{5AD14A11-4B19-4563-8A36-226E039A80E5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TeamTrace.Domain", "src\backend\TeamTrace.Domain\TeamTrace.Domain.csproj", "{CF097A34-3D46-4EF0-B8BB-9F46337D475C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TeamTrace.Application", "src\backend\TeamTrace.Application\TeamTrace.Application.csproj", "{8F81AAC1-D82A-4618-8775-FF8F1405CB8C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TeamTrace.Infrastructure", "src\backend\TeamTrace.Infrastructure\TeamTrace.Infrastructure.csproj", "{C4D3C561-185B-4891-B9D5-C9C805B26D7B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TeamTrace.Worker", "src\backend\TeamTrace.Worker\TeamTrace.Worker.csproj", "{2E32E679-8905-4C08-8201-244AED63DC00}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{A0CDEEEC-2D82-46DC-882F-A6A86920A608}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "backend", "backend", "{C276B0D6-D75A-4991-969E-AB3F52982528}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TeamTrace.Domain.Tests", "tests\backend\TeamTrace.Domain.Tests\TeamTrace.Domain.Tests.csproj", "{F3ABD9C6-96E7-4771-930C-4BC86B88C52E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TeamTrace.Application.Tests", "tests\backend\TeamTrace.Application.Tests\TeamTrace.Application.Tests.csproj", "{8561A72F-9C22-45C6-959D-7EF6A31454E2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TeamTrace.Api.IntegrationTests", "tests\backend\TeamTrace.Api.IntegrationTests\TeamTrace.Api.IntegrationTests.csproj", "{0FDF80D6-D38C-4DE8-815E-849D562DE5A7}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{5AD14A11-4B19-4563-8A36-226E039A80E5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5AD14A11-4B19-4563-8A36-226E039A80E5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5AD14A11-4B19-4563-8A36-226E039A80E5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5AD14A11-4B19-4563-8A36-226E039A80E5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CF097A34-3D46-4EF0-B8BB-9F46337D475C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CF097A34-3D46-4EF0-B8BB-9F46337D475C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CF097A34-3D46-4EF0-B8BB-9F46337D475C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CF097A34-3D46-4EF0-B8BB-9F46337D475C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8F81AAC1-D82A-4618-8775-FF8F1405CB8C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8F81AAC1-D82A-4618-8775-FF8F1405CB8C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8F81AAC1-D82A-4618-8775-FF8F1405CB8C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8F81AAC1-D82A-4618-8775-FF8F1405CB8C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C4D3C561-185B-4891-B9D5-C9C805B26D7B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C4D3C561-185B-4891-B9D5-C9C805B26D7B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C4D3C561-185B-4891-B9D5-C9C805B26D7B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C4D3C561-185B-4891-B9D5-C9C805B26D7B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2E32E679-8905-4C08-8201-244AED63DC00}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2E32E679-8905-4C08-8201-244AED63DC00}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2E32E679-8905-4C08-8201-244AED63DC00}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2E32E679-8905-4C08-8201-244AED63DC00}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F3ABD9C6-96E7-4771-930C-4BC86B88C52E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F3ABD9C6-96E7-4771-930C-4BC86B88C52E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F3ABD9C6-96E7-4771-930C-4BC86B88C52E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F3ABD9C6-96E7-4771-930C-4BC86B88C52E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8561A72F-9C22-45C6-959D-7EF6A31454E2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8561A72F-9C22-45C6-959D-7EF6A31454E2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8561A72F-9C22-45C6-959D-7EF6A31454E2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8561A72F-9C22-45C6-959D-7EF6A31454E2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0FDF80D6-D38C-4DE8-815E-849D562DE5A7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0FDF80D6-D38C-4DE8-815E-849D562DE5A7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0FDF80D6-D38C-4DE8-815E-849D562DE5A7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0FDF80D6-D38C-4DE8-815E-849D562DE5A7}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{D730B86E-B03D-4C93-830F-06249BA6F430} = {8359D5CD-6519-48CD-B00B-B75904CD9EE6}
+		{5AD14A11-4B19-4563-8A36-226E039A80E5} = {D730B86E-B03D-4C93-830F-06249BA6F430}
+		{CF097A34-3D46-4EF0-B8BB-9F46337D475C} = {D730B86E-B03D-4C93-830F-06249BA6F430}
+		{8F81AAC1-D82A-4618-8775-FF8F1405CB8C} = {D730B86E-B03D-4C93-830F-06249BA6F430}
+		{C4D3C561-185B-4891-B9D5-C9C805B26D7B} = {D730B86E-B03D-4C93-830F-06249BA6F430}
+		{2E32E679-8905-4C08-8201-244AED63DC00} = {D730B86E-B03D-4C93-830F-06249BA6F430}
+		{C276B0D6-D75A-4991-969E-AB3F52982528} = {A0CDEEEC-2D82-46DC-882F-A6A86920A608}
+		{F3ABD9C6-96E7-4771-930C-4BC86B88C52E} = {C276B0D6-D75A-4991-969E-AB3F52982528}
+		{8561A72F-9C22-45C6-959D-7EF6A31454E2} = {C276B0D6-D75A-4991-969E-AB3F52982528}
+		{0FDF80D6-D38C-4DE8-815E-849D562DE5A7} = {C276B0D6-D75A-4991-969E-AB3F52982528}
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,10 @@
+@TeamTrace_ApiUrl = http://localhost:8080
+
+GET {{TeamTrace_ApiUrl}}/health
+Accept: application/json
+
+###
+
+GET {{TeamTrace_ApiUrl}}/api/system/info
+Accept: application/json
+

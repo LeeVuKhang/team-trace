@@ -1,0 +1,19 @@
+<header class="app-header">
+  <a class="brand" routerLink="/dashboard" aria-label="TeamTrace dashboard">
+    <span class="brand-mark" aria-hidden="true">TT</span>
+    <span>
+      <strong>TeamTrace</strong>
+      <small>Decision evidence workspace</small>
+    </span>
+  </a>
+
+  <nav aria-label="Primary navigation">
+    @for (item of navigation; track item.path) {
+      <a [routerLink]="item.path" routerLinkActive="active">{{ item.label }}</a>
+    }
+  </nav>
+</header>
+
+<main>
+  <router-outlet />
+</main>

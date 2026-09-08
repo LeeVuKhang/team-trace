@@ -1,0 +1,34 @@
+# Local agent and editor state
+.agents/
+.codex/
+.idea/
+.vscode/
+.vs/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+secrets/
+
+# .NET
+**/bin/
+**/obj/
+**/TestResults/
+*.user
+*.suo
+
+# Angular / Node.js
+**/node_modules/
+**/dist/
+**/.angular/
+**/coverage/
+*.tsbuildinfo
+
+# Logs and temporary files
+*.log
+~$*.docx
+.DS_Store
+Thumbs.db
+
