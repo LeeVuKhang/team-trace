@@ -1,16 +1,14 @@
 # Agent Working Guide
 
-## Purpose and source authority
+## Purpose and working assumptions
 
 TeamTrace helps teams turn meeting transcripts into reviewed summaries, decisions, and tasks. Read [context.md](context.md) for product scope before changing behavior.
 
-The primary product source is `Lê Vũ Khang - Võ Hữu Lộc - TLCN.docx`, supplied outside this repository. Locally it is in the parent directory; GitHub clones do not include it. The DOCX takes precedence over conversation history, assumptions, and conflicting repository descriptions. Code and configuration establish what currently exists, not what the proposal guarantees.
-
-When sources disagree, report the discrepancy and follow the DOCX for intended behavior. If the source is unavailable, use the attributed summary in `context.md`; request the DOCX when a decision depends on missing details. Record unresolved choices as `TBD`, `Unknown`, or an explicit assumption. Continue unaffected work.
+Distinguish intended product behavior from current implementation. Code and configuration establish what currently exists; placeholders do not establish completed capabilities. Report inconsistencies before changing requirements. Record unresolved choices as `TBD`, `Unknown`, or an explicit assumption, and ask for clarification when a missing decision affects correctness or scope. Continue unaffected work.
 
 ## Repository boundaries
 
-This repository currently uses a layered backend with separate API and worker hosts. This is a scaffold organization choice; the DOCX specifies client–server communication, asynchronous processing, and integration adapters.
+This repository currently uses a layered backend with separate API and worker hosts. This is a scaffold organization choice supporting client–server communication, asynchronous processing, and integration adapters, not a mandatory product architecture.
 
 | Location                               | Responsibility                                                                         |
 | -------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -29,7 +27,7 @@ Frontend features own their pages and local data access; shared presentation cod
 
 ## Workflow and coding conventions
 
-- Inspect the affected code, tests, configuration, and relevant DOCX requirements before editing. Preserve unrelated changes and the academic files outside this repository.
+- Inspect the affected code, tests, configuration, and relevant requirements before editing. Preserve unrelated changes and files outside this repository.
 - Make focused changes for the requested behavior. Do not replace the stack, restructure the repository, or implement optional features as incidental cleanup.
 - Use C# PascalCase for types and public members, camelCase for parameters and locals, and `I` prefixes for interfaces. Match filenames to types and existing four-space indentation.
 - Preserve nullable annotations; represent missing owners, deadlines, and evidence honestly. Do not substitute invented values to satisfy a type.
@@ -39,7 +37,7 @@ Frontend features own their pages and local data access; shared presentation cod
 
 ## Dependencies and configuration
 
-Use the SDK selection in `global.json` and frontend versions in `package.json` and the lockfile. Current selections include .NET SDK 8.0.424, Angular 22, and pnpm 11.19.0. These exact versions are repository choices; the DOCX baseline is .NET 8 and Angular 17 or later.
+Use the SDK selection in `global.json` and frontend versions in `package.json` and the lockfile. Current selections include .NET SDK 8.0.424, Angular 22, and pnpm 11.19.0. These exact versions are repository choices; the product baseline is .NET 8 and Angular 17 or later.
 
 Use frozen frontend installs and retain the explicit build-script allowlist in `pnpm-workspace.yaml`. Change dependencies only when needed for the task, with justification and corresponding lockfile updates. Do not independently select an ORM, identity provider, AI model, or embedding model; these remain unresolved product or implementation decisions.
 
@@ -61,7 +59,7 @@ Use responses consistent with the API's existing ProblemDetails setup. Distingui
 
 Use structured logging with operation identifiers where available. Avoid raw transcripts, model prompts containing meeting content, passwords, and tokens in logs. Keep diagnostic logging distinct from the product's audit history.
 
-For future queue and handoff work, define and test cancellation, failure, retry, and duplicate-delivery behavior before relying on it. The proposal does not specify retry counts or delivery guarantees.
+For future queue and handoff work, define and test cancellation, failure, retry, and duplicate-delivery behavior before relying on it. Retry counts and delivery guarantees remain `TBD`.
 
 ## Development and verification
 
@@ -96,6 +94,6 @@ There is no dedicated lint script. Build/analyzers and formatting checks are sep
 
 ## Documentation and Definition of Done
 
-Update `context.md` when confirmed scope, assumptions, or implementation status change; update this guide when commands or working conventions change. Reference DOCX requirement IDs where relevant and distinguish proposals from verified implementation.
+Update `context.md` when confirmed scope, assumptions, or implementation status change; update this guide when commands or working conventions change. Reference requirement IDs where relevant and distinguish intended behavior from verified implementation.
 
 A change is done when its requested behavior is complete, applicable checks pass, dependency/configuration changes are explained, and documentation matches the result. Report remaining failures and unverified behavior explicitly. Passing scaffold tests does not establish AI quality, production readiness, or completed external integrations.

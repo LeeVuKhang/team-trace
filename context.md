@@ -1,12 +1,6 @@
 # TeamTrace Project Context
 
-## Source and interpretation
-
-Primary source: `Lê Vũ Khang - Võ Hữu Lộc - TLCN.docx`, the September 2026 proposal _AI-Assisted Meeting Analysis and Task Management Platform with Multi-Tenant SaaS Integration_, reviewed on 2026-09-08.
-
-References use Part I §§2–3, Part II Chapter 1 §1.2 (FR-01–FR-11; NFR-01–NFR-09), Chapter 2 §§2.1–2.4, and the abbreviation table. The DOCX remains outside this repository and is unavailable in GitHub clones.
-
-The DOCX governs product intent; repository observations below describe implementation separately. See [AGENTS.md](AGENTS.md) for development instructions.
+This document summarizes intended product behavior; the current repository status is described separately below. See [AGENTS.md](AGENTS.md) for development instructions.
 
 ## Purpose and actors
 
@@ -14,7 +8,7 @@ TeamTrace reduces the effort of reviewing long meetings and identifying actionab
 
 It proposes summaries/tasks from transcripts and supports authorized evidence review, correction, and confirmation. It complements meeting platforms and project-management tools; execution remains in the destination system.
 
-The proposal names organizational roles Owner, Manager, Member, and Viewer. Authorized reviewers inspect evidence and accept, correct, or reject drafts. Task owners are accountable for confirmed commitments. Permissions, membership, and tenant isolation are `TBD`.
+Planned organizational roles are Owner, Manager, Member, and Viewer. Authorized reviewers inspect evidence and accept, correct, or reject drafts. Task owners are accountable for confirmed commitments. Permissions, membership, and tenant isolation are `TBD`.
 
 ## Functional scope
 
@@ -27,13 +21,13 @@ The proposal names organizational roles Owner, Manager, Member, and Viewer. Auth
 | FR-09–FR-10  | Transfer confirmed tasks through configured destinations, retain external references where available, and record proposals, corrections, reviews, and integration actions chronologically. |
 | FR-11        | As a secondary capability, maintain a Decision Ledger and preserve earlier decisions with superseding relationships.                                                                       |
 
-Part I §§3.1 and 3.5 prioritize the complete transcript-to-reviewed-task workflow. Complex governance, conflict resolution, workload management, extensive analytics, and broad integration coverage are secondary. Whisper transcription is optional; RAG-based decision search and conflict support are extensions.
+The complete transcript-to-reviewed-task workflow is the priority. Complex governance, conflict resolution, workload management, extensive analytics, and broad integration coverage are secondary. Whisper transcription is optional; RAG-based decision search and conflict support are extensions.
 
 A full conferencing system or replacement project-management platform is outside scope. Teams is a potential source, Jira a potential destination, and Slack another possible provider. Completion depends on APIs, time, and priorities.
 
 ## Architecture and workflow
 
-Chapter 2 §2.1 specifies client–server communication, asynchronous analysis, and integration adapters.
+The intended design uses client–server communication, asynchronous analysis, and integration adapters.
 
 1. A user uploads a supported transcript, or a configured integration supplies meeting data.
 2. The backend coordinates processing through RabbitMQ.
@@ -57,7 +51,7 @@ SignalR complements API communication with notifications; notifications do not r
 | Docker and Docker Compose | Baseline on-premise deployment                                                     |
 | Whisper, optional         | Local audio transcription                                                          |
 
-The DOCX does not select EF Core, a particular language model, or a microservice topology.
+No specific ORM or language model is selected; a microservice topology is not a requirement.
 
 ## Non-functional requirements and constraints
 
@@ -68,7 +62,7 @@ The DOCX does not select EF Core, a particular language model, or a microservice
 
 AI may misinterpret Vietnamese names, speakers, implicit responsibilities, and deadlines. Representative, anonymized, or mock transcripts may be needed because enterprise data access is limited. Evaluate summaries, extraction, human review, and integration reliability; numerical success thresholds are unspecified.
 
-Despite the title's multi-tenant SaaS wording, SaaS is an optional direction. The body emphasizes on-premise processing and does not define a tenancy implementation.
+On-premise processing is the baseline; SaaS is an optional direction. The tenancy implementation remains `TBD`.
 
 ## Domain terminology
 
