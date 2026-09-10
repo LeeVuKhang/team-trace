@@ -77,11 +77,13 @@ Vector similarity is not proof of correctness or conflict and cannot authorize a
 
 ## Current repository status
 
-Snapshot: 2026-09-08. The layered .NET 8 scaffold has API and worker hosts. Angular 22 provides a shell and lazy dashboard, meetings, and review pages. These are scaffold choices.
+Snapshot: 2026-09-08. The layered .NET 8 scaffold has API and worker hosts. Angular 22 provides a responsive landing and account-flow preview plus lazy sample-workspace pages for Home, meetings, transcript preview, evidence review, confirmed tasks, and handoff preview.
 
 The API has health/system endpoints and an empty SignalR hub. The worker waits without consuming messages. A sample domain object supports Draft, Confirmed, and Rejected states. Application defines adapter ports; Infrastructure provides options and placement notes. Compose describes supporting services.
 
-The end-to-end workflow is incomplete: authentication, organizational authorization, persistence, intake, queue consumption, inference, real notifications, audit storage, and external handoff are not implemented. Tests cover scaffold/domain behavior and system endpoints, not AI quality or complete integrations.
+The Angular experience uses synthetic meeting evidence and browser-session state to demonstrate the intended review boundary. Account forms send and store no credentials; transcript upload only previews local text; handoff copies confirmed sample records and sends nothing to Jira.
+
+The end-to-end workflow is incomplete: real authentication, organizational authorization, backend persistence and intake, queue consumption, inference, notifications, audit storage, and external handoff are not implemented. Tests cover scaffold/domain behavior and sample UI state, not AI quality or complete integrations.
 
 ## Unresolved decisions
 
