@@ -1,19 +1,100 @@
-<header class="app-header">
-  <a class="brand" routerLink="/dashboard" aria-label="TeamTrace dashboard">
-    <span class="brand-mark" aria-hidden="true">TT</span>
-    <span>
-      <strong>TeamTrace</strong>
-      <small>Decision evidence workspace</small>
-    </span>
-  </a>
+<div class="layout" [class.menu-open]="menuOpen()">
+  <aside
+    #sidebar
+    class="sidebar"
+    id="navigation"
+    [attr.aria-hidden]="mobile() && !menuOpen() ? 'true' : null"
+    [attr.inert]="mobile() && !menuOpen() ? '' : null"
+  >
+    <a class="brand" routerLink="/home" aria-label="TeamTrace home" (click)="closeMenu()">
+      <svg class="brand-mark" viewBox="0 0 34 36" fill="none" aria-hidden="true">
+        <path
+          d="M6 7h20M16 7v22M16 17h9"
+          stroke="currentColor"
+          stroke-width="4"
+          stroke-linecap="round"
+        />
+        <circle cx="6" cy="7" r="4" fill="currentColor" />
+        <circle cx="26" cy="7" r="4" fill="currentColor" />
+        <circle cx="16" cy="29" r="4" fill="currentColor" />
+        <circle cx="26" cy="17" r="3.5" fill="#8aaa93" />
+      </svg>
+      <span>teamtrace</span>
+    </a>
 
-  <nav aria-label="Primary navigation">
-    @for (item of navigation; track item.path) {
-      <a [routerLink]="item.path" routerLinkActive="active">{{ item.label }}</a>
-    }
-  </nav>
-</header>
+    <p class="workspace-label">Workspace</p>
+    <div class="workspace-name"><span class="workspace-monogram">TT</span>Product team</div>
 
-<main>
-  <router-outlet />
-</main>
+    <nav class="nav" aria-label="Main navigation">
+      @for (item of navigation(); track item.path) {
+        <a
+          class="nav-link"
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: item.path === '/home' }"
+          (click)="closeMenu()"
+        >
+          <app-icon [name]="item.icon" />
+          <span>{{ item.label }}</span>
+          @if (item.count) {
+            <span class="nav-count" [attr.aria-label]="item.count + ' meetings awaiting review'">
+              {{ item.count }}
+            </span>
+          }
+        </a>
+      }
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="sidebar-note">
+        <app-icon name="link" />
+        <p>From a conversation.<br />To a shared understanding.</p>
+      </div>
+      <div class="profile">
+        <span class="avatar">VK</span>
+        <div><strong>Vu Khang</strong><small>Workspace member</small></div>
+      </div>
+    </div>
+  </aside>
+
+  <button
+    class="menu-scrim"
+    type="button"
+    aria-label="Close navigation"
+    tabindex="-1"
+    (click)="closeMenu(true)"
+  ></button>
+
+  <div class="shell" [attr.inert]="mobile() && menuOpen() ? '' : null">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button
+          #menuButton
+          class="mobile-menu"
+          type="button"
+          [attr.aria-expanded]="menuOpen()"
+          aria-controls="navigation"
+          [attr.aria-label]="menuOpen() ? 'Close navigation' : 'Open navigation'"
+          (click)="toggleMenu()"
+        >
+          <app-icon name="menu" />
+        </button>
+        <div class="breadcrumb">
+          Workspace <span>/</span> <b>{{ pageLabel() }}</b>
+        </div>
+      </div>
+      <span class="demo-note">Sample workspace</span>
+    </header>
+
+    <main class="main" id="main" tabindex="-1">
+      <router-outlet />
+      <footer class="page-footer">
+        <span class="footer-message">
+          <app-icon name="shield" />
+          Your team decides. TeamTrace keeps the trace.
+        </span>
+        <span>Clarity, together.</span>
+      </footer>
+    </main>
+  </div>
+</div>

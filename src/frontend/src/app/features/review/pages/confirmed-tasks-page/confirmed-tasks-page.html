@@ -1,0 +1,52 @@
+<header class="action-heading">
+  <div class="page-intro">
+    <h1>Confirmed outcomes</h1>
+    <p>Human-reviewed outcomes, with their evidence intact.</p>
+  </div>
+  @if (workspace.records().length) {
+    <a class="primary" routerLink="/handoff">Preview handoff <app-icon name="arrow" /></a>
+  }
+</header>
+@if (workspace.confirmedOutcomes().length) {
+  <div class="page-list">
+    @for (record of workspace.confirmedOutcomes(); track record.id) {
+      <details>
+        <summary>
+          <span class="confirmation-mark"><app-icon name="check" /></span>
+          <span class="row-content">
+            <strong
+              >{{
+                record.kind === 'summary'
+                  ? 'Summary: '
+                  : record.kind === 'decision'
+                    ? 'Decision: '
+                    : ''
+              }}{{ record.title }}</strong
+            >
+            @if (record.kind === 'task') {
+              <small
+                >{{ record.owner || 'Owner not stated' }} ·
+                {{ record.due ? 'Due ' + formatDueDate(record.due) : 'No deadline stated' }}</small
+              >
+            } @else {
+              <small>{{ record.speaker }} &middot; {{ record.timestamp }}</small>
+            }
+          </span>
+          <app-icon name="chevron" />
+        </summary>
+        <div class="record-body">
+          <p>{{ record.meeting }} · {{ record.speaker }} · {{ record.timestamp }}</p>
+          <blockquote>“{{ record.quote }}”</blockquote>
+          <p>Confirmed by {{ record.reviewer }} · {{ record.when }}</p>
+        </div>
+      </details>
+    }
+  </div>
+} @else {
+  <section class="large-empty">
+    <app-icon name="checkCircle" />
+    <h2>No confirmed outcomes yet.</h2>
+    <p>Review source evidence to create the first official outcome.</p>
+    <a class="primary" routerLink="/review">Open review inbox <app-icon name="arrow" /></a>
+  </section>
+}

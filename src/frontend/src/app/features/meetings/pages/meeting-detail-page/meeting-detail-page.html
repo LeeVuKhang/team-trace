@@ -1,0 +1,74 @@
+<a class="text-link back-link" routerLink="/meetings"><app-icon name="back" /> Back to meetings</a>
+
+@if (meeting(); as currentMeeting) {
+  <header class="action-heading">
+    <div class="page-intro">
+      <p class="eyebrow">Meeting record</p>
+      <h1>{{ currentMeeting.title }}</h1>
+      <p>
+        {{ currentMeeting.date }} &middot; {{ currentMeeting.time }} &middot;
+        {{ currentMeeting.duration }}
+      </p>
+    </div>
+    @if (pendingCount()) {
+      <a class="primary" [routerLink]="['/review', currentMeeting.id]">
+        Review {{ pendingCount() }} outcomes <app-icon name="arrow" />
+      </a>
+    } @else if (confirmedTaskCount()) {
+      <a class="primary" [routerLink]="['/handoff', currentMeeting.id]">
+        Prepare handoff <app-icon name="arrow" />
+      </a>
+    } @else {
+      <a class="primary" routerLink="/confirmed"
+        >View confirmed outcomes <app-icon name="arrow"
+      /></a>
+    }
+  </header>
+
+  <section class="meeting-summary" aria-labelledby="meeting-summary-title">
+    <div>
+      <p class="section-label" id="meeting-summary-title">Conversation summary</p>
+      <p>{{ currentMeeting.summary }}</p>
+    </div>
+    <a class="text-link" [routerLink]="['/meetings', currentMeeting.id, 'transcript']">
+      Read source transcript <app-icon name="chevron" />
+    </a>
+  </section>
+
+  <section class="outcomes" aria-labelledby="outcomes-title">
+    <div class="section-heading">
+      <div>
+        <p class="section-label">AI proposals</p>
+        <h2 id="outcomes-title">Meeting outcomes</h2>
+      </div>
+      <span>{{ outcomes().length }} total</span>
+    </div>
+    <div class="outcome-list">
+      @for (outcome of outcomes(); track outcome.id) {
+        <app-outcome-card [meetingId]="currentMeeting.id" [outcome]="outcome" />
+      }
+    </div>
+  </section>
+} @else if (imported(); as transcript) {
+  <header class="action-heading">
+    <div class="page-intro">
+      <p class="eyebrow">Imported transcript</p>
+      <h1>{{ transcript.name }}</h1>
+      <p>Original text is ready to inspect. No AI analysis has run.</p>
+    </div>
+    <a class="primary" [routerLink]="['/meetings', transcript.id, 'transcript']">
+      Read transcript <app-icon name="arrow" />
+    </a>
+  </header>
+  <section class="meeting-summary">
+    <p>This sample keeps the uploaded text only for the current browser session.</p>
+  </section>
+} @else {
+  <header class="page-intro">
+    <h1>Meeting not found</h1>
+    <p>This meeting is not available in the sample workspace.</p>
+  </header>
+  <a class="primary missing-action" routerLink="/meetings"
+    >Return to meetings <app-icon name="arrow"
+  /></a>
+}

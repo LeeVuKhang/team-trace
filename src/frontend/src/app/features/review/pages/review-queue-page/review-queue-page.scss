@@ -1,24 +1,105 @@
-.eyebrow {
-  color: #087f5b;
-  font-size: 0.8rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+:host {
+  display: block;
 }
-
-h1 {
-  margin-top: 0;
+.page-intro h1 {
+  margin: 0;
+  font-size: 31px;
 }
-
-.empty-state {
-  margin-top: 2rem;
-  padding: 2rem;
-  border: 1px dashed #aab5c7;
-  border-radius: 0.9rem;
-  background: #ffffff;
+.page-intro p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 14px;
 }
-
-.empty-state p {
-  margin-bottom: 0;
-  color: #657187;
+.page-intro + .primary {
+  margin-top: 24px;
+}
+.page-list {
+  margin-top: 24px;
+  padding: 10px 25px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+}
+.meeting-row {
+  display: flex;
+  min-height: 78px;
+  align-items: center;
+  gap: 13px;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+}
+.meeting-row:last-child {
+  border: 0;
+}
+.meeting-icon {
+  display: grid;
+  width: 39px;
+  height: 42px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--wash);
+  color: var(--teal);
+}
+.row-content {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.row-content strong {
+  font-size: 14px;
+}
+.row-content small,
+.row-trailing {
+  color: var(--muted);
+  font-size: 11px;
+}
+.row-trailing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.row-trailing app-icon {
+  width: 14px;
+  height: 14px;
+}
+.large-empty {
+  margin-top: 25px;
+  padding: 50px 32px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--wash);
+  text-align: center;
+}
+.large-empty > app-icon {
+  width: 35px;
+  height: 35px;
+  margin: 0 auto 20px;
+  color: var(--teal);
+}
+.large-empty h2 {
+  margin: 0;
+  font-size: 27px;
+}
+.large-empty p {
+  max-width: 470px;
+  margin: 12px auto 25px;
+  color: var(--muted);
+}
+@media (max-width: 520px) {
+  .page-intro h1 {
+    font-size: 25px;
+  }
+  .page-list {
+    padding: 5px 18px;
+  }
+  .meeting-row {
+    gap: 10px;
+  }
+  .large-empty {
+    padding: 35px 22px;
+  }
 }

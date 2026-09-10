@@ -1,0 +1,178 @@
+<div class="public-page">
+  <header class="public-header public-container">
+    <a class="brand" routerLink="/" aria-label="TeamTrace landing page">
+      <svg class="brand-mark" viewBox="0 0 34 36" fill="none" aria-hidden="true">
+        <path
+          d="M6 7h20M16 7v22M16 17h9"
+          stroke="currentColor"
+          stroke-width="4"
+          stroke-linecap="round"
+        />
+        <circle cx="6" cy="7" r="4" fill="currentColor" />
+        <circle cx="26" cy="7" r="4" fill="currentColor" />
+        <circle cx="16" cy="29" r="4" fill="currentColor" />
+        <circle cx="26" cy="17" r="3.5" fill="#8aaa93" />
+      </svg>
+      <span>teamtrace</span>
+    </a>
+    <nav class="public-nav" aria-label="Main navigation">
+      <a routerLink="/" fragment="how-it-works">How it works</a>
+      <a routerLink="/" fragment="why-teamtrace">Why TeamTrace</a>
+      <a class="nav-signin" routerLink="/login">Sign in <app-icon name="arrow" /></a>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1" class="public-container">
+    <section class="landing-hero" aria-labelledby="page-title">
+      <div class="landing-copy">
+        <p class="eyebrow"><span></span>A little less ambiguity. A lot more clarity.</p>
+        <h1 id="page-title">From conversation to <em>clear next steps.</em></h1>
+        <p class="landing-description">
+          Turn meeting transcripts into proposed tasks. Review the evidence, confirm what matters,
+          and give your team a shared way forward.
+        </p>
+        <a class="primary" routerLink="/signup">Get started <app-icon name="arrow" /></a>
+        <p class="hero-footnote"><app-icon name="shield" /> AI proposes. Your team decides.</p>
+      </div>
+
+      <div class="landing-visual">
+        <span class="visual-ground" aria-hidden="true"></span>
+        <span class="visual-orbit" aria-hidden="true"></span>
+        <div class="demo-window" aria-label="Illustration of a task linked to meeting evidence">
+          <div class="demo-window-bar">
+            <span><app-icon name="meeting" /> Your meeting, connected.</span>
+            <span>Illustrative workspace</span>
+          </div>
+          <div class="demo-window-content">
+            <div class="demo-meeting-heading">
+              <span class="meeting-icon"><app-icon name="meeting" /></span>
+              <div>
+                <h2>Sprint 12 planning</h2>
+                <p>One conversation. A shared next step.</p>
+              </div>
+            </div>
+            <div class="landing-evidence">
+              <div class="quote-byline">
+                <span class="initials">LN</span><span>Linh Nguyen</span><time>14:32</time>
+              </div>
+              <blockquote>
+                “I’ll share the <mark>updated onboarding flow</mark> with the team
+                <mark>by Thursday</mark>, so engineering can pick it up next sprint.”
+              </blockquote>
+            </div>
+            <div class="landing-connector"><app-icon name="link" /> The source stays connected</div>
+            <div class="landing-task">
+              <div class="landing-task-label">
+                <span>Action item</span>
+                <span class="landing-status"><app-icon name="check" /> Human-confirmed</span>
+              </div>
+              <h3>Share the updated onboarding flow</h3>
+              <div class="task-preview-footer">
+                <span><app-icon name="user" /> Linh Nguyen</span>
+                <span><app-icon name="calendar" /> Thu, Sep 10</span>
+              </div>
+            </div>
+          </div>
+          <div class="demo-window-bottom">
+            <app-icon name="shield" /> Reviewed by Khang · Ready for the next step
+          </div>
+        </div>
+        <p class="visual-caption">
+          <app-icon name="link" /> Conversation → Evidence → Confirmed task
+        </p>
+      </div>
+    </section>
+
+    <div class="principles-strip" aria-label="Core principles">
+      <span><app-icon name="meeting" /> Start with the conversation</span>
+      <span><app-icon name="user" /> Keep a person in the loop</span>
+      <span><app-icon name="link" /> Keep every task traceable</span>
+    </div>
+
+    <section class="how-section" id="how-it-works" tabindex="-1" aria-labelledby="how-title">
+      <p class="section-kicker">A simple path forward</p>
+      <h2 class="public-section-title" id="how-title">Three steps. Nothing left to guess.</h2>
+      <p class="public-section-desc">
+        A focused path from what was discussed to what your team has actually agreed to do.
+      </p>
+      <div class="how-grid">
+        <article>
+          <div class="step-number"><span>01 / BRING IT IN</span><app-icon name="meeting" /></div>
+          <h3>Start with your transcript.</h3>
+          <p>Bring in the meeting conversation. Keep the original words and speaker context.</p>
+        </article>
+        <article>
+          <div class="step-number"><span>02 / MAKE IT CLEAR</span><app-icon name="user" /></div>
+          <h3>Review the proposed tasks.</h3>
+          <p>
+            Check each task against its source. Adjust the details or reject an inaccurate draft.
+          </p>
+        </article>
+        <article>
+          <div class="step-number">
+            <span>03 / MOVE IT FORWARD</span><app-icon name="checkCircle" />
+          </div>
+          <h3>Confirm the next step.</h3>
+          <p>Turn reviewed drafts into confirmed tasks, ready for a separate handoff.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="why-section" id="why-teamtrace" tabindex="-1" aria-labelledby="why-title">
+      <div>
+        <p class="section-kicker">Clarity you can trace</p>
+        <h2 class="public-section-title" id="why-title">
+          More than a note. A reason behind every next step.
+        </h2>
+      </div>
+      <div class="why-points">
+        <article>
+          <app-icon name="link" />
+          <div>
+            <h3>The evidence is always close.</h3>
+            <p>
+              See the original conversation behind a task, with speaker and timestamp when
+              available.
+            </p>
+          </div>
+        </article>
+        <article>
+          <app-icon name="shield" />
+          <div>
+            <h3>Your review makes it official.</h3>
+            <p>A generated task stays a draft until a person confirms it.</p>
+          </div>
+        </article>
+        <article>
+          <app-icon name="arrow" />
+          <div>
+            <h3>A bridge between your tools.</h3>
+            <p>Keep meetings in your source platform and execution in your work-management tool.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="public-footer public-container">
+    <div>
+      <a class="brand" routerLink="/" aria-label="TeamTrace landing page">
+        <svg class="brand-mark" viewBox="0 0 34 36" fill="none" aria-hidden="true">
+          <path
+            d="M6 7h20M16 7v22M16 17h9"
+            stroke="currentColor"
+            stroke-width="4"
+            stroke-linecap="round"
+          />
+          <circle cx="6" cy="7" r="4" fill="currentColor" />
+          <circle cx="26" cy="7" r="4" fill="currentColor" />
+          <circle cx="16" cy="29" r="4" fill="currentColor" />
+          <circle cx="26" cy="17" r="3.5" fill="#8aaa93" />
+        </svg>
+        <span>teamtrace</span>
+      </a>
+      <span>Clarity, together.</span>
+    </div>
+    <span>Interactive design preview · 2026</span>
+  </footer>
+</div>

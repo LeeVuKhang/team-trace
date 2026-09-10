@@ -1,23 +1,143 @@
-<section class="hero">
-  <p class="eyebrow">Repository foundation ready</p>
-  <h1>Trace every meeting outcome back to its evidence.</h1>
-  <p>
-    TeamTrace keeps AI-generated summaries and tasks in draft until an authorized reviewer confirms
-    them.
-  </p>
-</section>
+<header class="page-intro">
+  <div>
+    <h1>Good afternoon, Khang</h1>
+    <p>
+      @if (workspace.pendingMeetings().length === 1) {
+        One meeting is ready for your review. Let’s start with the next one.
+      } @else if (workspace.pendingMeetings().length > 1) {
+        {{ workspace.pendingMeetings().length }} meetings are ready for your review. Let’s start
+        with the next one.
+      } @else {
+        Your reviews are up to date. Everything has a clear next step.
+      }
+    </p>
+  </div>
+  <p class="date"><app-icon name="calendar" /> Tuesday, September 8</p>
+</header>
 
-<section class="status-grid" aria-label="Initial platform areas">
-  <article>
-    <strong>Transcript intake</strong>
-    <span>Manual upload is the baseline path.</span>
-  </article>
-  <article>
-    <strong>Human review</strong>
-    <span>Drafts remain separate from official outcomes.</span>
-  </article>
-  <article>
-    <strong>Confirmed handoff</strong>
-    <span>Provider adapters stay outside core rules.</span>
-  </article>
-</section>
+@if (nextMeeting(); as next) {
+  <section class="focus-card" aria-labelledby="next-title">
+    <div class="focus-copy">
+      <p class="eyebrow"><span></span>Your next step</p>
+      <h2 id="next-title">{{ next.title }}</h2>
+      <p class="focus-description">
+        {{ pendingCount(next) }} proposed {{ pendingCount(next) === 1 ? 'outcome' : 'outcomes' }},
+        with the conversation behind each one. Ready for your review.
+      </p>
+      <div class="meeting-meta">
+        <app-icon name="meeting" />
+        <span>{{ next.source }}</span
+        ><i></i><span>{{ next.duration }}</span
+        ><i></i>
+        <span>{{ next.participants }} people</span>
+      </div>
+      <a class="primary" [routerLink]="['/review', next.id]">
+        Review meeting <app-icon name="arrow" />
+      </a>
+      <p class="cta-helper"><app-icon name="clock" /> One task at a time. You make the call.</p>
+    </div>
+
+    @if (workspace.pendingOutcomes(next).at(0); as task) {
+      <div class="evidence-preview" aria-label="Preview of a proposed outcome and its source">
+        <div class="preview-heading">
+          <span>A clear line back to the source</span><app-icon name="link" />
+        </div>
+        <div class="quote-preview">
+          <div class="quote-byline">
+            <span class="initials">{{ task.initials }}</span
+            ><span>{{ task.speaker }}</span>
+            <time>{{ task.timestamp }}</time>
+          </div>
+          <blockquote>“{{ task.quote }}”</blockquote>
+        </div>
+        <div class="trace-connector">Linked to the original conversation</div>
+        <div class="task-preview">
+          <div class="task-preview-top">
+            <app-icon name="meeting" /><span>Proposed task</span
+            ><span class="draft-label">Needs review</span>
+          </div>
+          <h3>{{ task.title }}</h3>
+          <div class="task-preview-footer">
+            <span><app-icon name="user" /> {{ task.owner || 'Not stated' }}</span>
+            <span><app-icon name="calendar" /> {{ formatDueDate(task.due) }}</span>
+          </div>
+        </div>
+      </div>
+    }
+  </section>
+
+  <div class="under-focus">
+    <span><app-icon name="shield" /> Only what you confirm becomes an official task.</span>
+    <div class="workflow">
+      <span>Transcript</span><app-icon name="chevron" /><span>AI draft</span>
+      <app-icon name="chevron" /><strong>Your review</strong><app-icon name="chevron" />
+      <span>Confirmed</span>
+    </div>
+  </div>
+} @else {
+  <section class="large-empty">
+    <app-icon name="checkCircle" />
+    <h2>You’re all caught up.</h2>
+    <p>Every proposed task has been reviewed. Bring in your next conversation when you’re ready.</p>
+    <a class="primary" routerLink="/meetings/import">Add a transcript <app-icon name="plus" /></a>
+  </section>
+}
+
+<div class="lower-grid">
+  <section aria-labelledby="up-next-title">
+    <div class="section-heading">
+      <h2 id="up-next-title">
+        {{ remainingMeetings().length ? 'Up next' : 'Your meetings' }}
+        @if (remainingMeetings().length) {
+          <span>{{ remainingMeetings().length }}</span>
+        }
+      </h2>
+      <a class="text-link" routerLink="/meetings">All meetings <app-icon name="arrow" /></a>
+    </div>
+    <p class="section-caption">
+      {{
+        remainingMeetings().length
+          ? 'Ready when you are. No need to switch focus.'
+          : 'A conversation, with every outcome accounted for.'
+      }}
+    </p>
+    @for (
+      meeting of remainingMeetings().length
+        ? remainingMeetings()
+        : workspace.meetings().slice(0, 2);
+      track meeting.id
+    ) {
+      <a
+        class="meeting-row"
+        [routerLink]="pendingCount(meeting) ? ['/review', meeting.id] : '/confirmed'"
+      >
+        <span class="meeting-icon"><app-icon name="meeting" /></span>
+        <span class="row-content">
+          <strong>{{ meeting.title }}</strong>
+          <small>{{ meeting.date }} · {{ meeting.time }} · {{ meeting.duration }}</small>
+        </span>
+        <span class="row-trailing">
+          {{ pendingCount(meeting) ? pendingCount(meeting) + ' drafts' : 'Reviewed' }}
+          <app-icon name="chevron" />
+        </span>
+      </a>
+    }
+  </section>
+
+  <section class="confirmed-section" aria-labelledby="confirmed-title">
+    <div class="section-heading">
+      <h2 id="confirmed-title">Recently confirmed</h2>
+      <a class="text-link" routerLink="/confirmed">View all <app-icon name="arrow" /></a>
+    </div>
+    <p class="section-caption">Reviewed by a person. Backed by a source.</p>
+    @for (record of recentRecords(); track record.id) {
+      <div class="confirmed-row">
+        <span class="confirmation-mark"><app-icon name="check" /></span>
+        <div>
+          <strong>{{ record.title }}</strong>
+          <small>{{ record.reviewer }} confirmed · {{ record.when }}</small>
+        </div>
+      </div>
+    }
+  </section>
+</div>

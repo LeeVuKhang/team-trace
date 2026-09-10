@@ -1,0 +1,116 @@
+<p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+<a class="text-link back-link" [routerLink]="['/review', meeting()?.id]">
+  <app-icon name="back" /> Back to meeting review
+</a>
+
+@if (meeting(); as currentMeeting) {
+  @if (outcome(); as currentOutcome) {
+    <header class="review-header">
+      <p class="eyebrow">Review {{ position() }} of {{ outcomes().length }}</p>
+      <h1>{{ kindLabel(currentOutcome) }}</h1>
+      <p>Compare the proposal with the original conversation before deciding.</p>
+    </header>
+
+    <div
+      class="review-progress"
+      [attr.aria-label]="position() + ' of ' + outcomes().length + ' outcomes open'"
+    >
+      @for (item of outcomes(); track item.id) {
+        <span [class.done]="item.status !== 'pending' || item.id === currentOutcome.id"></span>
+      }
+    </div>
+
+    <div class="review-layout">
+      <section class="review-panel">
+        <p class="panel-label">
+          <app-icon name="meeting" /> AI-proposed {{ kindLabel(currentOutcome) }}
+        </p>
+        @if (editing()) {
+          <div class="edit-fields">
+            <label>
+              Description
+              <textarea #title required maxlength="500">{{ currentOutcome.title }}</textarea>
+            </label>
+            @if (currentOutcome.kind === 'task') {
+              <label>Owner<input #owner [value]="currentOutcome.owner" maxlength="80" /></label>
+              <label
+                >Due date &middot; optional<input #due type="date" [value]="currentOutcome.due"
+              /></label>
+            } @else {
+              <input #owner type="hidden" [value]="currentOutcome.owner" />
+              <input #due type="hidden" [value]="currentOutcome.due" />
+            }
+          </div>
+          @if (error()) {
+            <p class="field-error" role="alert">{{ error() }}</p>
+          }
+        } @else {
+          <h2>{{ currentOutcome.title }}</h2>
+          @if (currentOutcome.kind === 'task') {
+            <div class="task-fields">
+              <div>
+                <span>Owner</span><strong>{{ currentOutcome.owner || 'Not stated' }}</strong>
+              </div>
+              <div>
+                <span>Due date</span><strong>{{ formatDueDate(currentOutcome.due) }}</strong>
+              </div>
+            </div>
+          }
+          @if (currentOutcome.savedAt) {
+            <p class="source-explanation">
+              Draft changes saved {{ currentOutcome.savedAt }}. Original evidence remains unchanged.
+            </p>
+          }
+        }
+      </section>
+
+      <app-evidence-panel [outcome]="currentOutcome" />
+    </div>
+
+    @if (currentOutcome.status === 'pending') {
+      @if (editing()) {
+        <div class="review-actions">
+          <button class="secondary-quiet" type="button" (click)="cancelEditing()">
+            Cancel editing
+          </button>
+          <button class="primary" type="button" (click)="saveDraft()">
+            Save draft <app-icon name="check" />
+          </button>
+        </div>
+        <p class="action-explanation">Saving a draft does not confirm it.</p>
+      } @else {
+        <div class="review-actions">
+          <button class="secondary-quiet" type="button" (click)="startEditing()">Edit draft</button>
+          <button class="secondary-quiet" type="button" (click)="reject()">Reject draft</button>
+          <button class="primary" type="button" (click)="confirm()">
+            Confirm & continue <app-icon name="check" />
+          </button>
+        </div>
+        <p class="action-explanation">
+          Confirmation records your judgment. Handoff remains a separate step.
+        </p>
+      }
+    } @else {
+      <div class="review-actions reviewed-actions">
+        <app-status-tag [label]="currentOutcome.status" [tone]="currentOutcome.status" />
+        <a class="primary" [routerLink]="['/review', currentMeeting.id]">
+          Return to meeting review <app-icon name="arrow" />
+        </a>
+      </div>
+    }
+  } @else {
+    <header class="page-intro">
+      <h1>Outcome not found</h1>
+      <p>Return to this meeting review to continue.</p>
+    </header>
+    <a class="primary" [routerLink]="['/review', currentMeeting.id]"
+      >Return to review <app-icon name="arrow"
+    /></a>
+  }
+} @else {
+  <header class="page-intro">
+    <h1>Review not found</h1>
+    <p>Choose a meeting from the review inbox.</p>
+  </header>
+  <a class="primary" routerLink="/review">Open review inbox <app-icon name="arrow" /></a>
+}

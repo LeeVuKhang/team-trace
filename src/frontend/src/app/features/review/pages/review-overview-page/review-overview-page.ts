@@ -1,0 +1,36 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { SampleWorkspace } from '../../../../core/state/sample-workspace';
+import { Icon } from '../../../../shared/icon/icon';
+import { OutcomeCard } from '../../ui/outcome-card/outcome-card';
+
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Icon, OutcomeCard, RouterLink],
+  selector: 'app-review-overview-page',
+  styleUrl: './review-overview-page.scss',
+  templateUrl: './review-overview-page.html',
+})
+export class ReviewOverviewPage {
+  private readonly route = inject(ActivatedRoute);
+  protected readonly workspace = inject(SampleWorkspace);
+  private readonly params = toSignal(this.route.paramMap, {
+    initialValue: this.route.snapshot.paramMap,
+  });
+  protected readonly meeting = computed(() =>
+    this.workspace.meeting(this.params().get('meetingId') ?? ''),
+  );
+  protected readonly outcomes = computed(() => {
+    const meeting = this.meeting();
+    return meeting ? this.workspace.outcomes(meeting) : [];
+  });
+  protected readonly pending = computed(() => {
+    const meeting = this.meeting();
+    return meeting ? this.workspace.pendingOutcomes(meeting) : [];
+  });
+  protected readonly confirmedTasks = computed(() => {
+    const meeting = this.meeting();
+    return meeting ? this.workspace.confirmedForMeeting(meeting) : [];
+  });
+}

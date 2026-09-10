@@ -1,8 +1,34 @@
-<section>
-  <p class="eyebrow">Meetings</p>
-  <h1>Transcript workspace</h1>
-  <div class="empty-state">
-    <strong>No transcripts imported yet</strong>
-    <p>The first vertical slice will add manual VTT upload and processing status.</p>
+<header class="action-heading">
+  <div class="page-intro">
+    <h1>Meetings</h1>
+    <p>Your conversations and their review status.</p>
   </div>
-</section>
+  <a class="primary" routerLink="/meetings/import">Add a transcript <app-icon name="plus" /></a>
+</header>
+
+<div class="page-list">
+  @for (meeting of workspace.meetings(); track meeting.id) {
+    <a class="meeting-row" [routerLink]="['/meetings', meeting.id]">
+      <span class="meeting-icon"><app-icon name="meeting" /></span>
+      <span class="row-content">
+        <strong>{{ meeting.title }}</strong>
+        <small>{{ meeting.date }} · {{ meeting.time }} · {{ meeting.duration }}</small>
+      </span>
+      <span class="row-trailing">
+        {{ pendingCount(meeting) ? pendingCount(meeting) + ' drafts' : 'Reviewed' }}
+        <app-icon name="chevron" />
+      </span>
+    </a>
+  }
+
+  @if (workspace.importedTranscript(); as transcript) {
+    <a class="meeting-row" [routerLink]="['/meetings', transcript.id]">
+      <span class="meeting-icon"><app-icon name="upload" /></span>
+      <span class="row-content">
+        <strong>{{ transcript.name }}</strong>
+        <small>Added this session · Transcript preview</small>
+      </span>
+      <span class="row-trailing">Preview <app-icon name="chevron" /></span>
+    </a>
+  }
+</div>

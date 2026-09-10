@@ -1,8 +1,39 @@
-<section>
-  <p class="eyebrow">Review queue</p>
-  <h1>Human confirmation boundary</h1>
-  <div class="empty-state">
-    <strong>No draft outcomes are waiting</strong>
-    <p>AI proposals will appear here with their supporting transcript spans.</p>
+<header class="page-intro">
+  <h1>Review inbox</h1>
+  <p>
+    @if (workspace.pendingMeetings().length) {
+      {{ workspace.pendingMeetings().length }}
+      {{ workspace.pendingMeetings().length === 1 ? 'meeting' : 'meetings' }} waiting for your
+      judgment.
+    } @else {
+      All meeting drafts have been reviewed.
+    }
+  </p>
+</header>
+
+@if (workspace.pendingMeetings().length) {
+  <a class="primary" [routerLink]="['/review', workspace.pendingMeetings()[0].id]">
+    Review next meeting <app-icon name="arrow" />
+  </a>
+  <div class="page-list">
+    @for (meeting of workspace.pendingMeetings(); track meeting.id) {
+      <a class="meeting-row" [routerLink]="['/review', meeting.id]">
+        <span class="meeting-icon"><app-icon name="meeting" /></span>
+        <span class="row-content"
+          ><strong>{{ meeting.title }}</strong
+          ><small>{{ meeting.date }} · {{ meeting.duration }}</small></span
+        >
+        <span class="row-trailing"
+          >{{ workspace.pendingOutcomes(meeting).length }} drafts <app-icon name="chevron"
+        /></span>
+      </a>
+    }
   </div>
-</section>
+} @else {
+  <section class="large-empty">
+    <app-icon name="checkCircle" />
+    <h2>Nothing waiting on you.</h2>
+    <p>Confirmed tasks are ready whenever you need them.</p>
+    <a class="primary" routerLink="/confirmed">View confirmed tasks <app-icon name="arrow" /></a>
+  </section>
+}

@@ -1,0 +1,259 @@
+<div class="auth-layout">
+  <aside class="auth-story" aria-label="About TeamTrace">
+    <a class="brand" routerLink="/" aria-label="TeamTrace landing page">
+      <svg class="brand-mark" viewBox="0 0 34 36" fill="none" aria-hidden="true">
+        <path
+          d="M6 7h20M16 7v22M16 17h9"
+          stroke="currentColor"
+          stroke-width="4"
+          stroke-linecap="round"
+        />
+        <circle cx="6" cy="7" r="4" fill="currentColor" />
+        <circle cx="26" cy="7" r="4" fill="currentColor" />
+        <circle cx="16" cy="29" r="4" fill="currentColor" />
+        <circle cx="26" cy="17" r="3.5" fill="#8aaa93" />
+      </svg>
+      <span>teamtrace</span>
+    </a>
+
+    <div class="auth-story-body">
+      <p class="section-kicker">Clarity, together.</p>
+      <h2>
+        @if (isSignup()) {
+          Good work starts with <em>shared understanding.</em>
+        } @else {
+          Pick up where the <em>conversation left off.</em>
+        }
+      </h2>
+      <p class="auth-story-description">
+        @if (isSignup()) {
+          Bring your conversations, evidence, and confirmed next steps into one thoughtful
+          workspace.
+        } @else {
+          The conversation is captured. The evidence is linked. Your next clear step is waiting.
+        }
+      </p>
+      <div class="auth-evidence-card">
+        <div class="quote-byline">
+          <span class="initials">LN</span><span>Linh Nguyen</span><time>14:32</time>
+        </div>
+        <blockquote>“I’ll share the updated onboarding flow with the team by Thursday.”</blockquote>
+        <p class="auth-evidence-source">
+          <app-icon name="link" /> Sprint 12 planning · Illustrative evidence
+        </p>
+        <div class="auth-evidence-result">
+          <span><app-icon name="check" /></span>
+          <div>
+            A clear task. A traceable source.<small>Reviewed and confirmed by a person.</small>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="auth-story-footer"><app-icon name="shield" /> AI proposes. Your team decides.</p>
+  </aside>
+
+  <main class="auth-main" id="main" tabindex="-1">
+    <div class="auth-topline">
+      <a class="mobile-brand brand" routerLink="/" aria-label="TeamTrace landing page">
+        <svg class="brand-mark" viewBox="0 0 34 36" fill="none" aria-hidden="true">
+          <path
+            d="M6 7h20M16 7v22M16 17h9"
+            stroke="currentColor"
+            stroke-width="4"
+            stroke-linecap="round"
+          />
+          <circle cx="6" cy="7" r="4" fill="currentColor" />
+          <circle cx="26" cy="7" r="4" fill="currentColor" />
+          <circle cx="16" cy="29" r="4" fill="currentColor" />
+          <circle cx="26" cy="17" r="3.5" fill="#8aaa93" />
+        </svg>
+        <span>teamtrace</span>
+      </a>
+      @if (!isReady()) {
+        <p>
+          {{ isSignup() ? 'Already have an account?' : 'New to TeamTrace?' }}
+          <a [routerLink]="isSignup() ? '/login' : '/signup'">
+            {{ isSignup() ? 'Sign in' : 'Create an account' }}
+          </a>
+        </p>
+      }
+    </div>
+
+    <div class="auth-form-wrap">
+      @if (isReady()) {
+        <div class="auth-success-icon">
+          <app-icon [name]="mode() === 'signup-ready' ? 'checkCircle' : 'meeting'" />
+        </div>
+        <p class="section-kicker">Preview complete</p>
+        <h1 id="page-title">
+          {{ mode() === 'signup-ready' ? 'Your next step is ready.' : 'Reset flow previewed.' }}
+        </h1>
+        <div class="auth-success-body">
+          @if (mode() === 'signup-ready') {
+            <p>
+              @if (workspace.authPreviewName()) {
+                {{ workspace.authPreviewName() }},
+              }
+              you can now explore how TeamTrace turns meeting evidence into reviewed next steps.
+            </p>
+            <p>
+              This is a sample workspace. No account was created, and your password was not saved.
+            </p>
+          } @else {
+            <p>
+              In a connected application, an eligible email address would receive password-reset
+              instructions.
+            </p>
+            <p>This preview has not sent an email or changed a password.</p>
+          }
+        </div>
+        <a class="primary" [routerLink]="mode() === 'signup-ready' ? '/home' : '/login'">
+          {{ mode() === 'signup-ready' ? 'Open sample workspace' : 'Back to sign in' }}
+          <app-icon name="arrow" />
+        </a>
+      } @else {
+        @if (mode() === 'forgot-password') {
+          <a class="auth-back" routerLink="/login"><app-icon name="back" /> Back to sign in</a>
+        } @else {
+          <p class="section-kicker">Your next chapter</p>
+        }
+        <h1 id="page-title">
+          {{
+            mode() === 'signup'
+              ? 'A little clarity starts here.'
+              : mode() === 'forgot-password'
+                ? 'Let’s get you back in.'
+                : 'Welcome back.'
+          }}
+        </h1>
+        <p class="auth-intro">
+          {{
+            mode() === 'signup'
+              ? 'Create your account to bring your team’s next steps into focus.'
+              : mode() === 'forgot-password'
+                ? 'Enter your email to preview the password recovery flow.'
+                : 'Sign in to review what matters and move the next step forward.'
+          }}
+        </p>
+
+        @if (submitted() && invalidFields().length > 1) {
+          <div class="auth-error-summary" tabindex="-1" role="alert">
+            <p>Check the following details:</p>
+            <ul>
+              @for (error of invalidFields(); track error.id) {
+                <li>
+                  <a [href]="'#' + error.id">{{ error.message }}</a>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+
+        <form
+          class="auth-form"
+          novalidate
+          [attr.aria-busy]="busy()"
+          (submit)="onSubmit(); $event.preventDefault()"
+        >
+          @if (mode() === 'signup') {
+            <div class="auth-field">
+              <label for="auth-name">Full name</label>
+              <input
+                id="auth-name"
+                autocomplete="name"
+                placeholder="Your full name"
+                [formField]="authForm.name"
+              />
+              @if (authForm.name().touched() && authForm.name().errors().length) {
+                <p class="field-error" id="auth-name-error">
+                  {{ authForm.name().errors()[0].message }}
+                </p>
+              }
+            </div>
+          }
+
+          <div class="auth-field">
+            <label for="auth-email">Email address</label>
+            <input
+              id="auth-email"
+              type="email"
+              autocomplete="username"
+              inputmode="email"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="you@company.com"
+              [formField]="authForm.email"
+            />
+            @if (authForm.email().touched() && authForm.email().errors().length) {
+              <p class="field-error" id="auth-email-error">
+                {{ authForm.email().errors()[0].message }}
+              </p>
+            }
+          </div>
+
+          @if (mode() !== 'forgot-password') {
+            <div class="auth-field">
+              <div class="auth-field-heading">
+                <label for="auth-password">Password</label>
+                @if (mode() === 'login') {
+                  <a routerLink="/forgot-password">Forgot password?</a>
+                }
+              </div>
+              <div class="password-control">
+                <input
+                  id="auth-password"
+                  [type]="showPassword() ? 'text' : 'password'"
+                  [autocomplete]="mode() === 'signup' ? 'new-password' : 'current-password'"
+                  [placeholder]="mode() === 'signup' ? 'Create a password' : 'Enter your password'"
+                  [formField]="authForm.password"
+                />
+                <button
+                  class="password-toggle"
+                  type="button"
+                  [attr.aria-pressed]="showPassword()"
+                  [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+                  (click)="togglePassword()"
+                >
+                  {{ showPassword() ? 'Hide' : 'Show' }}
+                </button>
+              </div>
+              @if (mode() === 'signup') {
+                <p class="auth-field-helper">Use 8 or more characters.</p>
+              }
+              @if (authForm.password().touched() && authForm.password().errors().length) {
+                <p class="field-error" id="auth-password-error">
+                  {{ authForm.password().errors()[0].message }}
+                </p>
+              }
+            </div>
+          }
+
+          <button class="primary" type="submit" [disabled]="busy()">
+            {{
+              busy()
+                ? mode() === 'forgot-password'
+                  ? 'Preparing preview…'
+                  : 'Opening preview…'
+                : mode() === 'signup'
+                  ? 'Create account'
+                  : mode() === 'forgot-password'
+                    ? 'Preview reset link'
+                    : 'Sign in'
+            }}
+            <app-icon name="arrow" />
+          </button>
+        </form>
+        <p class="auth-demo-note">
+          <strong>Interactive preview.</strong>
+          {{
+            mode() === 'forgot-password'
+              ? 'No reset email will be sent.'
+              : 'Use sample details to explore. No credentials are sent or saved, and no real account is created.'
+          }}
+        </p>
+      }
+    </div>
+
+    <footer><span>TeamTrace · 2026</span><span>Clarity, together.</span></footer>
+  </main>
+</div>

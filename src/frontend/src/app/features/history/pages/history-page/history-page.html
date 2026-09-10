@@ -1,0 +1,71 @@
+@if (eventId()) {
+  <a class="text-link back-link" routerLink="/history"><app-icon name="back" /> Back to history</a>
+  @if (event(); as currentEvent) {
+    <header class="action-heading">
+      <div class="page-intro">
+        <p class="eyebrow">Audit record</p>
+        <h1>{{ currentEvent.title }}</h1>
+        <p>{{ currentEvent.when }} &middot; {{ currentEvent.actor }}</p>
+      </div>
+      @if (currentEvent.meetingId) {
+        <a class="primary" [routerLink]="['/meetings', currentEvent.meetingId]">
+          Open source meeting <app-icon name="arrow" />
+        </a>
+      } @else {
+        <a class="primary" routerLink="/history">Return to history <app-icon name="arrow" /></a>
+      }
+    </header>
+    <section class="record-card">
+      <app-status-tag
+        [label]="currentEvent.type.replace('_', ' ')"
+        [tone]="tone(currentEvent.type)"
+      />
+      <h2>{{ currentEvent.description }}</h2>
+      <dl>
+        <div>
+          <dt>Actor</dt>
+          <dd>{{ currentEvent.actor }}</dd>
+        </div>
+        <div>
+          <dt>Meeting</dt>
+          <dd>{{ meeting()?.title || 'Workspace activity' }}</dd>
+        </div>
+        <div>
+          <dt>Recorded</dt>
+          <dd>{{ currentEvent.when }}</dd>
+        </div>
+      </dl>
+    </section>
+  } @else {
+    <header class="page-intro missing">
+      <h1>Record not found</h1>
+      <p>This audit record is not available.</p>
+    </header>
+    <a class="primary" routerLink="/history">Return to history <app-icon name="arrow" /></a>
+  }
+} @else {
+  <header class="action-heading">
+    <div class="page-intro">
+      <p class="eyebrow">Traceability</p>
+      <h1>History</h1>
+      <p>Review decisions and handoff previews recorded in this sample workspace.</p>
+    </div>
+    @if (workspace.auditEvents()[0]; as latest) {
+      <a class="primary" [routerLink]="['/history', latest.id]"
+        >Open latest record <app-icon name="arrow"
+      /></a>
+    }
+  </header>
+  <div class="history-list">
+    @for (item of workspace.auditEvents(); track item.id) {
+      <a class="history-row" [routerLink]="['/history', item.id]">
+        <span class="event-icon"><app-icon name="clock" /></span>
+        <span
+          ><strong>{{ item.title }}</strong
+          ><small>{{ item.description }}</small></span
+        >
+        <span class="event-meta">{{ item.when }} <app-icon name="chevron" /></span>
+      </a>
+    }
+  </div>
+}

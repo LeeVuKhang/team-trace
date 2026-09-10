@@ -1,0 +1,57 @@
+<a class="text-link back-link" [routerLink]="meeting() ? ['/review', meeting()!.id] : '/confirmed'">
+  <app-icon name="back" /> Back to {{ meeting() ? 'meeting review' : 'confirmed outcomes' }}
+</a>
+
+<header class="page-intro">
+  <p class="eyebrow">Handoff preview</p>
+  <h1>{{ stage() === 'select' ? 'Choose confirmed tasks' : 'Review the handoff summary' }}</h1>
+  <p>{{ meeting()?.title || 'Your reviewed meetings' }} &middot; Nothing is sent automatically.</p>
+</header>
+
+@if (records().length) {
+  @if (stage() === 'select') {
+    <fieldset class="task-selection">
+      <legend class="sr-only">Confirmed tasks to include</legend>
+      @for (record of records(); track record.id) {
+        <label class="task-option">
+          <input
+            type="checkbox"
+            [checked]="isSelected(record.id)"
+            (change)="toggle(record.id, $event)"
+          />
+          <span class="check-box"><app-icon name="check" /></span>
+          <span class="task-copy">
+            <strong>{{ record.title }}</strong>
+            <small
+              >{{ record.owner || 'Owner not stated' }} &middot;
+              {{ formatDueDate(record.due) }}</small
+            >
+          </span>
+        </label>
+      }
+    </fieldset>
+    <div class="handoff-actions">
+      <span>{{ selectedRecords().length }} of {{ records().length }} selected</span>
+      <button class="primary" type="button" (click)="reviewHandoff()">
+        Review handoff <app-icon name="arrow" />
+      </button>
+    </div>
+  } @else {
+    <p class="handoff-note">
+      Only the selected, human-confirmed tasks appear below. TeamTrace has not contacted Jira.
+    </p>
+    <pre #summaryElement class="summary-text" tabindex="0">{{ summary() }}</pre>
+    <div class="handoff-actions">
+      <button class="secondary-quiet" type="button" (click)="editSelection()">
+        Edit selection
+      </button>
+      <button class="primary" type="button" (click)="copySummary(summaryElement)">
+        Copy handoff summary <app-icon name="copy" />
+      </button>
+    </div>
+  }
+  <p class="copy-status" role="status">{{ status() }}</p>
+} @else {
+  <p class="handoff-note">Confirm at least one task before preparing a handoff.</p>
+  <a class="primary" routerLink="/review">Open review inbox <app-icon name="arrow" /></a>
+}

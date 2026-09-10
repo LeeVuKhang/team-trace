@@ -1,0 +1,108 @@
+@use '../handoff-page/handoff-page';
+
+.eyebrow {
+  margin: 0 0 6px;
+  color: var(--teal);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.task-selection {
+  display: grid;
+  gap: 10px;
+  margin: 26px 0 0;
+  padding: 0;
+  border: 0;
+}
+.task-option {
+  display: grid;
+  min-height: 80px;
+  align-items: center;
+  gap: 14px;
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.task-option:has(input:checked) {
+  border-color: #b9d1c1;
+  background: var(--tint);
+}
+.task-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.check-box {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 1px solid var(--strong-line);
+  border-radius: 6px;
+  background: white;
+  color: transparent;
+}
+.task-option input:focus-visible + .check-box {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.task-option input:checked + .check-box {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: white;
+}
+.check-box app-icon {
+  width: 14px;
+  height: 14px;
+}
+.task-copy strong,
+.task-copy small {
+  display: block;
+}
+.task-copy small {
+  margin-top: 6px;
+  color: var(--muted);
+}
+.handoff-actions {
+  display: flex;
+  min-height: 68px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 20px;
+  margin-top: 20px;
+}
+.handoff-actions > span {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.secondary-quiet {
+  min-height: 44px;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.secondary-quiet:hover {
+  color: var(--teal);
+  text-decoration: underline;
+}
+@media (max-width: 520px) {
+  .handoff-actions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+  .handoff-actions .primary {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .handoff-actions > span {
+    margin: 0;
+  }
+}
