@@ -77,13 +77,15 @@ Vector similarity is not proof of correctness or conflict and cannot authorize a
 
 ## Current repository status
 
-Snapshot: 2026-09-08. The layered .NET 8 scaffold has API and worker hosts. Angular 22 provides a responsive landing and account-flow preview plus lazy sample-workspace pages for Home, meetings, transcript preview, evidence review, confirmed tasks, and handoff preview.
+Snapshot: 2026-09-11. The layered .NET 8 scaffold has API and worker hosts. Angular 22 provides the landing/account-flow preview, a workspace directory, and lazy routes under `/w/:workspaceId` for Home, meetings, transcript preview, evidence review, confirmed outcomes, handoff, and history.
 
-The API has health/system endpoints and an empty SignalR hub. The worker waits without consuming messages. A sample domain object supports Draft, Confirmed, and Rejected states. Application defines adapter ports; Infrastructure provides options and placement notes. Compose describes supporting services.
+The approved UI extension adds workspace details, sample membership/invitations, Jira/Teams configuration previews, personal profile/preferences/security status, in-app sample notifications, workspace search, and help. Shared presentation components provide consistent forms, feedback, lists, menus, dialogs, and actions. Workspace management and these supporting pages are UI proposals, not additional mandatory requirements inferred from the source document. Role labels still do not establish a permission matrix.
 
-The Angular experience uses synthetic meeting evidence and browser-session state to demonstrate the intended review boundary. Account forms send and store no credentials; transcript upload only previews local text; handoff copies confirmed sample records and sends nothing to Jira.
+Workspace data is separated in the v3 browser-session directory; existing v2 data migrates into Product team while its original key is retained. Legacy deep links redirect to that workspace. Profile/preferences are shared across workspaces. Imported transcript text remains in memory per workspace. The UI reports when storage is unavailable.
 
-The end-to-end workflow is incomplete: real authentication, organizational authorization, backend persistence and intake, queue consumption, inference, notifications, audit storage, and external handoff are not implemented. Tests cover scaffold/domain behavior and sample UI state, not AI quality or complete integrations.
+The API still has health/system endpoints and an empty SignalR hub. The worker waits without consuming messages. Real authentication, organizational authorization, backend persistence/intake, queue consumption, inference, notification delivery, audit storage, and external handoff are not implemented. Account forms store no credentials; invitations send no emails; integration configuration does not connect providers; handoff copies only confirmed sample tasks.
+
+The development build and 20 unit/routing tests passed during implementation. An initial browser smoke test exercised workspace creation and switching and captured desktop/mobile views without runtime errors. The complete browser QA matrix and final production build were not completed because the user requested that further testing stop. See [workspace UI notes](docs/ui/workspaces.md) for the routes, data boundaries, and reproduction commands.
 
 ## Unresolved decisions
 
