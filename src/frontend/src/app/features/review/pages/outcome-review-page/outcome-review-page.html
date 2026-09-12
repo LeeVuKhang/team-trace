@@ -1,5 +1,5 @@
 <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
-<a class="text-link back-link" [routerLink]="['/review', meeting()?.id]">
+<a class="text-link back-link" [routerLink]="[workspace.path('/review'), meeting()?.id]">
   <app-icon name="back" /> Back to meeting review
 </a>
 
@@ -93,7 +93,7 @@
     } @else {
       <div class="review-actions reviewed-actions">
         <app-status-tag [label]="currentOutcome.status" [tone]="currentOutcome.status" />
-        <a class="primary" [routerLink]="['/review', currentMeeting.id]">
+        <a class="primary" [routerLink]="[workspace.path('/review'), currentMeeting.id]">
           Return to meeting review <app-icon name="arrow" />
         </a>
       </div>
@@ -103,7 +103,7 @@
       <h1>Outcome not found</h1>
       <p>Return to this meeting review to continue.</p>
     </header>
-    <a class="primary" [routerLink]="['/review', currentMeeting.id]"
+    <a class="primary" [routerLink]="[workspace.path('/review'), currentMeeting.id]"
       >Return to review <app-icon name="arrow"
     /></a>
   }
@@ -112,5 +112,7 @@
     <h1>Review not found</h1>
     <p>Choose a meeting from the review inbox.</p>
   </header>
-  <a class="primary" routerLink="/review">Open review inbox <app-icon name="arrow" /></a>
+  <a class="primary" [routerLink]="workspace.path('/review')"
+    >Open review inbox <app-icon name="arrow"
+  /></a>
 }

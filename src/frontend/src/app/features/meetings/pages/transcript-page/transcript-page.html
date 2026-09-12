@@ -5,7 +5,7 @@
   </header>
   <p class="file-help">Original text · No AI analysis has run and no tasks have been extracted.</p>
   <pre class="transcript-text" tabindex="0">{{ transcript.text }}</pre>
-  <a class="primary" [routerLink]="['/meetings', transcript.id]"
+  <a class="primary" [routerLink]="[workspace.path('/meetings'), transcript.id]"
     >Return to meeting <app-icon name="arrow"
   /></a>
 } @else if (previewMode() && meeting(); as currentMeeting) {
@@ -25,7 +25,7 @@
       </p>
     }
   </div>
-  <a class="primary" [routerLink]="['/meetings', currentMeeting.id]"
+  <a class="primary" [routerLink]="[workspace.path('/meetings'), currentMeeting.id]"
     >Return to meeting <app-icon name="arrow"
   /></a>
 } @else if (previewMode()) {
@@ -33,9 +33,11 @@
     <h1>Transcript not found</h1>
     <p>This source is not available in the sample workspace.</p>
   </header>
-  <a class="primary" routerLink="/meetings">Return to meetings <app-icon name="arrow" /></a>
+  <a class="primary" [routerLink]="workspace.path('/meetings')"
+    >Return to meetings <app-icon name="arrow"
+  /></a>
 } @else {
-  <a class="text-link back-link" routerLink="/meetings"
+  <a class="text-link back-link" [routerLink]="workspace.path('/meetings')"
     ><app-icon name="back" /> Back to meetings</a
   >
   <header class="page-intro">

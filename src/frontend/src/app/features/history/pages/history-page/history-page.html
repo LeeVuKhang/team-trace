@@ -1,5 +1,7 @@
 @if (eventId()) {
-  <a class="text-link back-link" routerLink="/history"><app-icon name="back" /> Back to history</a>
+  <a class="text-link back-link" [routerLink]="workspace.path('/history')"
+    ><app-icon name="back" /> Back to history</a
+  >
   @if (event(); as currentEvent) {
     <header class="action-heading">
       <div class="page-intro">
@@ -8,11 +10,13 @@
         <p>{{ currentEvent.when }} &middot; {{ currentEvent.actor }}</p>
       </div>
       @if (currentEvent.meetingId) {
-        <a class="primary" [routerLink]="['/meetings', currentEvent.meetingId]">
+        <a class="primary" [routerLink]="[workspace.path('/meetings'), currentEvent.meetingId]">
           Open source meeting <app-icon name="arrow" />
         </a>
       } @else {
-        <a class="primary" routerLink="/history">Return to history <app-icon name="arrow" /></a>
+        <a class="primary" [routerLink]="workspace.path('/history')"
+          >Return to history <app-icon name="arrow"
+        /></a>
       }
     </header>
     <section class="record-card">
@@ -41,7 +45,9 @@
       <h1>Record not found</h1>
       <p>This audit record is not available.</p>
     </header>
-    <a class="primary" routerLink="/history">Return to history <app-icon name="arrow" /></a>
+    <a class="primary" [routerLink]="workspace.path('/history')"
+      >Return to history <app-icon name="arrow"
+    /></a>
   }
 } @else {
   <header class="action-heading">
@@ -51,14 +57,14 @@
       <p>Review decisions and handoff previews recorded in this sample workspace.</p>
     </div>
     @if (workspace.auditEvents()[0]; as latest) {
-      <a class="primary" [routerLink]="['/history', latest.id]"
+      <a class="primary" [routerLink]="[workspace.path('/history'), latest.id]"
         >Open latest record <app-icon name="arrow"
       /></a>
     }
   </header>
   <div class="history-list">
     @for (item of workspace.auditEvents(); track item.id) {
-      <a class="history-row" [routerLink]="['/history', item.id]">
+      <a class="history-row" [routerLink]="[workspace.path('/history'), item.id]">
         <span class="event-icon"><app-icon name="clock" /></span>
         <span
           ><strong>{{ item.title }}</strong

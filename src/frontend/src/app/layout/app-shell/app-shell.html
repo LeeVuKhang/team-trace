@@ -6,7 +6,12 @@
     [attr.aria-hidden]="mobile() && !menuOpen() ? 'true' : null"
     [attr.inert]="mobile() && !menuOpen() ? '' : null"
   >
-    <a class="brand" routerLink="/home" aria-label="TeamTrace home" (click)="closeMenu()">
+    <a
+      class="brand"
+      [routerLink]="workspace.path('/home')"
+      aria-label="TeamTrace home"
+      (click)="closeMenu()"
+    >
       <svg class="brand-mark" viewBox="0 0 34 36" fill="none" aria-hidden="true">
         <path
           d="M6 7h20M16 7v22M16 17h9"
@@ -21,42 +26,64 @@
       </svg>
       <span>teamtrace</span>
     </a>
-
     <p class="workspace-label">Workspace</p>
-    <div class="workspace-name"><span class="workspace-monogram">TT</span>Product team</div>
-
+    <app-menu class="workspace-switcher" label="Switch workspace" [compact]="false">
+      <span menuTrigger class="workspace-trigger"
+        ><span class="workspace-monogram">{{
+          directory.active().name.slice(0, 2).toUpperCase()
+        }}</span
+        ><span class="workspace-text">{{ directory.active().name }}</span></span
+      >
+      @for (space of directory.workspaces(); track space.id) {
+        <a [routerLink]="directory.path('/home', space.id)" (click)="closeMenu()"
+          >{{ space.name }}
+          @if (space.id === directory.active().id) {
+            <app-icon name="check" />
+          }
+        </a>
+      }
+      <a routerLink="/workspaces" (click)="closeMenu()"><app-icon name="grid" />All workspaces</a>
+    </app-menu>
     <nav class="nav" aria-label="Main navigation">
       @for (item of navigation(); track item.path) {
         <a
           class="nav-link"
           [routerLink]="item.path"
           routerLinkActive="active"
-          [routerLinkActiveOptions]="{ exact: item.path === '/home' }"
+          [routerLinkActiveOptions]="{ exact: item.label === 'Home' }"
           (click)="closeMenu()"
         >
-          <app-icon [name]="item.icon" />
-          <span>{{ item.label }}</span>
+          <app-icon [name]="item.icon" /><span>{{ item.label }}</span>
           @if (item.count) {
-            <span class="nav-count" [attr.aria-label]="item.count + ' meetings awaiting review'">
-              {{ item.count }}
-            </span>
+            <span class="nav-count" [attr.aria-label]="item.count + ' meetings awaiting review'">{{
+              item.count
+            }}</span>
           }
         </a>
       }
     </nav>
-
     <div class="sidebar-bottom">
+      <a
+        class="nav-link settings-link"
+        [routerLink]="directory.path('/settings/general')"
+        routerLinkActive="active"
+        (click)="closeMenu()"
+        ><app-icon name="settings" /><span>Workspace settings</span></a
+      >
       <div class="sidebar-note">
         <app-icon name="link" />
         <p>From a conversation.<br />To a shared understanding.</p>
       </div>
-      <div class="profile">
-        <span class="avatar">VK</span>
-        <div><strong>Vu Khang</strong><small>Workspace member</small></div>
-      </div>
+      <a class="profile" routerLink="/account/profile" (click)="closeMenu()"
+        ><span class="avatar">{{ directory.initials() }}</span>
+        <div>
+          <strong>{{ directory.profile().name }}</strong
+          ><small>Personal settings</small>
+        </div>
+        <app-icon name="chevron"
+      /></a>
     </div>
   </aside>
-
   <button
     class="menu-scrim"
     type="button"
@@ -64,7 +91,6 @@
     tabindex="-1"
     (click)="closeMenu(true)"
   ></button>
-
   <div class="shell" [attr.inert]="mobile() && menuOpen() ? '' : null">
     <header class="topbar">
       <div class="topbar-left">
@@ -80,20 +106,40 @@
           <app-icon name="menu" />
         </button>
         <div class="breadcrumb">
-          Workspace <span>/</span> <b>{{ pageLabel() }}</b>
+          <a routerLink="/workspaces">Workspace</a><span>/</span><b>{{ pageLabel() }}</b>
         </div>
       </div>
-      <span class="demo-note">Sample workspace</span>
+      <nav class="utilities" aria-label="Utilities">
+        <span class="demo-note">Sample workspace</span>
+        <a
+          [routerLink]="directory.path('/search')"
+          aria-label="Search workspace"
+          title="Search workspace"
+          ><app-icon name="search"
+        /></a>
+        <a
+          class="notification-link"
+          [routerLink]="directory.path('/notifications')"
+          [attr.aria-label]="
+            'Notifications' +
+            (directory.unreadCount() ? ', ' + directory.unreadCount() + ' unread' : '')
+          "
+          title="Notifications"
+          ><app-icon name="bell" />
+          @if (directory.unreadCount()) {
+            <span class="notification-dot" aria-hidden="true"></span>
+          }
+        </a>
+        <a routerLink="/help" aria-label="Help" title="Help"><app-icon name="help" /></a>
+      </nav>
     </header>
-
     <main class="main" id="main" tabindex="-1">
+      <app-feedback [message]="directory.storageNotice()" tone="error" />
       <router-outlet />
       <footer class="page-footer">
-        <span class="footer-message">
-          <app-icon name="shield" />
-          Your team decides. TeamTrace keeps the trace.
-        </span>
-        <span>Clarity, together.</span>
+        <span class="footer-message"
+          ><app-icon name="shield" />Your team decides. TeamTrace keeps the trace.</span
+        ><span>Clarity, together.</span>
       </footer>
     </main>
   </div>

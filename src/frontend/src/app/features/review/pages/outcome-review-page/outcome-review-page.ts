@@ -123,7 +123,11 @@ export class OutcomeReviewPage {
   private async openNext(meetingId: string): Promise<void> {
     const meeting = this.workspace.meeting(meetingId);
     const next = meeting ? this.workspace.pendingOutcomes(meeting).at(0) : undefined;
-    await this.router.navigate(next ? ['/review', meetingId, next.id] : ['/review', meetingId]);
+    await this.router.navigate(
+      next
+        ? [this.workspace.path('/review'), meetingId, next.id]
+        : [this.workspace.path('/review'), meetingId],
+    );
     window.scrollTo({ top: 0 });
   }
 }

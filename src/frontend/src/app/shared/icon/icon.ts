@@ -1,6 +1,16 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 export type IconName =
+  | 'search'
+  | 'settings'
+  | 'bell'
+  | 'help'
+  | 'close'
+  | 'more'
+  | 'users'
+  | 'mail'
+  | 'grid'
+  | 'filter'
   | 'arrow'
   | 'back'
   | 'calendar'

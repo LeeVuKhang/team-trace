@@ -12,12 +12,12 @@
 </header>
 
 @if (workspace.pendingMeetings().length) {
-  <a class="primary" [routerLink]="['/review', workspace.pendingMeetings()[0].id]">
+  <a class="primary" [routerLink]="[workspace.path('/review'), workspace.pendingMeetings()[0].id]">
     Review next meeting <app-icon name="arrow" />
   </a>
   <div class="page-list">
     @for (meeting of workspace.pendingMeetings(); track meeting.id) {
-      <a class="meeting-row" [routerLink]="['/review', meeting.id]">
+      <a class="meeting-row" [routerLink]="[workspace.path('/review'), meeting.id]">
         <span class="meeting-icon"><app-icon name="meeting" /></span>
         <span class="row-content"
           ><strong>{{ meeting.title }}</strong
@@ -34,6 +34,8 @@
     <app-icon name="checkCircle" />
     <h2>Nothing waiting on you.</h2>
     <p>Confirmed tasks are ready whenever you need them.</p>
-    <a class="primary" routerLink="/confirmed">View confirmed tasks <app-icon name="arrow" /></a>
+    <a class="primary" [routerLink]="workspace.path('/confirmed')"
+      >View confirmed tasks <app-icon name="arrow"
+    /></a>
   </section>
 }

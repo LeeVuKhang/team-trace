@@ -9,7 +9,7 @@ import { StatusTag, StatusTone } from '../../../../shared/ui/status-tag/status-t
   imports: [Icon, RouterLink, StatusTag],
   selector: 'app-outcome-card',
   template: `
-    <a class="outcome-card" [routerLink]="['/review', meetingId(), outcome().id]">
+    <a class="outcome-card" [routerLink]="[reviewPath(), meetingId(), outcome().id]">
       <span class="kind-icon"
         ><app-icon [name]="outcome().kind === 'task' ? 'checkCircle' : 'meeting'"
       /></span>
@@ -97,6 +97,7 @@ import { StatusTag, StatusTone } from '../../../../shared/ui/status-tag/status-t
 export class OutcomeCard {
   readonly outcome = input.required<ReviewOutcome>();
   readonly meetingId = input.required<string>();
+  readonly reviewPath = input.required<string>();
 
   protected label(): string {
     return this.outcome().kind === 'summary'

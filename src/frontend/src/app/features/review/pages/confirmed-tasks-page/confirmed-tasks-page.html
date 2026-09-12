@@ -4,7 +4,9 @@
     <p>Human-reviewed outcomes, with their evidence intact.</p>
   </div>
   @if (workspace.records().length) {
-    <a class="primary" routerLink="/handoff">Preview handoff <app-icon name="arrow" /></a>
+    <a class="primary" [routerLink]="workspace.path('/handoff')"
+      >Preview handoff <app-icon name="arrow"
+    /></a>
   }
 </header>
 @if (workspace.confirmedOutcomes().length) {
@@ -47,6 +49,8 @@
     <app-icon name="checkCircle" />
     <h2>No confirmed outcomes yet.</h2>
     <p>Review source evidence to create the first official outcome.</p>
-    <a class="primary" routerLink="/review">Open review inbox <app-icon name="arrow" /></a>
+    <a class="primary" [routerLink]="workspace.path('/review')"
+      >Open review inbox <app-icon name="arrow"
+    /></a>
   </section>
 }

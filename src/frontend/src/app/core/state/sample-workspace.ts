@@ -1,4 +1,6 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
+
+import { WorkspaceDirectory } from './workspace-directory';
 
 export type ReviewStatus = 'pending' | 'confirmed' | 'rejected';
 export type OutcomeKind = 'summary' | 'decision' | 'task';
@@ -22,6 +24,7 @@ export interface ReviewOutcome extends OutcomeDraft {
   original: OutcomeDraft;
   savedAt?: string;
   reviewedAt?: string;
+  reviewer?: string;
 }
 
 export interface ProposedTask extends ReviewOutcome {
@@ -73,311 +76,13 @@ export interface AuditEvent {
   when: string;
 }
 
-interface WorkspaceState {
-  version: 2;
-  meetings: Meeting[];
-  records: ConfirmedTask[];
-  auditEvents: AuditEvent[];
-}
-
-const STORAGE_KEY = 'teamtrace-sample-workspace-v2';
-
-function proposedOutcome(
-  id: string,
-  kind: Exclude<OutcomeKind, 'task'>,
-  title: string,
-  speaker: string,
-  initials: string,
-  timestamp: string,
-  quote: string,
-): ReviewOutcome {
-  return {
-    id,
-    kind,
-    title,
-    owner: '',
-    due: '',
-    speaker,
-    initials,
-    timestamp,
-    quote,
-    status: 'pending',
-    original: { title, owner: '', due: '' },
-  };
-}
-
-function proposedTask(
-  id: string,
-  title: string,
-  owner: string,
-  due: string,
-  speaker: string,
-  initials: string,
-  timestamp: string,
-  quote: string,
-): ProposedTask {
-  return {
-    id,
-    kind: 'task',
-    title,
-    owner,
-    due,
-    speaker,
-    initials,
-    timestamp,
-    quote,
-    status: 'pending',
-    original: { title, owner, due },
-  };
-}
-
-function createSeed(): WorkspaceState {
-  return {
-    version: 2,
-    meetings: [
-      {
-        id: 'sprint-12',
-        title: 'Sprint 12 planning',
-        date: 'Today',
-        time: '10:00 AM',
-        duration: '42 min',
-        participants: 6,
-        source: 'Teams transcript',
-        summary:
-          'The team aligned on the onboarding handoff, the release checklist, and the next round of accessibility checks.',
-        summaryOutcome: proposedOutcome(
-          's12-summary',
-          'summary',
-          'The team aligned on onboarding, release readiness, and accessibility follow-up.',
-          'Meeting summary',
-          'MS',
-          '00:00–42:00',
-          'The summary is supported by the linked task evidence across this meeting.',
-        ),
-        decisions: [
-          proposedOutcome(
-            's12-decision-1',
-            'decision',
-            'Use the updated onboarding flow for the next sprint handoff',
-            'Linh Nguyen',
-            'LN',
-            '14:32',
-            'I’ll share the updated onboarding flow with the team by Thursday, so engineering can pick it up next sprint.',
-          ),
-        ],
-        tasks: [
-          proposedTask(
-            's12-1',
-            'Share the updated onboarding flow',
-            'Linh Nguyen',
-            '2026-09-10',
-            'Linh Nguyen',
-            'LN',
-            '14:32',
-            'I’ll share the updated onboarding flow with the team by Thursday, so engineering can pick it up next sprint.',
-          ),
-          proposedTask(
-            's12-2',
-            'Draft the Sprint 12 release checklist',
-            'Minh Tran',
-            '2026-09-09',
-            'Minh Tran',
-            'MT',
-            '22:08',
-            'I can put together the release checklist by Wednesday. I’ll include the deployment checks we missed last time.',
-          ),
-          proposedTask(
-            's12-3',
-            'Check keyboard navigation in the new onboarding flow',
-            'Huy Le',
-            '2026-09-11',
-            'Huy Le',
-            'HL',
-            '28:41',
-            'Once Linh shares the updated flow on Thursday, I’ll check keyboard navigation and report back on Friday.',
-          ),
-          proposedTask(
-            's12-4',
-            'Share the API error format with the design team',
-            'An Pham',
-            '',
-            'An Pham',
-            'AP',
-            '33:17',
-            'I’ll share our API error format with design so the error messages can match. I haven’t settled on a day for that yet.',
-          ),
-        ],
-      },
-      {
-        id: 'design-sync',
-        title: 'Product design sync',
-        date: 'Today',
-        time: '9:00 AM',
-        duration: '28 min',
-        participants: 4,
-        source: 'Uploaded transcript',
-        summary: 'The design team reviewed empty states and prepared the next usability session.',
-        summaryOutcome: proposedOutcome(
-          'ds-summary',
-          'summary',
-          'The design team reviewed empty states and prepared the next usability session.',
-          'Meeting summary',
-          'MS',
-          '00:00–28:00',
-          'The summary combines the linked discussion about empty states and usability planning.',
-        ),
-        decisions: [
-          proposedOutcome(
-            'ds-decision-1',
-            'decision',
-            'Revise the empty-state guidance before the usability session',
-            'Linh Nguyen',
-            'LN',
-            '08:14',
-            'I’ll revise the empty-state guidance by Wednesday, using the wording we agreed on today.',
-          ),
-        ],
-        tasks: [
-          proposedTask(
-            'ds-1',
-            'Revise the empty-state guidance',
-            'Linh Nguyen',
-            '2026-09-09',
-            'Linh Nguyen',
-            'LN',
-            '08:14',
-            'I’ll revise the empty-state guidance by Wednesday, using the wording we agreed on today.',
-          ),
-          proposedTask(
-            'ds-2',
-            'Prepare the usability session outline',
-            'Huy Le',
-            '2026-09-10',
-            'Huy Le',
-            'HL',
-            '16:20',
-            'I’ll prepare the usability session outline and share it on Thursday for feedback.',
-          ),
-        ],
-      },
-      {
-        id: 'engineering',
-        title: 'Engineering standup',
-        date: 'Today',
-        time: '8:30 AM',
-        duration: '16 min',
-        participants: 5,
-        source: 'Teams transcript',
-        summary: 'The team discussed a retry issue affecting transcript imports.',
-        summaryOutcome: proposedOutcome(
-          'en-summary',
-          'summary',
-          'The team discussed a retry issue affecting transcript imports.',
-          'Meeting summary',
-          'MS',
-          '00:00–16:00',
-          'The retry issue was the only actionable topic captured in this meeting.',
-        ),
-        decisions: [],
-        tasks: [
-          proposedTask(
-            'en-1',
-            'Investigate the transcript import retry issue',
-            'Minh Tran',
-            '',
-            'Minh Tran',
-            'MT',
-            '05:48',
-            'I’ll investigate the transcript import retry issue. I need to reproduce it before I can commit to a fix date.',
-          ),
-        ],
-      },
-    ],
-    records: [
-      {
-        ...proposedTask(
-          'record-1',
-          'Finalize the transcript upload requirements',
-          'Minh Tran',
-          '2026-09-08',
-          'Minh Tran',
-          'MT',
-          '18:06',
-          'I’ll finalize the transcript upload requirements by next Tuesday, September 8.',
-        ),
-        meetingId: 'platform-weekly',
-        meeting: 'Platform weekly sync',
-        reviewer: 'Khang',
-        when: 'Friday',
-        status: 'confirmed',
-      },
-      {
-        ...proposedTask(
-          'record-2',
-          'Share the first round of usability findings',
-          'Linh Nguyen',
-          '2026-09-09',
-          'Linh Nguyen',
-          'LN',
-          '11:23',
-          'I’ll share the first round of usability findings next Wednesday, September 9.',
-        ),
-        meetingId: 'research-check-in',
-        meeting: 'Research check-in',
-        reviewer: 'Khang',
-        when: 'Friday',
-        status: 'confirmed',
-      },
-    ],
-    auditEvents: [
-      {
-        id: 'audit-record-1',
-        meetingId: 'platform-weekly',
-        outcomeId: 'record-1',
-        type: 'confirmed',
-        title: 'Task confirmed',
-        description: 'Finalize the transcript upload requirements',
-        actor: 'Khang',
-        when: 'Friday',
-      },
-      {
-        id: 'audit-record-2',
-        meetingId: 'research-check-in',
-        outcomeId: 'record-2',
-        type: 'confirmed',
-        title: 'Task confirmed',
-        description: 'Share the first round of usability findings',
-        actor: 'Khang',
-        when: 'Friday',
-      },
-    ],
-  };
-}
-
-function loadState(): WorkspaceState {
-  try {
-    const saved = globalThis.sessionStorage?.getItem(STORAGE_KEY);
-    if (!saved) return createSeed();
-
-    const parsed = JSON.parse(saved) as Partial<WorkspaceState>;
-    if (
-      parsed.version === 2 &&
-      Array.isArray(parsed.meetings) &&
-      Array.isArray(parsed.records) &&
-      Array.isArray(parsed.auditEvents)
-    ) {
-      return parsed as WorkspaceState;
-    }
-  } catch {
-    // Storage is optional for this local sample workspace.
-  }
-
-  return createSeed();
-}
-
 @Injectable({ providedIn: 'root' })
 export class SampleWorkspace {
-  private readonly state = signal<WorkspaceState>(loadState());
+  readonly directory = inject(WorkspaceDirectory);
+  private readonly state = this.directory.active;
+  path(path: string): string {
+    return this.directory.path(path);
+  }
 
   readonly meetings = computed(() => this.state().meetings);
   readonly records = computed(() => this.state().records);
@@ -393,7 +98,7 @@ export class SampleWorkspace {
           ...outcome,
           meetingId: meeting.id,
           meeting: meeting.title,
-          reviewer: 'Khang',
+          reviewer: outcome.reviewer ?? 'Khang',
           when: outcome.reviewedAt ?? 'Recently',
         })),
     ),
@@ -402,7 +107,8 @@ export class SampleWorkspace {
       meetingId: record.meetingId ?? '',
     })),
   ]);
-  readonly importedTranscript = signal<ImportedTranscript | null>(null);
+  private readonly transcripts = signal<Record<string, ImportedTranscript>>({});
+  readonly importedTranscript = computed(() => this.transcripts()[this.state().id] ?? null);
   readonly authPreviewName = signal('');
 
   meeting(meetingId: string): Meeting | undefined {
@@ -470,6 +176,7 @@ export class SampleWorkspace {
       ...outcome,
       status: 'confirmed',
       reviewedAt: 'Just now',
+      reviewer: this.directory.profile().name,
     }));
     if (!updated) return false;
 
@@ -492,6 +199,7 @@ export class SampleWorkspace {
       ...outcome,
       status: 'rejected',
       reviewedAt: 'Just now',
+      reviewer: this.directory.profile().name,
     }));
     if (!updated) return false;
 
@@ -529,12 +237,13 @@ export class SampleWorkspace {
             due: details.due,
             status: 'confirmed',
             reviewedAt: 'Just now',
+            reviewer: this.directory.profile().name,
           };
           confirmedRecord = {
             ...confirmedTask,
             meetingId: meeting.id,
             meeting: meeting.title,
-            reviewer: 'Khang',
+            reviewer: this.directory.profile().name,
             when: 'Just now',
           };
           return confirmedTask;
@@ -544,12 +253,11 @@ export class SampleWorkspace {
 
     if (!confirmedRecord) return false;
 
-    this.state.update((state) => ({
+    this.directory.updateActive((state) => ({
       ...state,
       meetings,
       records: [confirmedRecord!, ...state.records],
     }));
-    this.persist();
     this.addAuditEvent({
       meetingId,
       outcomeId: taskId,
@@ -578,8 +286,7 @@ export class SampleWorkspace {
 
     if (!rejected) return false;
 
-    this.state.update((state) => ({ ...state, meetings }));
-    this.persist();
+    this.directory.updateActive((state) => ({ ...state, meetings }));
     this.addAuditEvent({
       meetingId,
       outcomeId: taskId,
@@ -610,7 +317,7 @@ export class SampleWorkspace {
   }
 
   setImportedTranscript(transcript: ImportedTranscript): void {
-    this.importedTranscript.set(transcript);
+    this.transcripts.update((items) => ({ ...items, [this.state().id]: transcript }));
   }
 
   setAuthPreviewName(name: string): void {
@@ -640,8 +347,7 @@ export class SampleWorkspace {
       };
     });
     if (!changed) return false;
-    this.state.update((state) => ({ ...state, meetings }));
-    this.persist();
+    this.directory.updateActive((state) => ({ ...state, meetings }));
     return true;
   }
 
@@ -651,26 +357,30 @@ export class SampleWorkspace {
     const auditEvent: AuditEvent = {
       ...event,
       id: 'audit-' + Date.now() + '-' + this.state().auditEvents.length,
-      actor: event.actor ?? 'Khang',
+      actor: event.actor ?? this.directory.profile().name,
       when: event.when ?? 'Just now',
     };
-    this.state.update((state) => ({
+    this.directory.updateActive((state) => ({
       ...state,
       auditEvents: [auditEvent, ...state.auditEvents],
+      notifications: this.directory.preferences().activity
+        ? [
+            {
+              id: 'notification-' + auditEvent.id,
+              category: 'activity' as const,
+              title: auditEvent.title,
+              description: auditEvent.description,
+              path: '/history/' + auditEvent.id,
+              read: false,
+            },
+            ...state.notifications,
+          ]
+        : state.notifications,
     }));
-    this.persist();
   }
 
   private outcomeLabel(kind: OutcomeKind): string {
     return kind === 'summary' ? 'Summary' : kind === 'decision' ? 'Decision' : 'Task';
-  }
-
-  private persist(): void {
-    try {
-      globalThis.sessionStorage?.setItem(STORAGE_KEY, JSON.stringify(this.state()));
-    } catch {
-      // The sample remains usable when browser storage is unavailable.
-    }
   }
 }
 

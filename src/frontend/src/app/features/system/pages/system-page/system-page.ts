@@ -39,7 +39,7 @@ import { Icon } from '../../../../shared/icon/icon';
       <app-icon name="shield" />
       <h1>{{ content().title }}</h1>
       <p>{{ content().message }}</p>
-      <a class="primary" routerLink="/home">Return to home <app-icon name="arrow" /></a>
+      <a class="primary" routerLink="/workspaces">View workspaces <app-icon name="arrow" /></a>
     </section>
   `,
 })
@@ -47,15 +47,21 @@ export class SystemPage {
   private readonly route = inject(ActivatedRoute);
   private readonly data = toSignal(this.route.data, { initialValue: this.route.snapshot.data });
   protected readonly content = computed(() =>
-    this.data()['mode'] === 'access-denied'
+    this.data()['mode'] === 'workspace-unavailable'
       ? {
-          title: 'Access is not available',
+          title: 'Workspace not found',
           message:
-            'This sample does not define workspace permissions. Return to the available workspace pages.',
+            'This workspace is not available in this browser tab. Choose one of your available workspaces.',
         }
-      : {
-          title: 'Page not found',
-          message: 'The page may have moved or the link is incomplete.',
-        },
+      : this.data()['mode'] === 'access-denied'
+        ? {
+            title: 'Access is not available',
+            message:
+              'This sample does not define workspace permissions. Return to the available workspace pages.',
+          }
+        : {
+            title: 'Page not found',
+            message: 'The page may have moved or the link is incomplete.',
+          },
   );
 }

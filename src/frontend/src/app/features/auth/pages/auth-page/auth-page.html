@@ -107,7 +107,10 @@
             <p>This preview has not sent an email or changed a password.</p>
           }
         </div>
-        <a class="primary" [routerLink]="mode() === 'signup-ready' ? '/home' : '/login'">
+        <a
+          class="primary"
+          [routerLink]="mode() === 'signup-ready' ? workspace.path('/home') : '/login'"
+        >
           {{ mode() === 'signup-ready' ? 'Open sample workspace' : 'Back to sign in' }}
           <app-icon name="arrow" />
         </a>

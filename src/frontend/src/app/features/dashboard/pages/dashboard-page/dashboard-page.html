@@ -1,8 +1,10 @@
 <header class="page-intro">
   <div>
-    <h1>Good afternoon, Khang</h1>
+    <h1>{{ workspace.directory.active().name }}</h1>
     <p>
-      @if (workspace.pendingMeetings().length === 1) {
+      @if (!workspace.meetings().length) {
+        Start with a transcript. Your team’s conversations will find their home here.
+      } @else if (workspace.pendingMeetings().length === 1) {
         One meeting is ready for your review. Let’s start with the next one.
       } @else if (workspace.pendingMeetings().length > 1) {
         {{ workspace.pendingMeetings().length }} meetings are ready for your review. Let’s start
@@ -12,7 +14,7 @@
       }
     </p>
   </div>
-  <p class="date"><app-icon name="calendar" /> Tuesday, September 8</p>
+  <p class="date"><app-icon name="calendar" /> {{ today }}</p>
 </header>
 
 @if (nextMeeting(); as next) {
@@ -31,7 +33,7 @@
         ><i></i>
         <span>{{ next.participants }} people</span>
       </div>
-      <a class="primary" [routerLink]="['/review', next.id]">
+      <a class="primary" [routerLink]="[workspace.path('/review'), next.id]">
         Review meeting <app-icon name="arrow" />
       </a>
       <p class="cta-helper"><app-icon name="clock" /> One task at a time. You make the call.</p>
@@ -79,7 +81,9 @@
     <app-icon name="checkCircle" />
     <h2>You’re all caught up.</h2>
     <p>Every proposed task has been reviewed. Bring in your next conversation when you’re ready.</p>
-    <a class="primary" routerLink="/meetings/import">Add a transcript <app-icon name="plus" /></a>
+    <a class="primary" [routerLink]="workspace.path('/meetings/import')"
+      >Add a transcript <app-icon name="plus"
+    /></a>
   </section>
 }
 
@@ -92,7 +96,9 @@
           <span>{{ remainingMeetings().length }}</span>
         }
       </h2>
-      <a class="text-link" routerLink="/meetings">All meetings <app-icon name="arrow" /></a>
+      <a class="text-link" [routerLink]="workspace.path('/meetings')"
+        >All meetings <app-icon name="arrow"
+      /></a>
     </div>
     <p class="section-caption">
       {{
@@ -109,7 +115,11 @@
     ) {
       <a
         class="meeting-row"
-        [routerLink]="pendingCount(meeting) ? ['/review', meeting.id] : '/confirmed'"
+        [routerLink]="
+          pendingCount(meeting)
+            ? [workspace.path('/review'), meeting.id]
+            : workspace.path('/confirmed')
+        "
       >
         <span class="meeting-icon"><app-icon name="meeting" /></span>
         <span class="row-content">
@@ -127,7 +137,9 @@
   <section class="confirmed-section" aria-labelledby="confirmed-title">
     <div class="section-heading">
       <h2 id="confirmed-title">Recently confirmed</h2>
-      <a class="text-link" routerLink="/confirmed">View all <app-icon name="arrow" /></a>
+      <a class="text-link" [routerLink]="workspace.path('/confirmed')"
+        >View all <app-icon name="arrow"
+      /></a>
     </div>
     <p class="section-caption">Reviewed by a person. Backed by a source.</p>
     @for (record of recentRecords(); track record.id) {

@@ -1,4 +1,9 @@
-<a class="text-link back-link" [routerLink]="meeting() ? ['/review', meeting()!.id] : '/confirmed'">
+<a
+  class="text-link back-link"
+  [routerLink]="
+    meeting() ? [workspace.path('/review'), meeting()!.id] : workspace.path('/confirmed')
+  "
+>
   <app-icon name="back" /> Back to {{ meeting() ? 'meeting review' : 'confirmed outcomes' }}
 </a>
 
@@ -53,5 +58,7 @@
   <p class="copy-status" role="status">{{ status() }}</p>
 } @else {
   <p class="handoff-note">Confirm at least one task before preparing a handoff.</p>
-  <a class="primary" routerLink="/review">Open review inbox <app-icon name="arrow" /></a>
+  <a class="primary" [routerLink]="workspace.path('/review')"
+    >Open review inbox <app-icon name="arrow"
+  /></a>
 }

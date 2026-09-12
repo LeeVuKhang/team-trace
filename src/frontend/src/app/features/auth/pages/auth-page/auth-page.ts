@@ -92,7 +92,7 @@ export class AuthPage {
           ? '/signup-ready'
           : this.mode() === 'forgot-password'
             ? '/reset-ready'
-            : '/home';
+            : this.workspace.path('/home');
       await this.router.navigateByUrl(destination);
       this.model.set({ name: '', email: '', password: '' });
       this.busy.set(false);

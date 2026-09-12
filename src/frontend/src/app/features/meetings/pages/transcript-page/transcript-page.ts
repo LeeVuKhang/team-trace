@@ -54,7 +54,7 @@ export class TranscriptPage {
       if (!text.trim())
         return this.error.set('The transcript is empty. Choose a file containing text.');
       this.workspace.setImportedTranscript({ id: 'import-preview', name: file.name, text });
-      await this.router.navigateByUrl('/meetings/import-preview/transcript');
+      await this.router.navigateByUrl(this.workspace.path('/meetings/import-preview/transcript'));
     } catch {
       this.error.set('This file could not be read. Choose the transcript again.');
     } finally {

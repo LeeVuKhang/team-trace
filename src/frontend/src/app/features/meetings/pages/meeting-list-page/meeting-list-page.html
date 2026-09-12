@@ -3,12 +3,14 @@
     <h1>Meetings</h1>
     <p>Your conversations and their review status.</p>
   </div>
-  <a class="primary" routerLink="/meetings/import">Add a transcript <app-icon name="plus" /></a>
+  <a class="primary" [routerLink]="workspace.path('/meetings/import')"
+    >Add a transcript <app-icon name="plus"
+  /></a>
 </header>
 
 <div class="page-list">
   @for (meeting of workspace.meetings(); track meeting.id) {
-    <a class="meeting-row" [routerLink]="['/meetings', meeting.id]">
+    <a class="meeting-row" [routerLink]="[workspace.path('/meetings'), meeting.id]">
       <span class="meeting-icon"><app-icon name="meeting" /></span>
       <span class="row-content">
         <strong>{{ meeting.title }}</strong>
@@ -22,7 +24,7 @@
   }
 
   @if (workspace.importedTranscript(); as transcript) {
-    <a class="meeting-row" [routerLink]="['/meetings', transcript.id]">
+    <a class="meeting-row" [routerLink]="[workspace.path('/meetings'), transcript.id]">
       <span class="meeting-icon"><app-icon name="upload" /></span>
       <span class="row-content">
         <strong>{{ transcript.name }}</strong>
@@ -32,3 +34,13 @@
     </a>
   }
 </div>
+
+@if (!workspace.meetings().length && !workspace.importedTranscript()) {
+  <div class="tt-panel">
+    <app-empty-state
+      title="Your first conversation starts here"
+      description="Add a transcript to start bringing your team's meeting context together."
+      icon="meeting"
+    />
+  </div>
+}

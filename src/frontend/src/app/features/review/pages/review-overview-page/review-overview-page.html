@@ -1,4 +1,4 @@
-<a class="text-link back-link" routerLink="/review"
+<a class="text-link back-link" [routerLink]="workspace.path('/review')"
   ><app-icon name="back" /> Back to review inbox</a
 >
 
@@ -10,15 +10,18 @@
       <p>{{ pending().length }} of {{ outcomes().length }} outcomes still need your judgment.</p>
     </div>
     @if (pending()[0]; as nextOutcome) {
-      <a class="primary" [routerLink]="['/review', currentMeeting.id, nextOutcome.id]">
+      <a
+        class="primary"
+        [routerLink]="[workspace.path('/review'), currentMeeting.id, nextOutcome.id]"
+      >
         Review next outcome <app-icon name="arrow" />
       </a>
     } @else if (confirmedTasks().length) {
-      <a class="primary" [routerLink]="['/handoff', currentMeeting.id]">
+      <a class="primary" [routerLink]="[workspace.path('/handoff'), currentMeeting.id]">
         Preview handoff <app-icon name="arrow" />
       </a>
     } @else {
-      <a class="primary" routerLink="/confirmed"
+      <a class="primary" [routerLink]="workspace.path('/confirmed')"
         >View confirmed outcomes <app-icon name="arrow"
       /></a>
     }
@@ -29,7 +32,11 @@
   </p>
   <div class="outcome-list">
     @for (outcome of outcomes(); track outcome.id) {
-      <app-outcome-card [meetingId]="currentMeeting.id" [outcome]="outcome" />
+      <app-outcome-card
+        [reviewPath]="workspace.path('/review')"
+        [meetingId]="currentMeeting.id"
+        [outcome]="outcome"
+      />
     }
   </div>
 } @else {
@@ -37,7 +44,7 @@
     <h1>Review not found</h1>
     <p>Choose an available meeting from the review inbox.</p>
   </header>
-  <a class="primary missing-action" routerLink="/review"
+  <a class="primary missing-action" [routerLink]="workspace.path('/review')"
     >Open review inbox <app-icon name="arrow"
   /></a>
 }

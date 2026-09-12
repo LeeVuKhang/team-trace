@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Meeting, SampleWorkspace } from '../../../../core/state/sample-workspace';
+import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { Icon } from '../../../../shared/icon/icon';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, RouterLink],
+  imports: [Icon, RouterLink, EmptyState],
   selector: 'app-meeting-list-page',
   styleUrl: './meeting-list-page.scss',
   templateUrl: './meeting-list-page.html',
