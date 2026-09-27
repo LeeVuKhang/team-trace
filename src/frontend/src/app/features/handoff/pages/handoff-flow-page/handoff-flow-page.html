@@ -7,11 +7,15 @@
   <app-icon name="back" /> Back to {{ meeting() ? 'meeting review' : 'confirmed outcomes' }}
 </a>
 
-<header class="page-intro">
-  <p class="eyebrow">Handoff preview</p>
-  <h1>{{ stage() === 'select' ? 'Choose confirmed tasks' : 'Review the handoff summary' }}</h1>
-  <p>{{ meeting()?.title || 'Your reviewed meetings' }} &middot; Nothing is sent automatically.</p>
-</header>
+<app-page-header
+  title="{{ stage() === 'select' ? 'Choose confirmed tasks' : 'Review the handoff summary' }}"
+  eyebrow="Handoff preview"
+>
+  <span pageDescription
+    >{{ meeting()?.title || 'Your reviewed meetings' }} &middot; Nothing is sent
+    automatically.</span
+  >
+</app-page-header>
 
 @if (records().length) {
   @if (stage() === 'select') {
@@ -37,7 +41,7 @@
     </fieldset>
     <div class="handoff-actions">
       <span>{{ selectedRecords().length }} of {{ records().length }} selected</span>
-      <button class="primary" type="button" (click)="reviewHandoff()">
+      <button ttButton type="button" (click)="reviewHandoff()">
         Review handoff <app-icon name="arrow" />
       </button>
     </div>
@@ -47,18 +51,16 @@
     </p>
     <pre #summaryElement class="summary-text" tabindex="0">{{ summary() }}</pre>
     <div class="handoff-actions">
-      <button class="secondary-quiet" type="button" (click)="editSelection()">
-        Edit selection
-      </button>
-      <button class="primary" type="button" (click)="copySummary(summaryElement)">
+      <button ttButton="quiet" type="button" (click)="editSelection()">Edit selection</button>
+      <button ttButton type="button" (click)="copySummary(summaryElement)">
         Copy handoff summary <app-icon name="copy" />
       </button>
     </div>
   }
-  <p class="copy-status" role="status">{{ status() }}</p>
+  <app-feedback [message]="status()" />
 } @else {
   <p class="handoff-note">Confirm at least one task before preparing a handoff.</p>
-  <a class="primary" [routerLink]="workspace.path('/review')"
+  <a ttButton [routerLink]="workspace.path('/review')"
     >Open review inbox <app-icon name="arrow"
   /></a>
 }

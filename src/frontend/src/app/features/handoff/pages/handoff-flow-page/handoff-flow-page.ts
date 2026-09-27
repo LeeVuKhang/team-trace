@@ -7,10 +7,13 @@ import {
   formatDueDate,
 } from '../../../../core/state/sample-workspace';
 import { Icon } from '../../../../shared/icon/icon';
+import { Feedback } from '../../../../shared/ui/feedback/feedback';
+import { PageHeader } from '../../../../shared/ui/page-header/page-header';
+import { Button } from '../../../../shared/ui/button';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, RouterLink],
+  imports: [Feedback, PageHeader, Button, Icon, RouterLink],
   selector: 'app-handoff-flow-page',
   styleUrl: './handoff-flow-page.scss',
   templateUrl: './handoff-flow-page.html',

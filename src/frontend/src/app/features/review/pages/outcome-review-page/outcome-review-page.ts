@@ -17,10 +17,14 @@ import {
 import { Icon } from '../../../../shared/icon/icon';
 import { StatusTag } from '../../../../shared/ui/status-tag/status-tag';
 import { EvidencePanel } from '../../ui/evidence-panel/evidence-panel';
+import { Feedback } from '../../../../shared/ui/feedback/feedback';
+import { FormField } from '../../../../shared/ui/form-field/form-field';
+import { PageHeader } from '../../../../shared/ui/page-header/page-header';
+import { Button } from '../../../../shared/ui/button';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EvidencePanel, Icon, RouterLink, StatusTag],
+  imports: [Feedback, FormField, PageHeader, Button, EvidencePanel, Icon, RouterLink, StatusTag],
   selector: 'app-outcome-review-page',
   styleUrl: '../review-detail-page/review-detail-page.scss',
   templateUrl: './outcome-review-page.html',

@@ -2,12 +2,15 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 @Component({
   selector: 'app-form-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<label [for]="fieldId()"
-      >{{ label() }}
-      @if (optional()) {
-        <span>Optional</span>
-      }</label
-    ><ng-content />
+  template: `<div class="field-heading">
+      <label [for]="fieldId()"
+        >{{ label() }}
+        @if (optional()) {
+          <span>Optional</span>
+        }</label
+      ><ng-content select="[fieldAction]" />
+    </div>
+    <ng-content />
     @if (hint()) {
       <p [id]="fieldId() + '-hint'">{{ hint() }}</p>
     }
@@ -19,11 +22,20 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       display: block;
       min-width: 0;
     }
-    label {
+    .field-heading {
       display: flex;
+      align-items: baseline;
       justify-content: space-between;
       gap: 12px;
       margin-bottom: 8px;
+    }
+    label {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0;
       color: var(--ink);
       font-size: 13px;
       font-weight: 650;

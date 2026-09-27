@@ -4,6 +4,7 @@
   justify-content: center;
   gap: 9px;
   min-height: 44px;
+  max-width: 100%;
   padding: 10px 16px;
   border: 1px solid transparent;
   border-radius: 7px;
@@ -22,7 +23,7 @@
   }
   &[data-variant='secondary'] {
     background: var(--surface);
-    border-color: var(--strong-line);
+    border-color: var(--control-line);
     color: var(--ink);
   }
   &[data-variant='quiet'] {
@@ -50,10 +51,11 @@
 }
 .tt-input {
   display: block;
+  min-width: 0;
   width: 100%;
   min-height: 46px;
   padding: 11px 13px;
-  border: 1px solid var(--strong-line);
+  border: 1px solid var(--control-line);
   border-radius: 7px;
   background: var(--surface);
   color: var(--ink);
@@ -79,7 +81,7 @@ textarea.tt-input {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
-  overflow: hidden;
+  overflow: visible;
 }
 .tt-list {
   list-style: none;
@@ -159,7 +161,7 @@ textarea.tt-input {
 }
 .tt-form-pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
 .tt-caption {
@@ -271,14 +273,16 @@ app-menu .menu-panel > button {
   text-align: left;
   text-decoration: none;
   font-size: 13px;
+  overflow-wrap: anywhere;
 }
 app-menu .menu-panel > a:hover,
 app-menu .menu-panel > button:hover {
   background: var(--wash);
 }
-select:focus-visible {
-  outline: 3px solid var(--teal);
-  outline-offset: 3px;
+app-menu .menu-panel > a:focus-visible,
+app-menu .menu-panel > button:focus-visible {
+  outline-offset: -3px;
+  background: var(--wash);
 }
 @media (max-width: 600px) {
   .tt-row {
@@ -300,5 +304,101 @@ select:focus-visible {
   }
   .tt-actions .tt-button {
     flex-grow: 1;
+  }
+}
+
+.tt-field-action {
+  flex-shrink: 0;
+  min-height: 24px;
+  color: var(--teal);
+  font-size: 12px;
+  text-underline-offset: 3px;
+}
+.tt-feedback-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  a {
+    color: inherit;
+    text-underline-offset: 3px;
+  }
+}
+.text-link + app-page-header {
+  margin-top: 22px;
+}
+
+.tt-record-list {
+  margin-top: 24px;
+  padding: 10px 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  &:empty {
+    display: none;
+  }
+}
+.tt-record-row {
+  display: flex;
+  min-height: 82px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+  &:last-child {
+    border-bottom: 0;
+  }
+  &:hover strong {
+    color: var(--teal);
+  }
+}
+.tt-record-icon {
+  display: grid;
+  width: 39px;
+  height: 42px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--wash);
+  color: var(--teal);
+  app-icon {
+    width: 18px;
+    height: 18px;
+  }
+}
+.tt-record-copy {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  strong {
+    overflow-wrap: anywhere;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  small {
+    color: var(--muted);
+    font-size: 12px;
+  }
+}
+.tt-record-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  app-icon {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 600px) {
+  .tt-record-list {
+    padding: 5px 16px;
+  }
+  .tt-record-row {
+    gap: 10px;
   }
 }

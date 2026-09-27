@@ -1,6 +1,5 @@
-<header class="page-intro">
-  <h1>Review inbox</h1>
-  <p>
+<app-page-header title="Review inbox" eyebrow="">
+  <span pageDescription>
     @if (workspace.pendingMeetings().length) {
       {{ workspace.pendingMeetings().length }}
       {{ workspace.pendingMeetings().length === 1 ? 'meeting' : 'meetings' }} waiting for your
@@ -8,34 +7,36 @@
     } @else {
       All meeting drafts have been reviewed.
     }
-  </p>
-</header>
+  </span>
+</app-page-header>
 
 @if (workspace.pendingMeetings().length) {
-  <a class="primary" [routerLink]="[workspace.path('/review'), workspace.pendingMeetings()[0].id]">
+  <a ttButton [routerLink]="[workspace.path('/review'), workspace.pendingMeetings()[0].id]">
     Review next meeting <app-icon name="arrow" />
   </a>
-  <div class="page-list">
+  <div class="tt-record-list">
     @for (meeting of workspace.pendingMeetings(); track meeting.id) {
-      <a class="meeting-row" [routerLink]="[workspace.path('/review'), meeting.id]">
-        <span class="meeting-icon"><app-icon name="meeting" /></span>
-        <span class="row-content"
+      <a class="tt-record-row" [routerLink]="[workspace.path('/review'), meeting.id]">
+        <span class="tt-record-icon"><app-icon name="meeting" /></span>
+        <span class="tt-record-copy"
           ><strong>{{ meeting.title }}</strong
           ><small>{{ meeting.date }} · {{ meeting.duration }}</small></span
         >
-        <span class="row-trailing"
+        <span class="tt-record-meta"
           >{{ workspace.pendingOutcomes(meeting).length }} drafts <app-icon name="chevron"
         /></span>
       </a>
     }
   </div>
 } @else {
-  <section class="large-empty">
-    <app-icon name="checkCircle" />
-    <h2>Nothing waiting on you.</h2>
-    <p>Confirmed tasks are ready whenever you need them.</p>
-    <a class="primary" [routerLink]="workspace.path('/confirmed')"
+  <app-empty-state
+    appearance="panel"
+    icon="checkCircle"
+    title="Nothing waiting on you."
+    description="Confirmed tasks are ready whenever you need them."
+  >
+    <a ttButton [routerLink]="workspace.path('/confirmed')"
       >View confirmed tasks <app-icon name="arrow"
     /></a>
-  </section>
+  </app-empty-state>
 }

@@ -4,13 +4,21 @@ import { Icon, IconName } from '../../icon/icon';
   selector: 'app-empty-state',
   imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<section>
+  template: `<section [class.panel]="appearance() === 'panel'">
     <div class="symbol"><app-icon [name]="icon()" /></div>
     <h2>{{ title() }}</h2>
     <p>{{ description() }}</p>
     <ng-content />
   </section>`,
   styles: `
+    :host {
+      display: block;
+    }
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--wash);
+    }
     section {
       padding: 48px 24px;
       text-align: center;
@@ -41,4 +49,5 @@ export class EmptyState {
   readonly title = input.required<string>();
   readonly description = input.required<string>();
   readonly icon = input<IconName>('inbox');
+  readonly appearance = input<'plain' | 'panel'>('plain');
 }

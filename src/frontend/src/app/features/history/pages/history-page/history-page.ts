@@ -4,10 +4,12 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SampleWorkspace } from '../../../../core/state/sample-workspace';
 import { Icon } from '../../../../shared/icon/icon';
 import { StatusTag, StatusTone } from '../../../../shared/ui/status-tag/status-tag';
+import { PageHeader } from '../../../../shared/ui/page-header/page-header';
+import { Button } from '../../../../shared/ui/button';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, RouterLink, StatusTag],
+  imports: [PageHeader, Button, Icon, RouterLink, StatusTag],
   selector: 'app-history-page',
   styleUrl: './history-page.scss',
   templateUrl: './history-page.html',

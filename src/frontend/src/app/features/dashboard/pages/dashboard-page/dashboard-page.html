@@ -1,21 +1,18 @@
-<header class="page-intro">
-  <div>
-    <h1>{{ workspace.directory.active().name }}</h1>
-    <p>
-      @if (!workspace.meetings().length) {
-        Start with a transcript. Your team’s conversations will find their home here.
-      } @else if (workspace.pendingMeetings().length === 1) {
-        One meeting is ready for your review. Let’s start with the next one.
-      } @else if (workspace.pendingMeetings().length > 1) {
-        {{ workspace.pendingMeetings().length }} meetings are ready for your review. Let’s start
-        with the next one.
-      } @else {
-        Your reviews are up to date. Everything has a clear next step.
-      }
-    </p>
-  </div>
+<app-page-header title="{{ workspace.directory.active().name }}" eyebrow="">
+  <span pageDescription>
+    @if (!workspace.meetings().length) {
+      Start with a transcript. Your team’s conversations will find their home here.
+    } @else if (workspace.pendingMeetings().length === 1) {
+      One meeting is ready for your review. Let’s start with the next one.
+    } @else if (workspace.pendingMeetings().length > 1) {
+      {{ workspace.pendingMeetings().length }} meetings are ready for your review. Let’s start with
+      the next one.
+    } @else {
+      Your reviews are up to date. Everything has a clear next step.
+    }
+  </span>
   <p class="date"><app-icon name="calendar" /> {{ today }}</p>
-</header>
+</app-page-header>
 
 @if (nextMeeting(); as next) {
   <section class="focus-card" aria-labelledby="next-title">
@@ -33,7 +30,7 @@
         ><i></i>
         <span>{{ next.participants }} people</span>
       </div>
-      <a class="primary" [routerLink]="[workspace.path('/review'), next.id]">
+      <a ttButton [routerLink]="[workspace.path('/review'), next.id]">
         Review meeting <app-icon name="arrow" />
       </a>
       <p class="cta-helper"><app-icon name="clock" /> One task at a time. You make the call.</p>
@@ -77,14 +74,16 @@
     </div>
   </div>
 } @else {
-  <section class="large-empty">
-    <app-icon name="checkCircle" />
-    <h2>You’re all caught up.</h2>
-    <p>Every proposed task has been reviewed. Bring in your next conversation when you’re ready.</p>
-    <a class="primary" [routerLink]="workspace.path('/meetings/import')"
+  <app-empty-state
+    appearance="panel"
+    icon="checkCircle"
+    title="You’re all caught up."
+    description="Every proposed task has been reviewed. Bring in your next conversation when you’re ready."
+  >
+    <a ttButton [routerLink]="workspace.path('/meetings/import')"
       >Add a transcript <app-icon name="plus"
     /></a>
-  </section>
+  </app-empty-state>
 }
 
 <div class="lower-grid">

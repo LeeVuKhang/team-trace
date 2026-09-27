@@ -5,11 +5,14 @@
 
 @if (meeting(); as currentMeeting) {
   @if (outcome(); as currentOutcome) {
-    <header class="review-header">
-      <p class="eyebrow">Review {{ position() }} of {{ outcomes().length }}</p>
-      <h1>{{ kindLabel(currentOutcome) }}</h1>
-      <p>Compare the proposal with the original conversation before deciding.</p>
-    </header>
+    <app-page-header
+      title="{{ kindLabel(currentOutcome) }}"
+      eyebrow="Review {{ position() }} of {{ outcomes().length }}"
+    >
+      <span pageDescription
+        >Compare the proposal with the original conversation before deciding.</span
+      >
+    </app-page-header>
 
     <div
       class="review-progress"
@@ -27,23 +30,42 @@
         </p>
         @if (editing()) {
           <div class="edit-fields">
-            <label>
-              Description
-              <textarea #title required maxlength="500">{{ currentOutcome.title }}</textarea>
-            </label>
+            <app-form-field fieldId="outcome-title" label="Description">
+              <textarea
+                #title
+                id="outcome-title"
+                class="tt-input"
+                required
+                maxlength="500"
+                [attr.aria-invalid]="error() ? 'true' : null"
+                [attr.aria-describedby]="error() ? 'outcome-edit-error' : null"
+                >{{ currentOutcome.title }}</textarea>
+            </app-form-field>
             @if (currentOutcome.kind === 'task') {
-              <label>Owner<input #owner [value]="currentOutcome.owner" maxlength="80" /></label>
-              <label
-                >Due date &middot; optional<input #due type="date" [value]="currentOutcome.due"
-              /></label>
+              <app-form-field fieldId="outcome-owner" label="Owner">
+                <input
+                  #owner
+                  id="outcome-owner"
+                  class="tt-input"
+                  [value]="currentOutcome.owner"
+                  maxlength="80"
+                />
+              </app-form-field>
+              <app-form-field fieldId="outcome-due" label="Due date" [optional]="true">
+                <input
+                  #due
+                  id="outcome-due"
+                  class="tt-input"
+                  type="date"
+                  [value]="currentOutcome.due"
+                />
+              </app-form-field>
             } @else {
               <input #owner type="hidden" [value]="currentOutcome.owner" />
               <input #due type="hidden" [value]="currentOutcome.due" />
             }
           </div>
-          @if (error()) {
-            <p class="field-error" role="alert">{{ error() }}</p>
-          }
+          <app-feedback id="outcome-edit-error" [message]="error()" tone="error" />
         } @else {
           <h2>{{ currentOutcome.title }}</h2>
           @if (currentOutcome.kind === 'task') {
@@ -70,19 +92,17 @@
     @if (currentOutcome.status === 'pending') {
       @if (editing()) {
         <div class="review-actions">
-          <button class="secondary-quiet" type="button" (click)="cancelEditing()">
-            Cancel editing
-          </button>
-          <button class="primary" type="button" (click)="saveDraft()">
+          <button ttButton="quiet" type="button" (click)="cancelEditing()">Cancel editing</button>
+          <button ttButton type="button" (click)="saveDraft()">
             Save draft <app-icon name="check" />
           </button>
         </div>
         <p class="action-explanation">Saving a draft does not confirm it.</p>
       } @else {
         <div class="review-actions">
-          <button class="secondary-quiet" type="button" (click)="startEditing()">Edit draft</button>
-          <button class="secondary-quiet" type="button" (click)="reject()">Reject draft</button>
-          <button class="primary" type="button" (click)="confirm()">
+          <button ttButton="quiet" type="button" (click)="startEditing()">Edit draft</button>
+          <button ttButton="quiet" type="button" (click)="reject()">Reject draft</button>
+          <button ttButton type="button" (click)="confirm()">
             Confirm & continue <app-icon name="check" />
           </button>
         </div>
@@ -93,26 +113,24 @@
     } @else {
       <div class="review-actions reviewed-actions">
         <app-status-tag [label]="currentOutcome.status" [tone]="currentOutcome.status" />
-        <a class="primary" [routerLink]="[workspace.path('/review'), currentMeeting.id]">
+        <a ttButton [routerLink]="[workspace.path('/review'), currentMeeting.id]">
           Return to meeting review <app-icon name="arrow" />
         </a>
       </div>
     }
   } @else {
-    <header class="page-intro">
-      <h1>Outcome not found</h1>
-      <p>Return to this meeting review to continue.</p>
-    </header>
-    <a class="primary" [routerLink]="[workspace.path('/review'), currentMeeting.id]"
+    <app-page-header title="Outcome not found" eyebrow="">
+      <span pageDescription>Return to this meeting review to continue.</span>
+    </app-page-header>
+    <a ttButton [routerLink]="[workspace.path('/review'), currentMeeting.id]"
       >Return to review <app-icon name="arrow"
     /></a>
   }
 } @else {
-  <header class="page-intro">
-    <h1>Review not found</h1>
-    <p>Choose a meeting from the review inbox.</p>
-  </header>
-  <a class="primary" [routerLink]="workspace.path('/review')"
+  <app-page-header title="Review not found" eyebrow="">
+    <span pageDescription>Choose a meeting from the review inbox.</span>
+  </app-page-header>
+  <a ttButton [routerLink]="workspace.path('/review')"
     >Open review inbox <app-icon name="arrow"
   /></a>
 }

@@ -2,10 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Icon } from '../../../../shared/icon/icon';
+import { Button } from '../../../../shared/ui/button';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, RouterLink],
+  imports: [Button, Icon, RouterLink],
   selector: 'app-system-page',
   styles: `
     :host {
@@ -39,7 +40,7 @@ import { Icon } from '../../../../shared/icon/icon';
       <app-icon name="shield" />
       <h1>{{ content().title }}</h1>
       <p>{{ content().message }}</p>
-      <a class="primary" routerLink="/workspaces">View workspaces <app-icon name="arrow" /></a>
+      <a ttButton routerLink="/workspaces">View workspaces <app-icon name="arrow" /></a>
     </section>
   `,
 })
