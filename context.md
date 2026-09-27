@@ -85,6 +85,8 @@ Workspace data is separated in the v3 browser-session directory; existing v2 dat
 
 The API still has health/system endpoints and an empty SignalR hub. The worker waits without consuming messages. Real authentication, organizational authorization, backend persistence/intake, queue consumption, inference, notification delivery, audit storage, and external handoff are not implemented. Account forms store no credentials; invitations send no emails; integration configuration does not connect providers; handoff copies only confirmed sample tasks.
 
+Backend foundation update (2026-09-27): API errors now use safe ProblemDetails responses with a trace ID shared by response headers and structured request logs. CORS options and the existing RabbitMQ/Ollama connection settings are validated at startup; infrastructure validation is shared by API and worker. Models and credentials remain optional while adapters are absent. The 39 backend tests, Release build with warnings as errors, and formatting verification pass without external services. See [backend foundation](src/backend/README.md) for contracts, configuration, and commands.
+
 The development build and 20 unit/routing tests passed during implementation. An initial browser smoke test exercised workspace creation and switching and captured desktop/mobile views without runtime errors. The complete browser QA matrix and final production build were not completed because the user requested that further testing stop. See [workspace UI notes](docs/ui/workspaces.md) for the routes, data boundaries, and reproduction commands.
 
 ## Unresolved decisions
