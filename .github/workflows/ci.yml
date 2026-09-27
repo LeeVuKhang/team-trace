@@ -19,6 +19,7 @@ jobs:
       - run: dotnet restore TeamTrace.sln
       - run: dotnet build TeamTrace.sln --configuration Release --no-restore
       - run: dotnet test TeamTrace.sln --configuration Release --no-build
+      - run: dotnet format TeamTrace.sln --no-restore --verify-no-changes
 
   frontend:
     runs-on: ubuntu-latest
@@ -38,4 +39,3 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec ng test --watch=false
       - run: pnpm build
-
