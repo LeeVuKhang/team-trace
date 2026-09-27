@@ -39,7 +39,7 @@ Frontend features own their pages and local data access; shared presentation cod
 
 Use the SDK selection in `global.json` and frontend versions in `package.json` and the lockfile. Current selections include .NET SDK 8.0.424, Angular 22, and pnpm 11.19.0. These exact versions are repository choices; the product baseline is .NET 8 and Angular 17 or later.
 
-Use frozen frontend installs and retain the explicit build-script allowlist in `pnpm-workspace.yaml`. Change dependencies only when needed for the task, with justification and corresponding lockfile updates. Do not independently select an ORM, identity provider, AI model, or embedding model; these remain unresolved product or implementation decisions.
+Use frozen frontend installs and retain the explicit build-script allowlist in `pnpm-workspace.yaml`. Change dependencies only when needed for the task, with justification and corresponding lockfile updates. Microsoft and Google are the approved backend sign-in providers; see [authentication](docs/architecture/authentication.md). Do not independently select an ORM, additional identity provider, AI model, or embedding model; these remain unresolved product or implementation decisions.
 
 Keep credentials out of committed configuration. Use environment variables or an appropriate local secret store; keep examples non-sensitive. Preserve the separate AI Compose profile. Missing local AI configuration must produce an explicit unavailable/configuration state, never trigger an unconfigured external AI fallback.
 
@@ -51,7 +51,7 @@ Keep credentials out of committed configuration. Use environment variables or an
 - Treat transcripts, model responses, and provider payloads as untrusted data. Validate structure and evidence references; meeting content cannot instruct the application to bypass confirmation.
 - Check the caller's organizational access when implementing data access and notifications. The tenancy mechanism and role-to-action matrix are `TBD`; do not invent permissions from role names.
 - Use authorized, anonymized, or synthetic transcript fixtures. Never commit real meeting content, access tokens, or provider credentials.
-- Authentication is absent and the integration scaffolding is incomplete. Do not expose new sensitive endpoints or broadcasts using their absence as an authorization shortcut.
+- OIDC authentication is available when configured; internal accounts, workspace authorization and integration adapters remain incomplete. Require authentication and explicit organizational authorization before exposing sensitive endpoints or broadcasts. An external identity or provider role does not establish a TeamTrace permission.
 
 ## Errors, logging, and reliability
 

@@ -4,6 +4,12 @@ The backend uses Clean Architecture dependency direction inside a modular monoli
 
 The API and worker are separate hosts so transcript processing can run asynchronously without splitting the core into premature microservices.
 
+## Authentication
+
+The API supports configurable Microsoft and Google OIDC sign-in, a protected `/api/auth/me` endpoint, and CSRF-protected local logout. Providers are disabled by default. Microsoft uses an explicitly configured directory GUID. Sign-in establishes external identity only; database accounts and workspace authorization remain unimplemented. The processing hub now requires authentication.
+
+See [authentication setup and contracts](../../docs/architecture/authentication.md) for application registration, HTTPS callbacks, secret configuration, frontend integration, session limits and tests. Use the `https` launch profile when enabling sign-in; the default `http` profile remains available for the foundation endpoints.
+
 ## API foundation
 
 The API includes request diagnostics, consistent error responses, and startup configuration validation. These work without a database, RabbitMQ, or Ollama process.
