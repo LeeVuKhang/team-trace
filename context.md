@@ -77,7 +77,7 @@ Vector similarity is not proof of correctness or conflict and cannot authorize a
 
 ## Current repository status
 
-Snapshot: 2026-09-11. The layered .NET 8 scaffold has API and worker hosts. Angular 22 provides the landing/account-flow preview, a workspace directory, and lazy routes under `/w/:workspaceId` for Home, meetings, transcript preview, evidence review, confirmed outcomes, handoff, and history.
+Snapshot: 2026-09-26. The layered .NET 8 scaffold has API and worker hosts. Angular 22 provides the landing/account-flow preview, a workspace directory, and lazy routes under `/w/:workspaceId` for Home, meetings, transcript preview, evidence review, confirmed outcomes, handoff, and history.
 
 The approved UI extension adds workspace details, sample membership/invitations, Jira/Teams configuration previews, personal profile/preferences/security status, in-app sample notifications, workspace search, and help. Shared presentation components provide consistent forms, feedback, lists, menus, dialogs, and actions. Workspace management and these supporting pages are UI proposals, not additional mandatory requirements inferred from the source document. Role labels still do not establish a permission matrix.
 
@@ -89,7 +89,9 @@ Backend foundation update (2026-09-27): API errors now use safe ProblemDetails r
 
 Authentication update (2026-09-27): Microsoft and Google were selected for backend sign-in. OIDC Authorization Code with PKCE creates a secure cookie session and exposes the current external identity; logout requires antiforgery validation. Providers are disabled until configured. Microsoft uses an explicit directory GUID; support across multiple directories is deferred pending a tenant policy. Cookies are an implementation choice for browser sessions; bearer-token APIs remain unresolved. This adds no database or workspace role rules. All 81 backend tests, the Release build with warnings as errors, and formatting verification pass. Provider app registrations, real browser sign-in and frontend wiring remain unverified. See [authentication](docs/architecture/authentication.md) for contracts, setup and verification scope.
 
-The development build and 20 unit/routing tests passed during implementation. An initial browser smoke test exercised workspace creation and switching and captured desktop/mobile views without runtime errors. The complete browser QA matrix and final production build were not completed because the user requested that further testing stop. See [workspace UI notes](docs/ui/workspaces.md) for the routes, data boundaries, and reproduction commands.
+The UI polish adds compact tablet navigation, readable shared colors and input boundaries, responsive evidence panels, and keyboard focus fixes for menus, dialogs, the skip link, and page navigation. The 26 unit/routing tests and production build pass. Focused browser verification covers 23 routes at five widths (320–1440px), menu/dialog/drawer keyboard operation, and shared color contrast. It records no runtime errors, data-submission requests, or changes to sample data. This does not establish full screen-reader coverage or production accessibility conformance. See [UI accessibility notes](docs/ui/accessibility-polish.md) for the verification scope and [workspace UI notes](docs/ui/workspaces.md) for the routes and data boundaries.
+
+The shared-component refactor now applies the existing buttons, page headers, form fields, feedback and empty states to the original Auth/meeting/review/handoff pages. It also consolidates repeated list styles. Component integration checks cover the projected controls and their existing preview actions; feature class bodies and backend/core files remain unchanged. See [component standardization notes](docs/ui/component-standardization.md) and the [shared UI guide](src/frontend/src/app/shared/README.md).
 
 ## Unresolved decisions
 

@@ -1,14 +1,11 @@
-<header class="action-heading">
-  <div class="page-intro">
-    <h1>Confirmed outcomes</h1>
-    <p>Human-reviewed outcomes, with their evidence intact.</p>
-  </div>
+<app-page-header title="Confirmed outcomes" eyebrow="">
+  <span pageDescription>Human-reviewed outcomes, with their evidence intact.</span>
   @if (workspace.records().length) {
-    <a class="primary" [routerLink]="workspace.path('/handoff')"
+    <a ttButton [routerLink]="workspace.path('/handoff')"
       >Preview handoff <app-icon name="arrow"
     /></a>
   }
-</header>
+</app-page-header>
 @if (workspace.confirmedOutcomes().length) {
   <div class="page-list">
     @for (record of workspace.confirmedOutcomes(); track record.id) {
@@ -45,12 +42,14 @@
     }
   </div>
 } @else {
-  <section class="large-empty">
-    <app-icon name="checkCircle" />
-    <h2>No confirmed outcomes yet.</h2>
-    <p>Review source evidence to create the first official outcome.</p>
-    <a class="primary" [routerLink]="workspace.path('/review')"
+  <app-empty-state
+    appearance="panel"
+    icon="checkCircle"
+    title="No confirmed outcomes yet."
+    description="Review source evidence to create the first official outcome."
+  >
+    <a ttButton [routerLink]="workspace.path('/review')"
       >Open review inbox <app-icon name="arrow"
     /></a>
-  </section>
+  </app-empty-state>
 }

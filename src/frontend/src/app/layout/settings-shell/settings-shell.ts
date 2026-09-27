@@ -33,7 +33,7 @@ import { Icon } from '../../shared/icon/icon';
       >
         <p>{{ account ? 'Personal' : 'Workspace' }}</p>
         @for (item of links(); track item.path) {
-          <a [routerLink]="item.path" routerLinkActive="active"
+          <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page"
             ><app-icon [name]="item.icon" />{{ item.label }}</a
           >
         }
@@ -116,7 +116,7 @@ import { Icon } from '../../shared/icon/icon';
         gap: 20px;
       }
     }
-    @media (max-width: 760px) {
+    @media (max-width: 1100px) {
       .settings-layout {
         display: block;
       }

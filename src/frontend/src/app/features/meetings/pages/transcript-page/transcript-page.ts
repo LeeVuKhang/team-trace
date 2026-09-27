@@ -3,10 +3,14 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SampleWorkspace } from '../../../../core/state/sample-workspace';
 import { Icon } from '../../../../shared/icon/icon';
+import { Feedback } from '../../../../shared/ui/feedback/feedback';
+import { FormField } from '../../../../shared/ui/form-field/form-field';
+import { PageHeader } from '../../../../shared/ui/page-header/page-header';
+import { Button } from '../../../../shared/ui/button';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, RouterLink],
+  imports: [Feedback, FormField, PageHeader, Button, Icon, RouterLink],
   selector: 'app-transcript-page',
   styleUrl: './transcript-page.scss',
   templateUrl: './transcript-page.html',

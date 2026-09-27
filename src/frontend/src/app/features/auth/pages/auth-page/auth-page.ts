@@ -12,12 +12,15 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SampleWorkspace } from '../../../../core/state/sample-workspace';
 import { Icon } from '../../../../shared/icon/icon';
+import { Feedback } from '../../../../shared/ui/feedback/feedback';
+import { FormField as UiFormField } from '../../../../shared/ui/form-field/form-field';
+import { Button } from '../../../../shared/ui/button';
 
 type AuthMode = 'login' | 'signup' | 'forgot-password' | 'signup-ready' | 'reset-ready';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormField, Icon, RouterLink],
+  imports: [Feedback, UiFormField, Button, FormField, Icon, RouterLink],
   selector: 'app-auth-page',
   styleUrl: './auth-page.scss',
   templateUrl: './auth-page.html',

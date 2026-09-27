@@ -4,10 +4,12 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SampleWorkspace } from '../../../../core/state/sample-workspace';
 import { Icon } from '../../../../shared/icon/icon';
 import { OutcomeCard } from '../../../review/ui/outcome-card/outcome-card';
+import { PageHeader } from '../../../../shared/ui/page-header/page-header';
+import { Button } from '../../../../shared/ui/button';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, OutcomeCard, RouterLink],
+  imports: [PageHeader, Button, Icon, OutcomeCard, RouterLink],
   selector: 'app-meeting-detail-page',
   styleUrl: './meeting-detail-page.scss',
   templateUrl: './meeting-detail-page.html',

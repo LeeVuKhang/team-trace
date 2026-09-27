@@ -6,9 +6,10 @@
   --surface: #ffffff;
   --ink: #203b37;
   --body: #465c57;
-  --muted: #64766f;
+  --muted: #596d65;
   --line: #e3eae6;
   --strong-line: #b5c5bd;
+  --control-line: #73877d;
   --teal: #126454;
   --teal-hover: #0c5143;
   --tint: #eaf3ed;
@@ -61,7 +62,7 @@ button {
 }
 
 button:disabled {
-  cursor: wait;
+  cursor: not-allowed;
   opacity: 0.72;
 }
 
@@ -73,6 +74,7 @@ button,
 a,
 input,
 textarea,
+select,
 summary {
   outline-offset: 4px;
 }
@@ -81,8 +83,11 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
-summary:focus-visible {
+select:focus-visible,
+summary:focus-visible,
+[tabindex='0']:focus-visible {
   outline: 3px solid var(--teal);
+  box-shadow: 0 0 0 2px var(--surface);
 }
 
 h1,
@@ -90,36 +95,10 @@ h2,
 h3 {
   color: var(--ink);
   font-family: var(--heading);
+  overflow-wrap: anywhere;
   font-weight: 650;
   letter-spacing: -0.04em;
   text-wrap: balance;
-}
-
-.primary {
-  display: inline-flex;
-  width: fit-content;
-  min-height: 47px;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  padding: 12px 18px;
-  border: 0;
-  border-radius: 7px;
-  background: var(--teal);
-  color: white;
-  font-size: 13px;
-  font-weight: 650;
-  text-decoration: none;
-  transition: background var(--fast);
-}
-
-.primary:hover {
-  background: var(--teal-hover);
-}
-
-.primary app-icon {
-  width: 17px;
-  height: 17px;
 }
 
 .text-link {
@@ -157,6 +136,7 @@ h3 {
   top: -60px;
   left: 20px;
   z-index: 99;
+  border-radius: 7px;
   padding: 12px 18px;
   background: var(--teal);
   color: white;

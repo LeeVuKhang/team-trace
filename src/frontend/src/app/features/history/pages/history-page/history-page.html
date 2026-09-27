@@ -3,22 +3,18 @@
     ><app-icon name="back" /> Back to history</a
   >
   @if (event(); as currentEvent) {
-    <header class="action-heading">
-      <div class="page-intro">
-        <p class="eyebrow">Audit record</p>
-        <h1>{{ currentEvent.title }}</h1>
-        <p>{{ currentEvent.when }} &middot; {{ currentEvent.actor }}</p>
-      </div>
+    <app-page-header title="{{ currentEvent.title }}" eyebrow="Audit record">
+      <span pageDescription>{{ currentEvent.when }} &middot; {{ currentEvent.actor }}</span>
       @if (currentEvent.meetingId) {
-        <a class="primary" [routerLink]="[workspace.path('/meetings'), currentEvent.meetingId]">
+        <a ttButton [routerLink]="[workspace.path('/meetings'), currentEvent.meetingId]">
           Open source meeting <app-icon name="arrow" />
         </a>
       } @else {
-        <a class="primary" [routerLink]="workspace.path('/history')"
+        <a ttButton [routerLink]="workspace.path('/history')"
           >Return to history <app-icon name="arrow"
         /></a>
       }
-    </header>
+    </app-page-header>
     <section class="record-card">
       <app-status-tag
         [label]="currentEvent.type.replace('_', ' ')"
@@ -41,27 +37,24 @@
       </dl>
     </section>
   } @else {
-    <header class="page-intro missing">
-      <h1>Record not found</h1>
-      <p>This audit record is not available.</p>
-    </header>
-    <a class="primary" [routerLink]="workspace.path('/history')"
+    <app-page-header title="Record not found" eyebrow="">
+      <span pageDescription>This audit record is not available.</span>
+    </app-page-header>
+    <a ttButton [routerLink]="workspace.path('/history')"
       >Return to history <app-icon name="arrow"
     /></a>
   }
 } @else {
-  <header class="action-heading">
-    <div class="page-intro">
-      <p class="eyebrow">Traceability</p>
-      <h1>History</h1>
-      <p>Review decisions and handoff previews recorded in this sample workspace.</p>
-    </div>
+  <app-page-header title="History" eyebrow="Traceability">
+    <span pageDescription
+      >Review decisions and handoff previews recorded in this sample workspace.</span
+    >
     @if (workspace.auditEvents()[0]; as latest) {
-      <a class="primary" [routerLink]="[workspace.path('/history'), latest.id]"
+      <a ttButton [routerLink]="[workspace.path('/history'), latest.id]"
         >Open latest record <app-icon name="arrow"
       /></a>
     }
-  </header>
+  </app-page-header>
   <div class="history-list">
     @for (item of workspace.auditEvents(); track item.id) {
       <a class="history-row" [routerLink]="[workspace.path('/history'), item.id]">

@@ -107,10 +107,7 @@
             <p>This preview has not sent an email or changed a password.</p>
           }
         </div>
-        <a
-          class="primary"
-          [routerLink]="mode() === 'signup-ready' ? workspace.path('/home') : '/login'"
-        >
+        <a ttButton [routerLink]="mode() === 'signup-ready' ? workspace.path('/home') : '/login'">
           {{ mode() === 'signup-ready' ? 'Open sample workspace' : 'Back to sign in' }}
           <app-icon name="arrow" />
         </a>
@@ -140,16 +137,20 @@
         </p>
 
         @if (submitted() && invalidFields().length > 1) {
-          <div class="auth-error-summary" tabindex="-1" role="alert">
-            <p>Check the following details:</p>
-            <ul>
+          <app-feedback
+            class="auth-error-summary"
+            [focusOnShow]="true"
+            tone="error"
+            message="Check the following details:"
+          >
+            <ul class="tt-feedback-list">
               @for (error of invalidFields(); track error.id) {
                 <li>
                   <a [href]="'#' + error.id">{{ error.message }}</a>
                 </li>
               }
             </ul>
-          </div>
+          </app-feedback>
         }
 
         <form
@@ -159,26 +160,49 @@
           (submit)="onSubmit(); $event.preventDefault()"
         >
           @if (mode() === 'signup') {
-            <div class="auth-field">
-              <label for="auth-name">Full name</label>
+            <app-form-field
+              fieldId="auth-name"
+              label="Full name"
+              [error]="
+                authForm.name().touched() ? (authForm.name().errors()[0]?.message ?? '') : ''
+              "
+            >
               <input
+                class="tt-input"
                 id="auth-name"
+                [attr.aria-invalid]="
+                  authForm.name().touched() && authForm.name().errors().length ? 'true' : null
+                "
+                [attr.aria-describedby]="
+                  authForm.name().touched() && authForm.name().errors().length
+                    ? 'auth-name-error'
+                    : null
+                "
                 autocomplete="name"
                 placeholder="Your full name"
                 [formField]="authForm.name"
               />
-              @if (authForm.name().touched() && authForm.name().errors().length) {
-                <p class="field-error" id="auth-name-error">
-                  {{ authForm.name().errors()[0].message }}
-                </p>
-              }
-            </div>
+            </app-form-field>
           }
 
-          <div class="auth-field">
-            <label for="auth-email">Email address</label>
+          <app-form-field
+            fieldId="auth-email"
+            label="Email address"
+            [error]="
+              authForm.email().touched() ? (authForm.email().errors()[0]?.message ?? '') : ''
+            "
+          >
             <input
+              class="tt-input"
               id="auth-email"
+              [attr.aria-invalid]="
+                authForm.email().touched() && authForm.email().errors().length ? 'true' : null
+              "
+              [attr.aria-describedby]="
+                authForm.email().touched() && authForm.email().errors().length
+                  ? 'auth-email-error'
+                  : null
+              "
               type="email"
               autocomplete="username"
               inputmode="email"
@@ -187,24 +211,39 @@
               placeholder="you@company.com"
               [formField]="authForm.email"
             />
-            @if (authForm.email().touched() && authForm.email().errors().length) {
-              <p class="field-error" id="auth-email-error">
-                {{ authForm.email().errors()[0].message }}
-              </p>
-            }
-          </div>
+          </app-form-field>
 
           @if (mode() !== 'forgot-password') {
-            <div class="auth-field">
-              <div class="auth-field-heading">
-                <label for="auth-password">Password</label>
-                @if (mode() === 'login') {
-                  <a routerLink="/forgot-password">Forgot password?</a>
-                }
-              </div>
+            <app-form-field
+              fieldId="auth-password"
+              label="Password"
+              [hint]="mode() === 'signup' ? 'Use 8 or more characters.' : ''"
+              [error]="
+                authForm.password().touched()
+                  ? (authForm.password().errors()[0]?.message ?? '')
+                  : ''
+              "
+            >
+              @if (mode() === 'login') {
+                <a fieldAction class="tt-field-action" routerLink="/forgot-password"
+                  >Forgot password?</a
+                >
+              }
               <div class="password-control">
                 <input
                   id="auth-password"
+                  [attr.aria-invalid]="
+                    authForm.password().touched() && authForm.password().errors().length
+                      ? 'true'
+                      : null
+                  "
+                  class="tt-input"
+                  [attr.aria-describedby]="
+                    (mode() === 'signup' ? 'auth-password-hint ' : '') +
+                      (authForm.password().touched() && authForm.password().errors().length
+                        ? 'auth-password-error'
+                        : '') || null
+                  "
                   [type]="showPassword() ? 'text' : 'password'"
                   [autocomplete]="mode() === 'signup' ? 'new-password' : 'current-password'"
                   [placeholder]="mode() === 'signup' ? 'Create a password' : 'Enter your password'"
@@ -220,18 +259,10 @@
                   {{ showPassword() ? 'Hide' : 'Show' }}
                 </button>
               </div>
-              @if (mode() === 'signup') {
-                <p class="auth-field-helper">Use 8 or more characters.</p>
-              }
-              @if (authForm.password().touched() && authForm.password().errors().length) {
-                <p class="field-error" id="auth-password-error">
-                  {{ authForm.password().errors()[0].message }}
-                </p>
-              }
-            </div>
+            </app-form-field>
           }
 
-          <button class="primary" type="submit" [disabled]="busy()">
+          <button ttButton type="submit" [disabled]="busy()">
             {{
               busy()
                 ? mode() === 'forgot-password'

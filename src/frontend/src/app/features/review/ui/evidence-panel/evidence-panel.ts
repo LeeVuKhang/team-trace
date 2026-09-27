@@ -21,6 +21,8 @@ import { Icon } from '../../../../shared/icon/icon';
   styles: `
     .evidence-panel {
       height: 100%;
+      min-width: 0;
+      overflow-wrap: anywhere;
       padding: 25px;
       border: 1px solid #ceddd4;
       border-radius: 12px;
@@ -45,7 +47,7 @@ import { Icon } from '../../../../shared/icon/icon';
       display: grid;
       align-items: center;
       gap: 10px;
-      grid-template-columns: auto 1fr auto;
+      grid-template-columns: auto minmax(0, 1fr) auto;
     }
     .initials {
       display: grid;

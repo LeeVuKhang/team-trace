@@ -3,29 +3,25 @@
 >
 
 @if (meeting(); as currentMeeting) {
-  <header class="action-heading">
-    <div class="page-intro">
-      <p class="eyebrow">Meeting record</p>
-      <h1>{{ currentMeeting.title }}</h1>
-      <p>
-        {{ currentMeeting.date }} &middot; {{ currentMeeting.time }} &middot;
-        {{ currentMeeting.duration }}
-      </p>
-    </div>
+  <app-page-header title="{{ currentMeeting.title }}" eyebrow="Meeting record">
+    <span pageDescription
+      >{{ currentMeeting.date }} &middot; {{ currentMeeting.time }} &middot;
+      {{ currentMeeting.duration }}</span
+    >
     @if (pendingCount()) {
-      <a class="primary" [routerLink]="[workspace.path('/review'), currentMeeting.id]">
+      <a ttButton [routerLink]="[workspace.path('/review'), currentMeeting.id]">
         Review {{ pendingCount() }} outcomes <app-icon name="arrow" />
       </a>
     } @else if (confirmedTaskCount()) {
-      <a class="primary" [routerLink]="[workspace.path('/handoff'), currentMeeting.id]">
+      <a ttButton [routerLink]="[workspace.path('/handoff'), currentMeeting.id]">
         Prepare handoff <app-icon name="arrow" />
       </a>
     } @else {
-      <a class="primary" [routerLink]="workspace.path('/confirmed')"
+      <a ttButton [routerLink]="workspace.path('/confirmed')"
         >View confirmed outcomes <app-icon name="arrow"
       /></a>
     }
-  </header>
+  </app-page-header>
 
   <section class="meeting-summary" aria-labelledby="meeting-summary-title">
     <div>
@@ -59,25 +55,20 @@
     </div>
   </section>
 } @else if (imported(); as transcript) {
-  <header class="action-heading">
-    <div class="page-intro">
-      <p class="eyebrow">Imported transcript</p>
-      <h1>{{ transcript.name }}</h1>
-      <p>Original text is ready to inspect. No AI analysis has run.</p>
-    </div>
-    <a class="primary" [routerLink]="[workspace.path('/meetings'), transcript.id, 'transcript']">
+  <app-page-header title="{{ transcript.name }}" eyebrow="Imported transcript">
+    <span pageDescription>Original text is ready to inspect. No AI analysis has run.</span>
+    <a ttButton [routerLink]="[workspace.path('/meetings'), transcript.id, 'transcript']">
       Read transcript <app-icon name="arrow" />
     </a>
-  </header>
+  </app-page-header>
   <section class="meeting-summary">
     <p>This sample keeps the uploaded text only for the current browser session.</p>
   </section>
 } @else {
-  <header class="page-intro">
-    <h1>Meeting not found</h1>
-    <p>This meeting is not available in the sample workspace.</p>
-  </header>
-  <a class="primary missing-action" [routerLink]="workspace.path('/meetings')"
+  <app-page-header title="Meeting not found" eyebrow="">
+    <span pageDescription>This meeting is not available in the sample workspace.</span>
+  </app-page-header>
+  <a class="missing-action" ttButton [routerLink]="workspace.path('/meetings')"
     >Return to meetings <app-icon name="arrow"
   /></a>
 }

@@ -1,18 +1,16 @@
 @if (previewMode() && imported(); as transcript) {
-  <header class="page-intro">
-    <h1>Transcript preview</h1>
-    <p>{{ transcript.name }}</p>
-  </header>
+  <app-page-header title="Transcript preview" eyebrow="">
+    <span pageDescription>{{ transcript.name }}</span>
+  </app-page-header>
   <p class="file-help">Original text · No AI analysis has run and no tasks have been extracted.</p>
   <pre class="transcript-text" tabindex="0">{{ transcript.text }}</pre>
-  <a class="primary" [routerLink]="[workspace.path('/meetings'), transcript.id]"
+  <a ttButton [routerLink]="[workspace.path('/meetings'), transcript.id]"
     >Return to meeting <app-icon name="arrow"
   /></a>
 } @else if (previewMode() && meeting(); as currentMeeting) {
-  <header class="page-intro">
-    <h1>Source evidence</h1>
-    <p>{{ currentMeeting.title }} &middot; {{ currentMeeting.source }}</p>
-  </header>
+  <app-page-header title="Source evidence" eyebrow="">
+    <span pageDescription>{{ currentMeeting.title }} &middot; {{ currentMeeting.source }}</span>
+  </app-page-header>
   <p class="file-help">
     Evidence excerpts linked to proposed outcomes. This sample does not contain the full raw
     transcript.
@@ -25,44 +23,41 @@
       </p>
     }
   </div>
-  <a class="primary" [routerLink]="[workspace.path('/meetings'), currentMeeting.id]"
+  <a ttButton [routerLink]="[workspace.path('/meetings'), currentMeeting.id]"
     >Return to meeting <app-icon name="arrow"
   /></a>
 } @else if (previewMode()) {
-  <header class="page-intro">
-    <h1>Transcript not found</h1>
-    <p>This source is not available in the sample workspace.</p>
-  </header>
-  <a class="primary" [routerLink]="workspace.path('/meetings')"
+  <app-page-header title="Transcript not found" eyebrow="">
+    <span pageDescription>This source is not available in the sample workspace.</span>
+  </app-page-header>
+  <a ttButton [routerLink]="workspace.path('/meetings')"
     >Return to meetings <app-icon name="arrow"
   /></a>
 } @else {
   <a class="text-link back-link" [routerLink]="workspace.path('/meetings')"
     ><app-icon name="back" /> Back to meetings</a
   >
-  <header class="page-intro">
-    <h1>Start with the conversation</h1>
-    <p>Add a transcript to preview its original text.</p>
-  </header>
+  <app-page-header title="Start with the conversation" eyebrow="">
+    <span pageDescription>Add a transcript to preview its original text.</span>
+  </app-page-header>
   <form class="import-form" (submit)="previewTranscript(); $event.preventDefault()">
-    <label for="transcript-file">
-      Meeting transcript
+    <app-form-field fieldId="transcript-file" label="Meeting transcript">
       <input
         id="transcript-file"
+        class="tt-input"
+        [attr.aria-invalid]="error() ? 'true' : null"
         type="file"
         accept=".txt,.vtt,.srt"
-        aria-describedby="file-help import-error"
+        [attr.aria-describedby]="error() ? 'file-help import-error' : 'file-help'"
         (change)="chooseFile($event)"
       />
-    </label>
+    </app-form-field>
     <p class="file-help" id="file-help">
       TXT, VTT, or SRT · up to 2 MB. The file stays in this browser session. This preview does not
       run AI analysis.
     </p>
-    @if (error()) {
-      <p class="field-error" id="import-error" role="alert">{{ error() }}</p>
-    }
-    <button class="primary" type="submit" [disabled]="busy()">
+    <app-feedback id="import-error" [message]="error()" tone="error" />
+    <button ttButton type="submit" [disabled]="busy()">
       {{ busy() ? 'Reading transcript…' : 'Preview transcript' }} <app-icon name="arrow" />
     </button>
   </form>

@@ -3,6 +3,7 @@ import {
   DestroyRef,
   ElementRef,
   HostListener,
+  Injector,
   afterNextRender,
   computed,
   inject,
@@ -10,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
 import { SampleWorkspace } from '../../core/state/sample-workspace';
 import { Icon, IconName } from '../../shared/icon/icon';
@@ -25,11 +26,13 @@ import { Feedback } from '../../shared/ui/feedback/feedback';
 export class AppShell {
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
   protected readonly workspace = inject(SampleWorkspace);
   protected readonly directory = this.workspace.directory;
   private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
   private readonly sidebar = viewChild<ElementRef<HTMLElement>>('sidebar');
   private mediaQuery?: MediaQueryList;
+  private navigationHadFocus = false;
   protected readonly menuOpen = signal(false);
   protected readonly mobile = signal(false);
   private readonly currentUrl = toSignal(
@@ -75,11 +78,28 @@ export class AppShell {
     { label: 'History', path: this.workspace.path('/history'), icon: 'clock' },
   ]);
   constructor() {
+    let previousPath = this.router.url.split(/[?#]/)[0];
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((event) => {
+        const path = event.urlAfterRedirects.split(/[?#]/)[0];
+        if (path === previousPath) return;
+        previousPath = path;
+        this.menuOpen.set(false);
+        this.focusAfterRender('main');
+      });
     afterNextRender(() => {
-      this.mediaQuery = window.matchMedia('(max-width: 760px)');
+      this.mediaQuery = window.matchMedia('(max-width: 960px)');
       const update = () => {
-        this.mobile.set(this.mediaQuery?.matches ?? false);
-        if (!this.mobile()) this.menuOpen.set(false);
+        const focusWasInNavigation = this.navigationHadFocus || this.menuOpen();
+        const nextMobile = this.mediaQuery?.matches ?? false;
+        const changed = nextMobile !== this.mobile();
+        this.mobile.set(nextMobile);
+        if (!nextMobile) this.menuOpen.set(false);
+        if (changed && focusWasInNavigation) this.focusAfterRender(nextMobile ? 'trigger' : 'main');
       };
       this.mediaQuery.addEventListener('change', update);
       this.destroyRef.onDestroy(() => this.mediaQuery?.removeEventListener('change', update));
@@ -88,20 +108,38 @@ export class AppShell {
   }
   protected toggleMenu(): void {
     this.menuOpen.update((open) => !open);
-    if (this.menuOpen())
-      queueMicrotask(() =>
-        this.sidebar()?.nativeElement.querySelector<HTMLElement>('a, button')?.focus(),
-      );
+    if (this.menuOpen()) this.focusAfterRender('navigation');
   }
   protected closeMenu(restoreFocus = false): void {
     if (!this.menuOpen()) return;
     this.menuOpen.set(false);
-    if (restoreFocus) queueMicrotask(() => this.menuButton()?.nativeElement.focus());
+    this.focusAfterRender(restoreFocus ? 'trigger' : 'main');
+  }
+  private focusAfterRender(target: 'navigation' | 'trigger' | 'main'): void {
+    afterNextRender(
+      () => {
+        const element =
+          target === 'navigation'
+            ? this.sidebar()?.nativeElement.querySelector<HTMLElement>('.sidebar-close')
+            : target === 'trigger'
+              ? this.menuButton()?.nativeElement
+              : document.getElementById('main');
+        element?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
+  }
+  @HostListener('document:focusin', ['$event']) protected trackNavigationFocus(
+    event: FocusEvent,
+  ): void {
+    this.navigationHadFocus =
+      this.sidebar()?.nativeElement.contains(event.target as Node) === true ||
+      event.target === this.menuButton()?.nativeElement;
   }
   @HostListener('document:keydown', ['$event']) protected handleKeydown(
     event: KeyboardEvent,
   ): void {
-    if (!this.menuOpen()) return;
+    if (!this.menuOpen() || event.defaultPrevented) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       this.closeMenu(true);

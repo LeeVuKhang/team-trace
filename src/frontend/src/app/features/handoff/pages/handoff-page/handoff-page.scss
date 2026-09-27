@@ -1,27 +1,7 @@
 :host {
   display: block;
 }
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.back-link app-icon {
-  width: 14px;
-  height: 14px;
-}
-.page-intro {
-  margin-top: 22px;
-}
-.page-intro h1 {
-  margin: 0;
-  font-size: 31px;
-}
-.page-intro p {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 14px;
-}
+
 .handoff-note {
   margin: 25px 0;
   padding: 19px 22px;
@@ -32,6 +12,7 @@
   font-size: 13px;
   line-height: 1.7;
 }
+
 .summary-text {
   overflow-wrap: anywhere;
   margin: 0;
@@ -43,23 +24,17 @@
   font: 13px/1.9 var(--font);
   white-space: pre-wrap;
 }
-.summary-text + .primary,
-.page-intro + .primary {
+
+.summary-text + .primary {
   margin-top: 24px;
 }
-.copy-status {
-  margin-top: 16px;
-  color: var(--teal);
-  font-size: 12px;
-}
+
 @media (max-width: 520px) {
-  .page-intro h1 {
-    font-size: 25px;
-  }
   .summary-text {
     padding: 20px;
     font-size: 12px;
   }
+
   .primary {
     width: 100%;
     justify-content: space-between;

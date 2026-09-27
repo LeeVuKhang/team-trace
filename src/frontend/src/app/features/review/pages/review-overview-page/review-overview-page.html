@@ -3,29 +3,24 @@
 >
 
 @if (meeting(); as currentMeeting) {
-  <header class="action-heading">
-    <div class="page-intro">
-      <p class="eyebrow">Evidence review</p>
-      <h1>{{ currentMeeting.title }}</h1>
-      <p>{{ pending().length }} of {{ outcomes().length }} outcomes still need your judgment.</p>
-    </div>
+  <app-page-header title="{{ currentMeeting.title }}" eyebrow="Evidence review">
+    <span pageDescription
+      >{{ pending().length }} of {{ outcomes().length }} outcomes still need your judgment.</span
+    >
     @if (pending()[0]; as nextOutcome) {
-      <a
-        class="primary"
-        [routerLink]="[workspace.path('/review'), currentMeeting.id, nextOutcome.id]"
-      >
+      <a ttButton [routerLink]="[workspace.path('/review'), currentMeeting.id, nextOutcome.id]">
         Review next outcome <app-icon name="arrow" />
       </a>
     } @else if (confirmedTasks().length) {
-      <a class="primary" [routerLink]="[workspace.path('/handoff'), currentMeeting.id]">
+      <a ttButton [routerLink]="[workspace.path('/handoff'), currentMeeting.id]">
         Preview handoff <app-icon name="arrow" />
       </a>
     } @else {
-      <a class="primary" [routerLink]="workspace.path('/confirmed')"
+      <a ttButton [routerLink]="workspace.path('/confirmed')"
         >View confirmed outcomes <app-icon name="arrow"
       /></a>
     }
-  </header>
+  </app-page-header>
 
   <p class="review-note">
     AI proposes. You compare each proposal with the source before it becomes official.
@@ -40,11 +35,10 @@
     }
   </div>
 } @else {
-  <header class="page-intro">
-    <h1>Review not found</h1>
-    <p>Choose an available meeting from the review inbox.</p>
-  </header>
-  <a class="primary missing-action" [routerLink]="workspace.path('/review')"
+  <app-page-header title="Review not found" eyebrow="">
+    <span pageDescription>Choose an available meeting from the review inbox.</span>
+  </app-page-header>
+  <a class="missing-action" ttButton [routerLink]="workspace.path('/review')"
     >Open review inbox <app-icon name="arrow"
   /></a>
 }
