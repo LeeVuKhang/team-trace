@@ -87,11 +87,13 @@ in `verification.json`; inspect its `passed` field instead of assuming completio
 Design references: [Jira navigation](https://support.atlassian.com/jira-software-cloud/docs/what-is-the-new-navigation-in-jira/)
 and [personal settings](https://support.atlassian.com/jira-software-cloud/docs/manage-your-jira-personal-settings/).
 
-
 ## Delivery validation status
 
-The development build and 20 unit/routing tests passed during implementation.
-The initial browser smoke test successfully created and switched workspaces and
-captured desktop/mobile views without runtime errors. The user then requested no
-further testing. The full browser matrix and final production build remain
-unverified; the browser report from the interrupted QA attempt is not a pass.
+The original workspace delivery passed 20 tests and an initial browser smoke test.
+The full business-interaction script was stopped at the user's request and remains
+unverified.
+
+The September 26 UI polish passes 26 unit/routing tests, the production build, and
+a separate presentation/keyboard check across 23 routes at five viewport widths.
+This new check does not rerun the entire workspace business-interaction script.
+See [UI accessibility notes](accessibility-polish.md) for changes and verification.
