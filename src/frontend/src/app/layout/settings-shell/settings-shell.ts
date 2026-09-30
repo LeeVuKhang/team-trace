@@ -18,8 +18,8 @@ import { Icon } from '../../shared/icon/icon';
   imports: [RouterLink, RouterLinkActive, RouterOutlet, PageHeader, Icon],
   template: `
     <app-page-header
-      [eyebrow]="account ? 'Your account' : directory.active().name"
-      [title]="account ? 'Personal settings' : 'Workspace settings'"
+      [eyebrow]="account ? 'Demo account' : directory.active().name"
+      [title]="account ? 'Demo profile settings' : 'Workspace settings'"
       [description]="
         account
           ? 'Make TeamTrace feel like your own.'
@@ -145,9 +145,9 @@ export class SettingsShell {
   protected readonly links = computed(() =>
     this.account
       ? [
-          { label: 'Profile', path: '/account/profile', icon: 'user' as const },
-          { label: 'Notifications', path: '/account/notifications', icon: 'bell' as const },
-          { label: 'Security', path: '/account/security', icon: 'shield' as const },
+          { label: 'Profile', path: '/demo/account/profile', icon: 'user' as const },
+          { label: 'Notifications', path: '/demo/account/notifications', icon: 'bell' as const },
+          { label: 'Security', path: '/demo/account/security', icon: 'shield' as const },
         ]
       : [
           {

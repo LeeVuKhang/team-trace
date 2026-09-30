@@ -1,293 +1,86 @@
 <div class="auth-layout">
   <aside class="auth-story" aria-label="About TeamTrace">
-    <a class="brand" routerLink="/" aria-label="TeamTrace landing page">
-      <svg class="brand-mark" viewBox="0 0 34 36" fill="none" aria-hidden="true">
-        <path
-          d="M6 7h20M16 7v22M16 17h9"
-          stroke="currentColor"
-          stroke-width="4"
-          stroke-linecap="round"
-        />
-        <circle cx="6" cy="7" r="4" fill="currentColor" />
-        <circle cx="26" cy="7" r="4" fill="currentColor" />
-        <circle cx="16" cy="29" r="4" fill="currentColor" />
-        <circle cx="26" cy="17" r="3.5" fill="#8aaa93" />
-      </svg>
-      <span>teamtrace</span>
-    </a>
-
+    <a class="brand" routerLink="/">teamtrace</a>
     <div class="auth-story-body">
       <p class="section-kicker">Clarity, together.</p>
-      <h2>
-        @if (isSignup()) {
-          Good work starts with <em>shared understanding.</em>
-        } @else {
-          Pick up where the <em>conversation left off.</em>
-        }
-      </h2>
+      <h2>Every next step has <em>a source.</em></h2>
       <p class="auth-story-description">
-        @if (isSignup()) {
-          Bring your conversations, evidence, and confirmed next steps into one thoughtful
-          workspace.
-        } @else {
-          The conversation is captured. The evidence is linked. Your next clear step is waiting.
-        }
+        Explore how meeting evidence supports human review in our sample workspace.
       </p>
       <div class="auth-evidence-card">
-        <div class="quote-byline">
-          <span class="initials">LN</span><span>Linh Nguyen</span><time>14:32</time>
-        </div>
+        <p class="quote-byline">Linh Nguyen <span>14:32 · Illustrative evidence</span></p>
         <blockquote>“I’ll share the updated onboarding flow with the team by Thursday.”</blockquote>
-        <p class="auth-evidence-source">
-          <app-icon name="link" /> Sprint 12 planning · Illustrative evidence
-        </p>
-        <div class="auth-evidence-result">
-          <span><app-icon name="check" /></span>
-          <div>
-            A clear task. A traceable source.<small>Reviewed and confirmed by a person.</small>
-          </div>
-        </div>
+        <p class="auth-evidence-source"><app-icon name="link" /> Sprint 12 planning</p>
       </div>
     </div>
     <p class="auth-story-footer"><app-icon name="shield" /> AI proposes. Your team decides.</p>
   </aside>
-
   <main class="auth-main" id="main" tabindex="-1">
     <div class="auth-topline">
-      <a class="mobile-brand brand" routerLink="/" aria-label="TeamTrace landing page">
-        <svg class="brand-mark" viewBox="0 0 34 36" fill="none" aria-hidden="true">
-          <path
-            d="M6 7h20M16 7v22M16 17h9"
-            stroke="currentColor"
-            stroke-width="4"
-            stroke-linecap="round"
-          />
-          <circle cx="6" cy="7" r="4" fill="currentColor" />
-          <circle cx="26" cy="7" r="4" fill="currentColor" />
-          <circle cx="16" cy="29" r="4" fill="currentColor" />
-          <circle cx="26" cy="17" r="3.5" fill="#8aaa93" />
-        </svg>
-        <span>teamtrace</span>
-      </a>
-      @if (!isReady()) {
-        <p>
-          {{ isSignup() ? 'Already have an account?' : 'New to TeamTrace?' }}
-          <a [routerLink]="isSignup() ? '/login' : '/signup'">
-            {{ isSignup() ? 'Sign in' : 'Create an account' }}
-          </a>
-        </p>
-      }
+      <a class="mobile-brand brand" routerLink="/">teamtrace</a
+      ><a routerLink="/workspaces">View demo</a>
     </div>
-
     <div class="auth-form-wrap">
-      @if (isReady()) {
-        <div class="auth-success-icon">
-          <app-icon [name]="mode() === 'signup-ready' ? 'checkCircle' : 'meeting'" />
-        </div>
-        <p class="section-kicker">Preview complete</p>
-        <h1 id="page-title">
-          {{ mode() === 'signup-ready' ? 'Your next step is ready.' : 'Reset flow previewed.' }}
-        </h1>
-        <div class="auth-success-body">
-          @if (mode() === 'signup-ready') {
-            <p>
-              @if (workspace.authPreviewName()) {
-                {{ workspace.authPreviewName() }},
-              }
-              you can now explore how TeamTrace turns meeting evidence into reviewed next steps.
-            </p>
-            <p>
-              This is a sample workspace. No account was created, and your password was not saved.
-            </p>
-          } @else {
-            <p>
-              In a connected application, an eligible email address would receive password-reset
-              instructions.
-            </p>
-            <p>This preview has not sent an email or changed a password.</p>
-          }
-        </div>
-        <a ttButton [routerLink]="mode() === 'signup-ready' ? workspace.path('/home') : '/login'">
-          {{ mode() === 'signup-ready' ? 'Open sample workspace' : 'Back to sign in' }}
-          <app-icon name="arrow" />
-        </a>
+      <p class="section-kicker">Your account</p>
+      <h1>Welcome back.</h1>
+      <p class="auth-intro">Continue with your Microsoft or Google account.</p>
+      <app-feedback [message]="notice()" />
+      <app-feedback [message]="callbackError()" tone="error" [focusOnShow]="true" />
+      @if (auth.session().status === 'checking') {
+        <p role="status">Checking your session…</p>
+      } @else if (auth.identity(); as identity) {
+        <p class="signed-in">
+          Signed in with {{ providerLabel(identity.provider)
+          }}{{ identity.name ? ' as ' + identity.name : '' }}.
+        </p>
+        <a ttButton [routerLink]="returnUrl()">Continue to account <app-icon name="arrow" /></a>
       } @else {
-        @if (mode() === 'forgot-password') {
-          <a class="auth-back" routerLink="/login"><app-icon name="back" /> Back to sign in</a>
-        } @else {
-          <p class="section-kicker">Your next chapter</p>
-        }
-        <h1 id="page-title">
-          {{
-            mode() === 'signup'
-              ? 'A little clarity starts here.'
-              : mode() === 'forgot-password'
-                ? 'Let’s get you back in.'
-                : 'Welcome back.'
-          }}
-        </h1>
-        <p class="auth-intro">
-          {{
-            mode() === 'signup'
-              ? 'Create your account to bring your team’s next steps into focus.'
-              : mode() === 'forgot-password'
-                ? 'Enter your email to preview the password recovery flow.'
-                : 'Sign in to review what matters and move the next step forward.'
-          }}
-        </p>
-
-        @if (submitted() && invalidFields().length > 1) {
+        @if (auth.session().status === 'unavailable') {
           <app-feedback
-            class="auth-error-summary"
-            [focusOnShow]="true"
             tone="error"
-            message="Check the following details:"
-          >
-            <ul class="tt-feedback-list">
-              @for (error of invalidFields(); track error.id) {
-                <li>
-                  <a [href]="'#' + error.id">{{ error.message }}</a>
-                </li>
-              }
-            </ul>
-          </app-feedback>
-        }
-
-        <form
-          class="auth-form"
-          novalidate
-          [attr.aria-busy]="busy()"
-          (submit)="onSubmit(); $event.preventDefault()"
-        >
-          @if (mode() === 'signup') {
-            <app-form-field
-              fieldId="auth-name"
-              label="Full name"
-              [error]="
-                authForm.name().touched() ? (authForm.name().errors()[0]?.message ?? '') : ''
-              "
-            >
-              <input
-                class="tt-input"
-                id="auth-name"
-                [attr.aria-invalid]="
-                  authForm.name().touched() && authForm.name().errors().length ? 'true' : null
-                "
-                [attr.aria-describedby]="
-                  authForm.name().touched() && authForm.name().errors().length
-                    ? 'auth-name-error'
-                    : null
-                "
-                autocomplete="name"
-                placeholder="Your full name"
-                [formField]="authForm.name"
-              />
-            </app-form-field>
-          }
-
-          <app-form-field
-            fieldId="auth-email"
-            label="Email address"
-            [error]="
-              authForm.email().touched() ? (authForm.email().errors()[0]?.message ?? '') : ''
-            "
-          >
-            <input
-              class="tt-input"
-              id="auth-email"
-              [attr.aria-invalid]="
-                authForm.email().touched() && authForm.email().errors().length ? 'true' : null
-              "
-              [attr.aria-describedby]="
-                authForm.email().touched() && authForm.email().errors().length
-                  ? 'auth-email-error'
-                  : null
-              "
-              type="email"
-              autocomplete="username"
-              inputmode="email"
-              autocapitalize="none"
-              spellcheck="false"
-              placeholder="you@company.com"
-              [formField]="authForm.email"
-            />
-          </app-form-field>
-
-          @if (mode() !== 'forgot-password') {
-            <app-form-field
-              fieldId="auth-password"
-              label="Password"
-              [hint]="mode() === 'signup' ? 'Use 8 or more characters.' : ''"
-              [error]="
-                authForm.password().touched()
-                  ? (authForm.password().errors()[0]?.message ?? '')
-                  : ''
-              "
-            >
-              @if (mode() === 'login') {
-                <a fieldAction class="tt-field-action" routerLink="/forgot-password"
-                  >Forgot password?</a
-                >
-              }
-              <div class="password-control">
-                <input
-                  id="auth-password"
-                  [attr.aria-invalid]="
-                    authForm.password().touched() && authForm.password().errors().length
-                      ? 'true'
-                      : null
-                  "
-                  class="tt-input"
-                  [attr.aria-describedby]="
-                    (mode() === 'signup' ? 'auth-password-hint ' : '') +
-                      (authForm.password().touched() && authForm.password().errors().length
-                        ? 'auth-password-error'
-                        : '') || null
-                  "
-                  [type]="showPassword() ? 'text' : 'password'"
-                  [autocomplete]="mode() === 'signup' ? 'new-password' : 'current-password'"
-                  [placeholder]="mode() === 'signup' ? 'Create a password' : 'Enter your password'"
-                  [formField]="authForm.password"
-                />
-                <button
-                  class="password-toggle"
-                  type="button"
-                  [attr.aria-pressed]="showPassword()"
-                  [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
-                  (click)="togglePassword()"
-                >
-                  {{ showPassword() ? 'Hide' : 'Show' }}
-                </button>
-              </div>
-            </app-form-field>
-          }
-
-          <button ttButton type="submit" [disabled]="busy()">
-            {{
-              busy()
-                ? mode() === 'forgot-password'
-                  ? 'Preparing preview…'
-                  : 'Opening preview…'
-                : mode() === 'signup'
-                  ? 'Create account'
-                  : mode() === 'forgot-password'
-                    ? 'Preview reset link'
-                    : 'Sign in'
-            }}
-            <app-icon name="arrow" />
+            message="We could not check your session. You can retry or sign in again."
+          />
+          <button ttButton="quiet" type="button" (click)="auth.refreshSession()">
+            Check session again
           </button>
-        </form>
-        <p class="auth-demo-note">
-          <strong>Interactive preview.</strong>
-          {{
-            mode() === 'forgot-password'
-              ? 'No reset email will be sent.'
-              : 'Use sample details to explore. No credentials are sent or saved, and no real account is created.'
-          }}
-        </p>
+        }
+        @if (loading()) {
+          <p role="status">Loading sign-in options…</p>
+        } @else if (providerError()) {
+          <app-feedback [message]="providerError()" tone="error" [focusOnShow]="true" />
+          <button ttButton type="button" (click)="loadProviders()">Try again</button>
+        } @else if (!providers().length) {
+          <p class="availability" role="status">
+            Sign-in is not available yet. You can explore the demo while it is being set up.
+          </p>
+        } @else {
+          <form class="auth-form" (submit)="signIn($event)" [attr.aria-busy]="navigating()">
+            <fieldset [disabled]="navigating()">
+              <legend>Choose your sign-in provider</legend>
+              @for (provider of providers(); track provider.id) {
+                <label class="provider-option">
+                  <input
+                    type="radio"
+                    name="provider"
+                    [value]="provider.id"
+                    [checked]="selected() === provider.id"
+                    (change)="selected.set(provider.id)"
+                  />
+                  <span>{{ providerLabel(provider.id) }}</span>
+                </label>
+              }
+            </fieldset>
+            <button ttButton type="submit" [disabled]="!selected() || navigating()">
+              {{ navigating() ? 'Opening sign-in…' : 'Continue' }} <app-icon name="arrow" />
+            </button>
+          </form>
+        }
       }
+      <p class="auth-demo-note">
+        Workspace access is not connected yet. <a routerLink="/workspaces">View the demo</a> with
+        sample data.
+      </p>
     </div>
-
-    <footer><span>TeamTrace · 2026</span><span>Clarity, together.</span></footer>
+    <footer>TeamTrace · AI proposes. Your team decides.</footer>
   </main>
 </div>

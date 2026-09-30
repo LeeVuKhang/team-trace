@@ -34,7 +34,7 @@ import { Icon } from '../../../../shared/icon/icon';
         [value]="filter()"
         label="Notification filter"
         (changed)="filter.set($event)"
-      /><a ttButton="quiet" routerLink="/account/notifications"
+      /><a ttButton="quiet" routerLink="/demo/account/notifications"
         ><app-icon name="settings" /> Preferences</a
       ></app-list-toolbar
     >

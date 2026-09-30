@@ -182,13 +182,29 @@ public static partial class ApiAuthenticationExtensions
             LogFailedSignIn(context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>()
                 .CreateLogger("TeamTrace.Authentication"), provider, context.HttpContext.TraceIdentifier);
             context.HandleResponse();
-            return ApiProblemResponses.WriteAsync(context.HttpContext, 400);
+            return WriteCallbackFailureAsync(context.HttpContext, settings, 400);
         };
         oidc.Events.OnAccessDenied = context =>
         {
             context.HandleResponse();
-            return ApiProblemResponses.WriteAsync(context.HttpContext, 403);
+            return WriteCallbackFailureAsync(context.HttpContext, settings, 403);
         };
+    }
+
+    private static Task WriteCallbackFailureAsync(HttpContext context, ApiAuthenticationOptions settings, int statusCode)
+    {
+        var acceptsHtml = context.Request.GetTypedHeaders().Accept?.Any(value =>
+            value.MediaType.Equals("text/html", StringComparison.OrdinalIgnoreCase)
+            && (value.Quality ?? 1) > 0) == true;
+        if (!acceptsHtml)
+        {
+            return ApiProblemResponses.WriteAsync(context, statusCode);
+        }
+
+        // Only the configured frontend receives this fixed error code. Never forward protocol payloads.
+        context.Response.Headers.Vary = "Accept";
+        context.Response.Redirect(settings.FrontendOrigin + "/login?error=" + (statusCode == 403 ? "cancelled" : "failed"));
+        return Task.CompletedTask;
     }
 
     [LoggerMessage(1100, LogLevel.Warning, "Sign-in failed for {Provider}. TraceId: {TraceId}")]

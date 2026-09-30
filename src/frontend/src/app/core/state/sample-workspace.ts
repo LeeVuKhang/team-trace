@@ -109,7 +109,6 @@ export class SampleWorkspace {
   ]);
   private readonly transcripts = signal<Record<string, ImportedTranscript>>({});
   readonly importedTranscript = computed(() => this.transcripts()[this.state().id] ?? null);
-  readonly authPreviewName = signal('');
 
   meeting(meetingId: string): Meeting | undefined {
     return this.state().meetings.find((meeting) => meeting.id === meetingId);
@@ -318,10 +317,6 @@ export class SampleWorkspace {
 
   setImportedTranscript(transcript: ImportedTranscript): void {
     this.transcripts.update((items) => ({ ...items, [this.state().id]: transcript }));
-  }
-
-  setAuthPreviewName(name: string): void {
-    this.authPreviewName.set(name.trim().split(/\s+/)[0] ?? '');
   }
 
   private updateOutcome(

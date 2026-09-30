@@ -45,8 +45,9 @@ import { Icon } from '../../../../shared/icon/icon';
           until this page is reloaded.
         </p>
         <p>
-          AI analysis, real authentication, invitations, and external integrations are not
-          connected. Copying a handoff preview does not create Jira tasks.
+          AI analysis, invitations, and external integrations are not connected. Copying a handoff
+          preview does not create Jira tasks. Microsoft and Google sign-in, when configured, use a
+          separate account page and do not grant access to real workspace data.
         </p>
       </div>
     </section>
