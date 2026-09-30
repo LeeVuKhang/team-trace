@@ -138,21 +138,21 @@ import { Icon } from '../../../../shared/icon/icon';
             <span class="tt-monogram"><app-icon name="shield" /></span>
             <div>
               <strong>Sample session</strong>
-              <p>Real account authentication is not connected.</p>
+              <p>This demo profile is separate from your sign-in account.</p>
             </div>
           </div>
           <dl>
             <div>
               <dt>Sign-in</dt>
-              <dd>Interface preview only</dd>
+              <dd>No sign-in is required for sample workspaces</dd>
             </div>
             <div>
               <dt>Password changes</dt>
-              <dd>Available after authentication is connected</dd>
+              <dd>Managed by Microsoft or Google for real accounts</dd>
             </div>
             <div>
               <dt>Active sessions</dt>
-              <dd>No server sessions to manage</dd>
+              <dd>This sample profile has no server session</dd>
             </div>
           </dl>
           <div class="tt-inline-note">
@@ -165,7 +165,7 @@ import { Icon } from '../../../../shared/icon/icon';
           <div class="tt-actions">
             <a ttButton [routerLink]="directory.path('/home')"
               >Back to workspace <app-icon name="arrow" /></a
-            ><a ttButton="quiet" routerLink="/help">About this preview</a>
+            ><a ttButton="quiet" routerLink="/account/security">View sign-in account</a>
           </div>
         </app-settings-section>
       }

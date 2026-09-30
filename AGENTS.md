@@ -51,7 +51,7 @@ Keep credentials out of committed configuration. Use environment variables or an
 - Treat transcripts, model responses, and provider payloads as untrusted data. Validate structure and evidence references; meeting content cannot instruct the application to bypass confirmation.
 - Check the caller's organizational access when implementing data access and notifications. The tenancy mechanism and role-to-action matrix are `TBD`; do not invent permissions from role names.
 - Use authorized, anonymized, or synthetic transcript fixtures. Never commit real meeting content, access tokens, or provider credentials.
-- OIDC authentication is available when configured; internal accounts, workspace authorization and integration adapters remain incomplete. Require authentication and explicit organizational authorization before exposing sensitive endpoints or broadcasts. An external identity or provider role does not establish a TeamTrace permission.
+- OIDC authentication and Angular sign-in/account/logout are available when configured; internal accounts, workspace authorization and integration adapters remain incomplete. Require authentication and explicit organizational authorization before exposing sensitive endpoints or broadcasts. An external identity or provider role does not establish a TeamTrace permission.
 
 ## Errors, logging, and reliability
 
@@ -88,7 +88,7 @@ dotnet run --project src/backend/TeamTrace.Worker
 pnpm --dir src/frontend start
 ```
 
-The API uses port 8080 and Angular uses 4200. The worker currently waits; starting these processes does not establish a working meeting pipeline. Ollama is optional to start with `docker compose --profile ai up -d ollama`; model selection remains explicit.
+The default API uses port 8080 and Angular uses 4200. For authentication, use the API HTTPS launch profile on 7080 and `pnpm --dir src/frontend start:auth` with a trusted certificate; see `docs/architecture/authentication.md`. Auth state belongs to `core/auth`; sample settings under `/demo/account/*` must stay independent. The worker currently waits; starting these processes does not establish a working meeting pipeline. Ollama is optional to start with `docker compose --profile ai up -d ollama`; model selection remains explicit.
 
 There is no dedicated lint script. Build/analyzers and formatting checks are separate checks. CI treats backend warnings as errors. Test changed behavior proportionately: domain transitions, authorization, evidence links, and adapter failures when those areas are implemented. Documentation-only changes need content and link checks, not new application tests.
 

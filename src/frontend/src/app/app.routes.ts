@@ -1,5 +1,7 @@
 import { workspaceGuard, unsavedChangesGuard } from './core/guards/workspace-guards';
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
+import { authGuard } from './core/auth/auth-guard';
 import { LandingPage } from './features/landing/pages/landing-page/landing-page';
 
 const authPage = () =>
@@ -179,32 +181,32 @@ export const routes: Routes = [
     title: 'Meetings with clear next steps | TeamTrace',
     component: LandingPage,
   },
-  { path: 'login', title: 'Sign in | TeamTrace', loadComponent: authPage, data: { mode: 'login' } },
+  { path: 'login', title: 'Sign in | TeamTrace', loadComponent: authPage },
+  ...['signup', 'signup-ready', 'forgot-password', 'reset-ready'].map((path) => ({
+    path,
+    pathMatch: 'full' as const,
+    redirectTo: () =>
+      inject(Router).createUrlTree(['/login'], {
+        queryParams: { notice: path.startsWith('signup') ? 'registration' : 'password' },
+      }),
+  })),
+  { path: 'account/notifications', pathMatch: 'full', redirectTo: 'demo/account/notifications' },
   {
-    path: 'signup',
-    title: 'Create account | TeamTrace',
-    loadComponent: authPage,
-    data: { mode: 'signup' },
+    path: 'account',
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'profile' },
+      ...['profile', 'security'].map((mode) => ({
+        path: mode,
+        title: mode === 'profile' ? 'Your profile | TeamTrace' : 'Account security | TeamTrace',
+        data: { mode },
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/auth/pages/session-account-page/session-account-page').then(
+            (m) => m.SessionAccountPage,
+          ),
+      })),
+    ],
   },
-  {
-    path: 'forgot-password',
-    title: 'Reset password | TeamTrace',
-    loadComponent: authPage,
-    data: { mode: 'forgot-password' },
-  },
-  {
-    path: 'signup-ready',
-    title: 'Your next step | TeamTrace',
-    loadComponent: authPage,
-    data: { mode: 'signup-ready' },
-  },
-  {
-    path: 'reset-ready',
-    title: 'Reset preview | TeamTrace',
-    loadComponent: authPage,
-    data: { mode: 'reset-ready' },
-  },
-
   {
     path: '',
     loadComponent: () => import('./layout/app-shell/app-shell').then((m) => m.AppShell),
@@ -224,7 +226,7 @@ export const routes: Routes = [
         children: workspaceRoutes,
       },
       {
-        path: 'account',
+        path: 'demo/account',
         loadComponent: () =>
           import('./layout/settings-shell/settings-shell').then((m) => m.SettingsShell),
         data: { scope: 'account' },

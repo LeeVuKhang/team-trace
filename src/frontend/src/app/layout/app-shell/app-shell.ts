@@ -47,7 +47,7 @@ export class AppShell {
     const url = this.currentUrl()
       .replace(/^\/w\/[^/]+/, '')
       .split('?')[0];
-    if (url.startsWith('/account')) return 'Personal settings';
+    if (url.startsWith('/demo/account')) return 'Personal settings';
     if (url.startsWith('/workspaces')) return 'Workspaces';
     if (url.startsWith('/settings')) return 'Workspace settings';
     if (url.startsWith('/notifications')) return 'Notifications';

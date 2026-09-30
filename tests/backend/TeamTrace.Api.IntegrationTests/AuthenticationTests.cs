@@ -13,6 +13,66 @@ namespace TeamTrace.Api.IntegrationTests;
 public sealed class AuthenticationTests
 {
     [Theory]
+    [InlineData("google", "text/html", true)]
+    [InlineData("microsoft", "text/html,application/xhtml+xml,*/*;q=0.8", true)]
+    [InlineData("google", "application/json", false)]
+    [InlineData("google", "text/html;q=0,application/json", false)]
+    [InlineData("google", "*/*", false)]
+    public async Task FailedCallbacksGiveBrowserAFixedFrontendDestination(string provider, string accept, bool redirects)
+    {
+        using var factory = new OidcApiFactory();
+        using var client = factory.CreateBrowser();
+        using var login = await client.GetAsync($"/api/auth/login/{provider}");
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            factory.CreateCallback(login.Headers.Location!, provider, "wrong-nonce"));
+        request.Headers.TryAddWithoutValidation("Accept", accept);
+        request.Headers.Host = "attacker.example";
+        request.Headers.Add("X-Forwarded-Host", "attacker.example");
+        using var response = await client.SendAsync(request);
+        Assert.Equal(redirects ? HttpStatusCode.Redirect : HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.Equal("no-referrer", Assert.Single(response.Headers.GetValues("Referrer-Policy")));
+        if (redirects)
+        {
+            Assert.Equal(OidcApiFactory.FrontendOrigin + "/login?error=failed", response.Headers.Location?.AbsoluteUri);
+            Assert.Equal("", await response.Content.ReadAsStringAsync());
+        }
+        else
+        {
+            Assert.Null(response.Headers.Location);
+            Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        }
+        using var me = await client.GetAsync("/api/auth/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, me.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("google", true)]
+    [InlineData("microsoft", true)]
+    [InlineData("google", false)]
+    public async Task ConsentDenialOmitsProviderPayloads(string provider, bool html)
+    {
+        using var factory = new OidcApiFactory();
+        using var client = factory.CreateBrowser();
+        using var login = await client.GetAsync($"/api/auth/login/{provider}");
+        var state = QueryHelpers.ParseQuery(login.Headers.Location!.Query)["state"].ToString();
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            QueryHelpers.AddQueryString($"/api/auth/callback/{provider}", new Dictionary<string, string?>
+            {
+                ["state"] = state,
+                ["error"] = "access_denied",
+                ["error_description"] = "private-provider-description"
+            }));
+        request.Headers.Add("Accept", html ? "text/html" : "application/json");
+        using var response = await client.SendAsync(request);
+        Assert.Equal(html ? HttpStatusCode.Redirect : HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(html ? OidcApiFactory.FrontendOrigin + "/login?error=cancelled" : null, response.Headers.Location?.AbsoluteUri);
+        Assert.DoesNotContain("private-provider-description", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        using var me = await client.GetAsync("/api/auth/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, me.StatusCode);
+    }
+
+    [Theory]
     [InlineData("google")]
     [InlineData("microsoft")]
     public async Task CodeFlowCreatesMinimalSessionAndLogoutRequiresCsrf(string provider)
