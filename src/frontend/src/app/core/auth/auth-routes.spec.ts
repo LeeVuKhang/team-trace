@@ -1,0 +1,221 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { routes } from '../../app.routes';
+import { DIRECTORY_KEY, WorkspaceDirectory } from '../state/workspace-directory';
+import { API_ORIGIN, AUTH_NAVIGATE, AuthService } from './auth';
+
+const identity = {
+  provider: 'google',
+  issuer: 'https://accounts.google.com',
+  subject: 'synthetic-user',
+  name: 'Real identity',
+  email: null,
+};
+const providers = [
+  { id: 'microsoft', loginUrl: '/api/auth/login/microsoft' },
+  { id: 'google', loginUrl: '/api/auth/login/google' },
+];
+
+describe('real authentication and demo routes', () => {
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+  const navigate = vi.fn();
+  beforeEach(async () => {
+    sessionStorage.clear();
+    navigate.mockReset();
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_ORIGIN, useValue: '' },
+        { provide: AUTH_NAVIGATE, useValue: navigate },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+  afterEach(() => {
+    http.verify();
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+  });
+
+  async function openLogin(path = '/login', options = providers) {
+    await harness.navigateByUrl(path);
+    http.expectOne('/api/auth/providers').flush(options);
+    http.expectOne('/api/auth/me').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await vi.waitFor(() => expect(TestBed.inject(AuthService).session().status).toBe('anonymous'));
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  }
+  async function openAccount(path = '/account/profile') {
+    const navigation = harness.navigateByUrl(path);
+    const request = await vi.waitFor(() => http.expectOne('/api/auth/me'));
+    request.flush(identity);
+    await navigation;
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  }
+
+  it('requires a provider selection and sends the browser to the backend', async () => {
+    await openLogin('/login?returnUrl=/account/security');
+    const root = harness.routeNativeElement!;
+    expect(root.querySelector<HTMLInputElement>('input[type=password]')).toBeNull();
+    const button = root.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    expect(button.disabled).toBe(true);
+    root.querySelector<HTMLInputElement>('input[value=google]')!.click();
+    harness.detectChanges();
+    expect(button.disabled).toBe(false);
+    button.click();
+    expect(navigate).toHaveBeenCalledWith('/api/auth/login/google?returnUrl=%2Faccount%2Fsecurity');
+  });
+
+  it('selects the sole configured provider', async () => {
+    await openLogin('/login', providers.slice(1));
+    expect(
+      harness.routeNativeElement!.querySelector<HTMLInputElement>('input[type=radio]')!.checked,
+    ).toBe(true);
+    expect(
+      harness.routeNativeElement!.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled,
+    ).toBe(false);
+  });
+
+  it('shows an honest unavailable state with no providers', async () => {
+    await openLogin('/login', []);
+    expect(harness.routeNativeElement!.textContent).toContain('Sign-in is not available yet');
+    expect(harness.routeNativeElement!.querySelector('button[type=submit]')).toBeNull();
+  });
+
+  it('restores sign-in controls when Back returns a page from the browser cache', async () => {
+    await openLogin('/login', providers.slice(1));
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+    harness.detectChanges();
+    expect(
+      harness.routeNativeElement!.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled,
+    ).toBe(true);
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    http.expectOne('/api/auth/providers').flush(providers.slice(1));
+    http.expectOne('/api/auth/me').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await vi.waitFor(() => expect(TestBed.inject(AuthService).session().status).toBe('anonymous'));
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(
+      harness.routeNativeElement!.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled,
+    ).toBe(false);
+  });
+
+  it('shows a recoverable provider error and retries without assuming signed out', async () => {
+    await harness.navigateByUrl('/login');
+    http.expectOne('/api/auth/providers').error(new ProgressEvent('error'));
+    http.expectOne('/api/auth/me').flush(null, { status: 503, statusText: 'Unavailable' });
+    await vi.waitFor(() =>
+      expect(TestBed.inject(AuthService).session().status).toBe('unavailable'),
+    );
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.textContent).toContain('could not check your session');
+    const retry = Array.from(harness.routeNativeElement!.querySelectorAll('button')).find(
+      (button) => button.textContent?.includes('Try again'),
+    )!;
+    retry.click();
+    http.expectOne('/api/auth/providers').flush(providers);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.querySelectorAll('input[type=radio]').length).toBe(2);
+  });
+
+  it.each(['/signup', '/signup-ready', '/forgot-password', '/reset-ready'])(
+    'redirects legacy form %s to sign-in guidance',
+    async (path) => {
+      await openLogin(path);
+      expect(TestBed.inject(Router).url).toContain('/login?notice=');
+      expect(harness.routeNativeElement!.querySelector('input[type=password]')).toBeNull();
+      expect(harness.routeNativeElement!.textContent).toContain(
+        path.includes('signup') ? 'does not create password accounts' : 'Manage your password',
+      );
+    },
+  );
+
+  it('guards direct account access and preserves only its allowed return destination', async () => {
+    const navigation = harness.navigateByUrl('/account/security');
+    const request = await vi.waitFor(() => http.expectOne('/api/auth/me'));
+    request.flush(null, { status: 401, statusText: 'Unauthorized' });
+    await navigation;
+    http.expectOne('/api/auth/providers').flush(providers);
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/login?returnUrl=%2Faccount%2Fsecurity');
+  });
+
+  it('restores identity from the API and keeps sample settings intact across logout', async () => {
+    const directory = TestBed.inject(WorkspaceDirectory);
+    const sampleProfile = { ...directory.profile() };
+    await openAccount();
+    const sampleStorage = sessionStorage.getItem(DIRECTORY_KEY);
+    expect(sampleStorage).not.toBeNull();
+    expect(harness.routeNativeElement!.textContent).toContain('Real identity');
+    expect(harness.routeNativeElement!.textContent).toContain('Not provided');
+    expect(harness.routeNativeElement!.querySelector('input')).toBeNull();
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('button')!.click();
+    http.expectOne('/api/auth/csrf').flush({ token: 'test-csrf', headerName: 'X-CSRF-Token' });
+    const logout = await vi.waitFor(() => http.expectOne('/api/auth/logout'));
+    logout.flush(null, { status: 204, statusText: 'No Content' });
+    const load = await vi.waitFor(() => http.expectOne('/api/auth/providers'));
+    load.flush([]);
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/login?notice=signed-out');
+    expect(directory.profile()).toEqual(sampleProfile);
+    expect(sessionStorage.getItem(DIRECTORY_KEY)).toBe(sampleStorage);
+    expect(TestBed.inject(AuthService).identity()).toBeNull();
+  });
+
+  it('rechecks on focus and redirects after expiry', async () => {
+    await openAccount('/account/security');
+    window.dispatchEvent(new Event('focus'));
+    http.expectOne('/api/auth/me').flush(null, { status: 401, statusText: 'Unauthorized' });
+    const load = await vi.waitFor(() => http.expectOne('/api/auth/providers'));
+    load.flush([]);
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toContain('notice=expired');
+    expect(TestBed.inject(AuthService).identity()).toBeNull();
+  });
+
+  it('keeps the account page retryable when a focus check cannot reach the API', async () => {
+    await openAccount();
+    window.dispatchEvent(new Event('focus'));
+    http.expectOne('/api/auth/me').error(new ProgressEvent('error'));
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/account/profile');
+    expect(harness.routeNativeElement!.textContent).toContain('could not verify your session');
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('button')!.click();
+    http.expectOne('/api/auth/me').flush(identity);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.textContent).toContain('Real identity');
+  });
+
+  it('renders fixed callback messages without reflecting arbitrary query text', async () => {
+    await openLogin('/login?error=failed&error_description=private-token');
+    expect(harness.routeNativeElement!.textContent).toContain('Sign-in could not be completed');
+    expect(harness.routeNativeElement!.textContent).not.toContain('private-token');
+  });
+
+  it('opens demo workspace and profile settings without any authentication requests', async () => {
+    await harness.navigateByUrl('/workspaces');
+    await harness.navigateByUrl('/demo/account/profile');
+    expect(harness.routeNativeElement!.textContent).toContain('Demo profile settings');
+    expect(harness.routeNativeElement!.querySelector('input#profile-name')).not.toBeNull();
+    await harness.navigateByUrl('/account/notifications');
+    expect(TestBed.inject(Router).url).toBe('/demo/account/notifications');
+    http.expectNone(() => true);
+  });
+});
