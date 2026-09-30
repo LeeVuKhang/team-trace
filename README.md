@@ -63,10 +63,11 @@ docker compose --profile ai up -d ollama
 dotnet restore TeamTrace.sln
 dotnet build TeamTrace.sln --no-restore
 dotnet test TeamTrace.sln --no-build
-pnpm --dir src/frontend test -- --watch=false
+pnpm --dir src/frontend exec ng test --watch=false
 pnpm --dir src/frontend build
 docker compose --env-file .env.example config --quiet
 ```
 
-The current scaffold proves project wiring and core review-state behavior. It does not claim that provider integrations, persistence, queue consumers, authentication, or AI inference are implemented yet.
+Microsoft/Google browser sign-in, session display and CSRF-protected logout are connected to the backend when providers are configured. Start at `/login`; sample workspaces remain available at `/workspaces` without signing in. See [authentication setup](docs/architecture/authentication.md) for HTTPS development and provider registration. Real provider browser sign-in still requires verification with credentials.
 
+Workspace authorization, persistence, queue consumers, AI inference and external integrations remain unimplemented.

@@ -1,6 +1,6 @@
 # Backend sign-in with Microsoft and Google
 
-Updated: 2026-09-27.
+Updated: 2026-09-28.
 
 ## Scope
 
@@ -8,7 +8,7 @@ The backend implements OpenID Connect (OIDC) sign-in for Microsoft and Google us
 
 Both providers are disabled by default. Enable either or both through configuration. Disabled providers need no credentials and make no discovery or token requests. Changing provider registration requires restarting the API.
 
-This is external identity authentication. It creates no database records and grants no TeamTrace workspace role. The Angular account pages still use their existing preview behavior; connecting those pages to these endpoints is a separate change. Password registration/reset, account linking, organization membership, server-side session revocation, and bearer-token APIs remain unimplemented.
+This is external identity authentication. It creates no database records and grants no TeamTrace workspace role. Angular `/login` and `/account/*` now connect to these endpoints. Sample profile/preferences/security pages live under `/demo/account/*` and remain independent of real identity. Password registration/reset, account linking, organization membership, server-side session revocation, and bearer-token APIs remain unimplemented.
 
 ### Microsoft account scope
 
@@ -31,7 +31,7 @@ All `/api/auth` responses carry `Cache-Control: no-store` and `Referrer-Policy: 
 | `GET /api/auth/csrf` | Authenticated request token and header name for logout; sets an HttpOnly antiforgery cookie. |
 | `POST /api/auth/logout` | Requires the session cookie and `X-CSRF-Token`; deletes the local session cookie and returns 204. |
 
-The login route returns 404 for an unknown provider, 503 for a known but disabled provider, 400 for an unsafe return path, and 429 after the configured login rate limit. A denied consent callback returns 403; invalid callbacks return a generic 400. Discovery/network failures use the existing generic server-error handling. No provider error description is returned to the caller.
+The login route returns 404 for an unknown provider, 503 for a known but disabled provider, 400 for an unsafe return path, and 429 after the configured login rate limit. For JSON clients, a denied consent callback returns 403 and invalid callbacks return a generic 400. Callback requests explicitly accepting `text/html` with nonzero quality instead redirect to the configured frontend `/login?error=cancelled` or `/login?error=failed`. Only fixed error codes are included; no provider descriptions, authorization codes, state, or request Host are forwarded. Discovery/network failures use the existing generic server-error handling. No provider error description is returned to the caller.
 
 An absent `returnUrl` defaults to `/`. Absolute URLs, protocol-relative URLs, backslashes, control characters and paths longer than 2,048 characters are rejected. The callback origin comes from configuration, not the request's Host or forwarded headers.
 
@@ -72,7 +72,7 @@ The timeouts and limits above are configurable technical defaults, not product r
    dotnet run --project src/backend/TeamTrace.Api --launch-profile https
    ```
 
-6. Serve the eventual frontend over HTTPS on the same site. A basic backend-only smoke test can instead set both origins to `https://localhost:7080` and navigate to `https://localhost:7080/api/auth/login/google?returnUrl=/api/auth/me` (or the Microsoft route). The post-login page then displays the authenticated identity directly.
+6. Serve the frontend over HTTPS on the same site using the setup below. A basic backend-only smoke test can instead set both origins to `https://localhost:7080` and navigate to `https://localhost:7080/api/auth/login/google?returnUrl=/api/auth/me` (or the Microsoft route). The post-login page then displays the authenticated identity directly.
 
 The original HTTP launch profile remains the default for work with both providers disabled.
 
@@ -111,7 +111,7 @@ API and frontend must use HTTPS and share the same site for the current cookie p
 
 ## Verification
 
-The final Release build passes with zero warnings/errors; all 81 backend tests pass (77 API integration, 3 domain, 1 application), and formatting verification passes. NuGet's configured advisory source reports no known vulnerable packages for the API, including transitive dependencies.
+The final Release build passes with zero warnings/errors; all 89 backend tests pass (85 API integration, 3 domain, 1 application), and formatting verification passes. NuGet's configured advisory source reports no known vulnerable packages for the API, including transitive dependencies.
 
 The integration tests exercise the real ASP.NET Core OIDC and cookie handlers against synthetic RSA-signed provider responses. They verify successful code exchange for both providers, PKCE verification, cookie creation, identity fields, CSRF-protected logout, callback replay, cross-provider state rejection, invalid issuer/audience/signature/nonce/expiry, redirect validation, session expiry/tampering, optional profile fields, disabled providers, login rate limits, protected endpoints and startup validation. Tests require no provider credentials or external services.
 
@@ -123,4 +123,94 @@ dotnet format TeamTrace.sln --no-restore --verify-no-changes
 dotnet list src/backend/TeamTrace.Api/TeamTrace.Api.csproj package --include-transitive --vulnerable
 ```
 
-Real Microsoft/Google browser sign-in, consent settings, deployed TLS/proxy behavior and frontend integration have not been verified. They require registered applications and deployment configuration. The only new package is `Microsoft.AspNetCore.Authentication.OpenIdConnect` 8.0.30, matching the existing ASP.NET Core package/runtime line; no custom token cryptography or identity-provider SDK was added to application code.
+Real Microsoft/Google browser sign-in, consent settings and deployed TLS/proxy behavior have not been verified. Frontend integration is covered by mocked HTTP tests and the browser checks described below. They require registered applications and deployment configuration. The only new package is `Microsoft.AspNetCore.Authentication.OpenIdConnect` 8.0.30, matching the existing ASP.NET Core package/runtime line; no custom token cryptography or identity-provider SDK was added to application code.
+
+## Angular setup and behavior
+
+The normal HTTP dev command remains available for demo work. To use actual provider
+sign-in locally, serve Angular and the API over HTTPS on localhost. From the repository
+root, prepare a local development certificate (do not commit certificates or private keys):
+
+```powershell
+New-Item -ItemType Directory -Force secrets
+# Trust changes are performed by the developer on their own machine.
+dotnet dev-certs https --trust
+dotnet dev-certs https --export-path ./secrets/localhost.pem --format PEM --no-password
+```
+
+In separate terminals, after supplying provider settings through environment variables
+or .NET user secrets:
+
+```powershell
+dotnet run --project src/backend/TeamTrace.Api --launch-profile https
+pnpm --dir src/frontend start:auth --ssl-cert ../../secrets/localhost.pem --ssl-key ../../secrets/localhost.key
+```
+
+Set `Authentication:PublicOrigin=https://localhost:7080`,
+`Authentication:FrontendOrigin=https://localhost:4200`, and
+`Cors:AllowedOrigins:0=https://localhost:4200`. Register the provider callback URIs
+listed above. The `.env` file is not loaded automatically by `dotnet run`. Client
+secrets belong only on the API; no frontend environment contains credentials.
+
+Frontend API origins are build configuration values: development uses
+`http://localhost:8080`, auth uses `https://localhost:7080`, and production uses
+relative `/api/auth/*` URLs. The existing HTTP Compose stack remains a demo/development
+stack. Production authentication still requires trusted TLS/proxy and Data Protection
+configuration as described above.
+
+- `/login` shows enabled providers, a provider choice and one Continue action. An empty
+  list means sign-in is not configured; a failed request offers retry.
+- After sign-in, the default destination is `/account/profile`. The frontend only
+  retains `/account/profile` or `/account/security` as return destinations.
+- Real profile fields are read-only and may be absent. Provider identity grants no
+  membership or workspace permission. No account record is created.
+- `/me` checks are coalesced. Account route entry, reload, focus and visibility verify
+  the session again. 401 means signed out; failed network checks hide identity and
+  offer retry. No silent login or fabricated success occurs.
+- Logout fetches a fresh CSRF token and sends it in `X-CSRF-Token`. Only 204 confirms
+  logout; 401 means the session has already ended. Other failures offer retry. A late
+  pre-logout `/me` response cannot restore signed-in state.
+- `/signup` and `/signup-ready` redirect to sign-in guidance; `/forgot-password` and
+  `/reset-ready` explain that passwords are managed at the provider.
+- `/workspaces`, `/w/:workspaceId/*`, and `/demo/account/*` remain usable without
+  authentication or a reachable API. Demo profile edits never modify real identity.
+  `/account/notifications` redirects to demo notification preferences.
+
+### Credential-dependent acceptance
+
+Once an application is registered, verify each enabled provider on the trusted HTTPS
+origins: successful login, denied consent, page reload, profile/security navigation,
+logout and a subsequent `/me` returning 401. Confirm the provider-disabled empty state
+and expired-session sign-in message. Do not mark this checklist complete based on
+synthetic provider tests or mocked browser responses.
+
+### Verification for the Angular connection
+
+The September 28 run passed 63 frontend tests, 89 backend tests, production and auth
+configuration builds, backend formatting, changed-frontend formatting, and `git diff --check`. The full frontend formatting check reports a pre-existing issue in `features/search/pages/search-page/search-page.ts`; that file is unchanged.
+The production build retains three existing SCSS budget warnings in dashboard, landing,
+and app shell; the new auth styles remain within budget.
+
+[The browser check](../../scripts/verify-auth-ui.cjs) uses an installed Playwright package
+and Microsoft Edge. With the production frontend already built, start a dedicated API
+with both providers disabled, then run from the repository root:
+
+```powershell
+# Terminal 1: these settings affect this process only.
+$env:Authentication__Google__Enabled='false'
+$env:Authentication__Microsoft__Enabled='false'
+dotnet run --project src/backend/TeamTrace.Api --configuration Release --no-build --no-launch-profile -- --urls http://127.0.0.1:8088 --environment Production
+
+# Terminal 2: make an installed Playwright package resolvable by Node.
+# If it is outside the project, set NODE_PATH to its parent node_modules directory.
+node scripts/verify-auth-ui.cjs
+```
+
+The helper starts an ephemeral loopback static server, verifies the actual disabled-provider
+API, then intercepts HTTP with synthetic identity/session responses. It checks keyboard
+selection, reload, navigation, failed logout/retry, CSRF, unavailable/expired sessions,
+legacy redirects, error focus, and demo storage preservation. Login and account screenshots
+at 320/768/1440px, plus a JSON report, are written to the ignored
+`tests/frontend/TestResults/auth-ui/` directory. The run passed with no JavaScript runtime
+errors or horizontal overflow. These checks do not validate real provider consent,
+secure cookies in a browser, screen-reader coverage, or production deployment.

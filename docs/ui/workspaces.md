@@ -14,7 +14,9 @@ new mandatory product requirements or completed backend capabilities.
 - `/w/:workspaceId/settings/integrations`: Jira and Teams configuration previews.
 - `/w/:workspaceId/notifications`: workspace notifications and read state.
 - `/w/:workspaceId/search?q=...`: local meetings, outcomes, and history search.
-- `/account/profile`, `/account/notifications`, `/account/security`: personal settings.
+- `/demo/account/profile`, `/demo/account/notifications`, `/demo/account/security`: sample personal settings.
+- `/account/profile`, `/account/security`: separate real sign-in identity and logout; require a session.
+- `/account/notifications`: compatibility redirect to demo notification preferences.
 - `/help`: guidance for the transcript, review, confirmation, and handoff workflow.
 
 Existing meeting, review, confirmed, handoff, and history routes now live under
@@ -50,8 +52,7 @@ included in the directory's stored data.
 Role labels do not implement a permission matrix. Invitations do not send email.
 Integration previews accept non-secret configuration only, reject URLs containing
 credentials or query parameters, and do not connect to Jira or Teams. Profile
-changes do not change a real sign-in address. Password management and server
-session management remain unavailable until authentication is implemented.
+changes do not change a real sign-in address. Real sign-in and logout live under `/account/*`; sample settings never update that identity. Password management stays with Microsoft/Google, and cross-device session revocation is not implemented.
 
 Review evidence and existing history are preserved. Saving a draft does not
 confirm it; only confirmed tasks can enter a handoff preview. A clipboard copy
