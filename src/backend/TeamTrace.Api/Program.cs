@@ -1,3 +1,7 @@
+using TeamTrace.Application.Intake;
+using TeamTrace.Infrastructure.Intake;
+using TeamTrace.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using TeamTrace.Api.Authentication;
 using TeamTrace.Api.Configuration;
 using TeamTrace.Api.Diagnostics;
@@ -27,7 +31,23 @@ builder.Services.AddApiCors(builder.Configuration);
 builder.Services.AddApiAuthentication(builder.Configuration);
 builder.Services.AddInfrastructureConfiguration(builder.Configuration);
 
+builder.Services.AddIntake(builder.Configuration);
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o => o.MultipartBodyLengthLimit = VttParser.MaxBytes + 65536);
 var app = builder.Build();
+if (args.Contains("--migrate", StringComparer.Ordinal))
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<TeamTraceDbContext>().Database.MigrateAsync();
+    return;
+}
+if (args.Contains("--bootstrap", StringComparer.Ordinal))
+{
+    using var scope = app.Services.CreateScope();
+    var owner = Guid.Parse(builder.Configuration["Bootstrap:OwnerId"] ?? throw new InvalidOperationException("Set Bootstrap__OwnerId."));
+    var name = builder.Configuration["Bootstrap:WorkspaceName"] ?? "TeamTrace";
+    Console.WriteLine(await scope.ServiceProvider.GetRequiredService<IIntakeService>().BootstrapAsync(owner, name, default));
+    return;
+}
 
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseExceptionHandler();
@@ -57,6 +77,7 @@ app.UseRateLimiter();
 
 app.MapHealthChecks("/health");
 app.MapSystemEndpoints();
+app.MapIntakeEndpoints();
 app.MapAuthenticationEndpoints();
 app.MapHub<ProcessingHub>("/hubs/processing").RequireAuthorization();
 

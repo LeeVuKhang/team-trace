@@ -176,6 +176,12 @@ const workspaceRoutes: Routes = [
 
 export const routes: Routes = [
   {
+    path: 'app/workspaces',
+    canActivate: [authGuard],
+    title: 'Workspace transcripts | TeamTrace',
+    loadComponent: () => import('./features/intake/intake-page').then((m) => m.IntakePage),
+  },
+  {
     path: '',
     pathMatch: 'full',
     title: 'Meetings with clear next steps | TeamTrace',

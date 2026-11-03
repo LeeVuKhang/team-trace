@@ -1,6 +1,6 @@
 # Class diagram, ORM và transaction
 
-Trạng thái: **mô hình đề xuất**, không phải các class đã tồn tại. Đọc [nghiệp vụ](README.md) và [ERD](erd.md) cùng tài liệu này.
+Trạng thái: **mô hình thiết kế đã được xác nhận**; trạng thái triển khai cụ thể xem [hướng dẫn intake](intake-development.md). Đọc [nghiệp vụ](README.md) và [ERD](erd.md) cùng tài liệu này.
 
 ## 1. Class diagram nghiệp vụ
 
@@ -184,9 +184,9 @@ Không cần tạo `ConfirmedTask` và `RejectedTask` như hai entity/bảng ri�
 
 ## 3. Các lựa chọn ORM
 
-Repository chưa chốt ORM; README trong thư mục Persistence có nhắc EF Core nhưng chưa có DbContext/dependency/migration. Đây là dấu hiệu định hướng, không phải quyết định đã triển khai.
+Người dùng đã xác nhận EF Core 8/PostgreSQL; DbContext, EF/Npgsql dependencies và migrations đã được bổ sung cho tám bảng đầu. Các class Outcome/Analysis/Handoff trong sơ đồ vẫn là thiết kế cho các phần tiếp theo.
 
-**Theo lựa chọn của người dùng cho tài liệu đề xuất:** EF Core **8.x** + `Npgsql.EntityFrameworkCore.PostgreSQL` **8.x**, tương thích .NET 8/PostgreSQL 16 đang định hướng. Chốt patch phù hợp và migrations ở tác vụ triển khai riêng; chưa cài ORM. Nếu sau này chọn ORM khác, PK/FK, immutable snapshots, transaction và concurrency của ERD vẫn giữ nguyên; chỉ thay cơ chế mapping/unit of work.
+**Theo lựa chọn của người dùng cho tài liệu đề xuất:** EF Core **8.x** + `Npgsql.EntityFrameworkCore.PostgreSQL` **8.x**, tương thích .NET 8/PostgreSQL 16 đang định hướng. Phần intake hiện pin EF/Npgsql 8.0.11 và có migration; phần analysis/outcome/handoff sẽ bổ sung sau. Nếu sau này chọn ORM khác, PK/FK, immutable snapshots, transaction và concurrency của ERD vẫn giữ nguyên; chỉ thay cơ chế mapping/unit of work.
 
 ### Mapping nếu chọn EF Core 8
 
@@ -271,11 +271,11 @@ Outbox không lưu content toàn bộ hoặc token. Handoff payload có nội du
 | Hiện có | Khoảng trống với thiết kế |
 | --- | --- |
 | `ReviewableOutcome`: Id, Draft/Confirmed/Rejected, Confirm/Reject | Chưa có kind, nguồn, nội dung, actor, evidence, revision, member policy, concurrency hay persistence |
-| OIDC Microsoft/Google và cookie session | Chưa có internal User/ExternalIdentity, membership/authorization DB; không tự có quyền workspace khi login |
+| OIDC Microsoft/Google và cookie session | Đã có internal User/ExternalIdentity và membership/authorization DB cho intake; không tự có quyền workspace khi login |
 | `IMeetingSourceAdapter`, `ITaskDestinationAdapter` chỉ khai báo Provider | Chưa có import/create/reconcile contract. Các method ở class diagram là đề xuất mở rộng, không phải API hiện có |
 | `ITranscriptProcessingPublisher.EnqueueAsync(meetingId)` | Cần chuyển sang request có run ID/fixed source revision; worker không được lấy nguồn hiện hành chỉ từ meeting ID |
 | Worker chờ, chưa consume queue | Cần outbox dispatcher, consumer có lease/dedup, schema validation và adapter AI cấu hình rõ |
 | UI sample `pending`, owner dạng text, quote, confirmed/handoff mẫu | Mapping pending → Draft tại boundary; owner text → proposed_owner_text, chưa tự biến thành member FK; quote cần thật sự nối tới segment nguồn |
-| Chưa có DbContext/migrations; PostgreSQL/pgvector chỉ là hạ tầng định hướng | Không tuyên bố ORM hoặc schema đã được chọn. Vector column/index chưa cần cho luồng transcript-to-task |
+| DbContext và migrations cho tám bảng intake đã có | EF Core/Npgsql 8 và PostgreSQL đã được chọn. Vector column/index chưa cần cho luồng transcript-to-task |
 
-Thiết kế này chưa sửa mã ứng dụng, dependency, migration hoặc dữ liệu mẫu. Bước lập trình tiếp theo nên là một vertical slice nhỏ (identity/membership + VTT intake), không generate toàn bộ entities/controllers rồi xem đó là nghiệp vụ đã hoàn tất.
+Vertical slice identity/membership + VTT intake đã được triển khai. Các ví dụ Outcome trong tài liệu vẫn là mapping minh họa cho giai đoạn sau; xem [hướng dẫn intake](intake-development.md) để chạy phần hiện có.

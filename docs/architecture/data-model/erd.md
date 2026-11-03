@@ -1,6 +1,6 @@
 # ERD và từ điển dữ liệu
 
-Trạng thái: **schema logic được đề xuất**. Đọc [phạm vi và giả định](README.md) trước khi dùng để tạo migration. Tên bảng dùng `snake_case`; tên class tương ứng ở [class diagram](domain-and-orm.md). Không có migration hoặc dependency ORM nào được thêm bởi tài liệu này.
+Trạng thái: **schema logic đã được xác nhận; triển khai theo từng giai đoạn**. Đọc [phạm vi và giả định](README.md) trước khi dùng để tạo migration. Tên bảng dùng `snake_case`; tên class tương ứng ở [class diagram](domain-and-orm.md). Không có migration hoặc dependency ORM nào được thêm bởi tài liệu này.
 
 ## 1. Sơ đồ quan hệ
 

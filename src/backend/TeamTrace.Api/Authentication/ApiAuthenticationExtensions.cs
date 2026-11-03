@@ -1,3 +1,4 @@
+using TeamTrace.Application.Intake;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
@@ -40,6 +41,13 @@ public static partial class ApiAuthenticationExtensions
                 cookie.ExpireTimeSpan = TimeSpan.FromMinutes(configured.Value.SessionMinutes);
                 cookie.Events.OnValidatePrincipal = async context =>
                 {
+                    var service = context.HttpContext.RequestServices.GetRequiredService<IIntakeService>();
+                    if (service.Enabled && (!Guid.TryParse(context.Principal?.FindFirst("internal_user_id")?.Value, out var userId) || !await service.IsUserActiveAsync(userId, context.HttpContext.RequestAborted)))
+                    {
+                        context.RejectPrincipal();
+                        await context.HttpContext.SignOutAsync(SessionScheme);
+                        return;
+                    }
                     var provider = context.Principal?.FindFirst("provider")?.Value;
                     if (provider is null || configured.Value.FindProvider(provider)?.Enabled != true)
                     {
@@ -176,6 +184,16 @@ public static partial class ApiAuthenticationExtensions
             context.Properties.IsPersistent = false;
             context.Properties.AllowRefresh = false;
             return Task.CompletedTask;
+        };
+        oidc.Events.OnTicketReceived = async context =>
+        {
+            var service = context.HttpContext.RequestServices.GetRequiredService<IIntakeService>();
+            if (service.Enabled && context.Principal?.Identity is ClaimsIdentity identity)
+            {
+                var id = await service.ResolveIdentityAsync(provider, identity.FindFirst("iss")!.Value, identity.FindFirst("sub")!.Value, identity.FindFirst("name")?.Value, identity.FindFirst("email")?.Value, context.HttpContext.RequestAborted);
+                if (!await service.IsUserActiveAsync(id, context.HttpContext.RequestAborted)) { context.Fail("Account unavailable."); return; }
+                identity.AddClaim(new Claim("internal_user_id", id.ToString()));
+            }
         };
         oidc.Events.OnRemoteFailure = context =>
         {
