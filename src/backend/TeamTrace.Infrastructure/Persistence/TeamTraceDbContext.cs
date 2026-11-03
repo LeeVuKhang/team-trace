@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using TeamTrace.Domain.Intake;
+using TeamTrace.Domain.Analysis;
+using TeamTrace.Domain.Outcomes;
 
 namespace TeamTrace.Infrastructure.Persistence;
 
@@ -14,6 +16,11 @@ public sealed class TeamTraceDbContext(DbContextOptions<TeamTraceDbContext> opti
     public DbSet<TranscriptRevision> Revisions => Set<TranscriptRevision>();
     public DbSet<TranscriptSegment> Segments => Set<TranscriptSegment>();
     public DbSet<ActivityEvent> Activities => Set<ActivityEvent>();
+    public DbSet<AnalysisRun> AnalysisRuns => Set<AnalysisRun>();
+    public DbSet<Outcome> Outcomes => Set<Outcome>();
+    public DbSet<OutcomeRevision> OutcomeRevisions => Set<OutcomeRevision>();
+    public DbSet<OutcomeEvidence> Evidence => Set<OutcomeEvidence>();
+    public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<AppUser>().ToTable("app_user").HasKey(x => x.Id);
@@ -46,6 +53,7 @@ public sealed class TeamTraceDbContext(DbContextOptions<TeamTraceDbContext> opti
         modelBuilder.Entity<ActivityEvent>().HasOne<WorkspaceMember>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MemberId }).HasPrincipalKey(x => new { x.WorkspaceId, x.Id });
         modelBuilder.Entity<ActivityEvent>().HasOne<TranscriptRevision>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MeetingId, x.TranscriptRevisionId }).HasPrincipalKey(x => new { x.WorkspaceId, x.MeetingId, x.Id });
         modelBuilder.Entity<ActivityEvent>().HasIndex(x => new { x.WorkspaceId, x.OccurredAt, x.Id });
+        AnalysisMapping.Configure(modelBuilder);
         foreach (var entity in modelBuilder.Model.GetEntityTypes())
         {
             foreach (var property in entity.GetProperties()) property.SetColumnName(System.Text.RegularExpressions.Regex.Replace(property.Name, "([a-z0-9])([A-Z])", "$1_$2").ToLowerInvariant());

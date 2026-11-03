@@ -1,4 +1,5 @@
 using TeamTrace.Application.Intake;
+using TeamTrace.Infrastructure.Analysis;
 using TeamTrace.Infrastructure.Intake;
 using TeamTrace.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +33,7 @@ builder.Services.AddApiAuthentication(builder.Configuration);
 builder.Services.AddInfrastructureConfiguration(builder.Configuration);
 
 builder.Services.AddIntake(builder.Configuration);
+builder.Services.AddAnalysis(builder.Configuration);
 builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o => o.MultipartBodyLengthLimit = VttParser.MaxBytes + 65536);
 var app = builder.Build();
 if (args.Contains("--migrate", StringComparer.Ordinal))
@@ -78,6 +80,7 @@ app.UseRateLimiter();
 app.MapHealthChecks("/health");
 app.MapSystemEndpoints();
 app.MapIntakeEndpoints();
+app.MapAnalysisEndpoints();
 app.MapAuthenticationEndpoints();
 app.MapHub<ProcessingHub>("/hubs/processing").RequireAuthorization();
 

@@ -20,7 +20,18 @@ jobs:
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      rabbitmq:
+        image: rabbitmq:4.1-management-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: analysis
+          RABBITMQ_DEFAULT_PASS: analysis-test-only
+          RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: '+S 2:2'
+        ports: ['5672:5672']
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
+      TEAMTRACE_TEST_RABBITMQ_HOST: localhost
+      TEAMTRACE_TEST_RABBITMQ_PORT: 5672
       TEAMTRACE_TEST_DATABASE: Host=localhost;Port=5432;Database=teamtrace_test;Username=postgres;Password=integration-test-only
     steps:
       - uses: actions/checkout@v4

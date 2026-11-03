@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\backend\TeamTrace.Api\TeamTrace.Api.csproj" />
+    <ProjectReference Include="../../../src/backend/TeamTrace.Worker/TeamTrace.Worker.csproj" />
   </ItemGroup>
 
 </Project>
