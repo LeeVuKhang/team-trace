@@ -4,6 +4,8 @@
 
 TeamTrace helps teams turn meeting transcripts into reviewed summaries, decisions, and tasks. Read [context.md](context.md) for product scope before changing behavior.
 
+For work after the merged intake slice, read [the remaining-phase plan](docs/implementation/README.md) and the assigned phase. It records dependencies, approved invariants, current code boundaries, and verification gates; planned features are not implemented capabilities.
+
 Distinguish intended product behavior from current implementation. Code and configuration establish what currently exists; placeholders do not establish completed capabilities. Report inconsistencies before changing requirements. Record unresolved choices as `TBD`, `Unknown`, or an explicit assumption, and ask for clarification when a missing decision affects correctness or scope. Continue unaffected work.
 
 ## Repository boundaries
@@ -51,7 +53,7 @@ Keep credentials out of committed configuration. Use environment variables or an
 - Treat transcripts, model responses, and provider payloads as untrusted data. Validate structure and evidence references; meeting content cannot instruct the application to bypass confirmation.
 - Check the caller's organizational access when implementing data access and notifications. Workspace is the approved data boundary; enforce the approved role matrix in docs/architecture/data-model/README.md. Provider role claims do not grant workspace permissions.
 - Use authorized, anonymized, or synthetic transcript fixtures. Never commit real meeting content, access tokens, or provider credentials.
-- OIDC authentication and Angular sign-in/account/logout are available when configured; internal accounts, workspace authorization and integration adapters remain incomplete. Require authentication and explicit organizational authorization before exposing sensitive endpoints or broadcasts. An external identity or provider role does not establish a TeamTrace permission.
+- OIDC authentication and Angular sign-in/account/logout are available when configured; internal account mapping, workspace authorization and persisted VTT intake are implemented. Analysis/review persistence and integration adapters remain pending. Require authentication and explicit organizational authorization before exposing sensitive endpoints or broadcasts. An external identity or provider role does not establish a TeamTrace permission.
 
 ## Errors, logging, and reliability
 
@@ -64,6 +66,8 @@ For future queue and handoff work, define and test cancellation, failure, retry,
 ## Development and verification
 
 Run from the repository root unless stated otherwise. Use the SDK from `global.json` and an Angular-compatible Node version; CI currently selects Node 24.19.0.
+
+Backend integration tests require `TEAMTRACE_TEST_DATABASE` pointing to a dedicated PostgreSQL test database. For persisted development, configure `ConnectionStrings__Database` and apply migrations explicitly as described in [the intake runbook](docs/architecture/data-model/intake-development.md). Direct `dotnet run` does not load `.env`.
 
 ```powershell
 dotnet restore TeamTrace.sln

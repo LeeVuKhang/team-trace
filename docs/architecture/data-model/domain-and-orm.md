@@ -188,7 +188,7 @@ Người dùng đã xác nhận EF Core 8/PostgreSQL; DbContext, EF/Npgsql depen
 
 **Theo lựa chọn của người dùng cho tài liệu đề xuất:** EF Core **8.x** + `Npgsql.EntityFrameworkCore.PostgreSQL` **8.x**, tương thích .NET 8/PostgreSQL 16 đang định hướng. Phần intake hiện pin EF/Npgsql 8.0.11 và có migration; phần analysis/outcome/handoff sẽ bổ sung sau. Nếu sau này chọn ORM khác, PK/FK, immutable snapshots, transaction và concurrency của ERD vẫn giữ nguyên; chỉ thay cơ chế mapping/unit of work.
 
-### Mapping nếu chọn EF Core 8
+### Mapping theo lựa chọn EF Core 8 đã xác nhận
 
 | Mô hình | Mapping |
 | --- | --- |

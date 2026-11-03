@@ -6,7 +6,7 @@ The API and worker are separate hosts so transcript processing can run asynchron
 
 ## Authentication
 
-The API supports configurable Microsoft and Google OIDC sign-in, a protected `/api/auth/me` endpoint, and CSRF-protected local logout. Providers are disabled by default. Microsoft uses an explicitly configured directory GUID. Sign-in establishes external identity only; database accounts and workspace authorization remain unimplemented. The processing hub now requires authentication.
+The API supports configurable Microsoft and Google OIDC sign-in, a protected `/api/auth/me` endpoint, and CSRF-protected local logout. Providers are disabled by default. Microsoft uses an explicitly configured directory GUID. With persistence configured, sign-in maps issuer+subject to an internal account; workspace access is checked against stored active membership, never granted by sign-in alone. See [the intake runbook](../../docs/architecture/data-model/intake-development.md). The processing hub requires authentication but has no workspace notification implementation yet.
 
 See [authentication setup and contracts](../../docs/architecture/authentication.md) for application registration, HTTPS callbacks, secret configuration, frontend integration, session limits and tests. Use the `https` launch profile when enabling sign-in; the default `http` profile remains available for the foundation endpoints.
 
@@ -61,6 +61,8 @@ dotnet run --project src/backend/TeamTrace.Api
 
 The existing launch profile uses `http://localhost:8080`; Swagger is available in Development. `/health` is still a process health endpoint and does not establish dependency or processing readiness.
 
+Persisted APIs require `ConnectionStrings__Database` and explicit migrations; direct `dotnet run` does not load `.env`. `/health/ready` checks DB connectivity and pending migrations. Backend tests require `TEAMTRACE_TEST_DATABASE` pointing to a dedicated PostgreSQL database; see the intake runbook for setup.
+
 ```powershell
 dotnet restore TeamTrace.sln
 dotnet build TeamTrace.sln --configuration Release --no-restore -warnaserror
@@ -68,5 +70,5 @@ dotnet test TeamTrace.sln --configuration Release --no-build
 dotnet format TeamTrace.sln --no-restore --verify-no-changes
 ```
 
-Integration tests cover error status/body/header contracts, malformed JSON, CORS and preflight, request tracing, sanitized logs, and startup validation. Synthetic failing endpoints exist only in the test host. These tests require no external services and run in the existing backend CI job.
+Foundation integration tests cover error status/body/header contracts, malformed JSON, CORS and preflight, request tracing, sanitized logs, and startup validation without external services. The full suite also includes persisted intake/authorization/concurrency tests using PostgreSQL, supplied by CI. Synthetic failing endpoints exist only in the test host. Analysis/worker/review/handoff work is described in [the remaining phase plans](../../docs/implementation/README.md).
 
