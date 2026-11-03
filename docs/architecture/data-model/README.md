@@ -1,6 +1,6 @@
 # TeamTrace — thiết kế dữ liệu và nghiệp vụ cho tiểu luận
 
-Ngày lập: **02/11/2026**. Trạng thái: **đề xuất thiết kế, chưa triển khai database**.
+Ngày lập: **02/11/2026**. Trạng thái: **thiết kế đã được người dùng xác nhận ngày 03/11/2026**.
 
 Tài liệu dựa trên [phạm vi TeamTrace](../../../context.md), [quy tắc repository](../../../AGENTS.md), [đăng nhập hiện có](../authentication.md) và bản phân tích Fireflies.ai/Otter.ai do người dùng đính kèm (`Pasted text.txt`, ngày nghiên cứu 02/11/2026). Các công bố sản phẩm trong bản phân tích chưa được kiểm chứng lại trong lần thiết kế này. ERD dưới đây là thiết kế của TeamTrace, không phải schema nội bộ của hai sản phẩm đó.
 
@@ -27,12 +27,12 @@ Giữ một backend dạng modular monolith, API và worker như repository hi�
 
 Lõi vẫn dùng RabbitMQ theo định hướng repository. `outbox_message` là bảng kỹ thuật để không mất yêu cầu xử lý giữa DB và queue, không phải một chức năng sản phẩm mới. Một outbox dispatcher trong worker là đủ; không cần event sourcing, workflow engine hoặc microservices bổ sung.
 
-### Những điểm đang đề xuất, chưa phải yêu cầu đã chốt
+### Baseline đã xác nhận và chi tiết còn mở
 
 | Mã | Giả định thiết kế | Hệ quả / quyết định còn mở |
 | --- | --- | --- |
-| A1 | Một user có thể tham gia nhiều workspace; dữ liệu nghiệp vụ chỉ thuộc một workspace | Workspace đóng vai trò phạm vi tổ chức ở bản đầu. Cần duyệt trước khi viết migration và API phân quyền |
-| A2 | Một workspace có Owner, Manager, Member, Viewer | Ma trận dưới đây là đề xuất, không suy quyền từ nhãn role hiện có trên UI |
+| A1 | Một user có thể tham gia nhiều workspace; dữ liệu nghiệp vụ chỉ thuộc một workspace | Workspace là phạm vi tổ chức đã duyệt ở bản đầu |
+| A2 | Một workspace có Owner, Manager, Member, Viewer | Ma trận dưới đây đã được duyệt; không suy quyền từ claim provider |
 | A3 | Người chịu trách nhiệm của task chính thức là một thành viên đang hoạt động trong workspace | Chưa hỗ trợ giao cam kết chính thức cho khách ngoài hệ thống; draft vẫn giữ tên được AI trích xuất |
 | A4 | Một loại đầu vào triển khai đầu tiên: VTT; chỉ xử lý sau khi nhập xong | Không bắt buộc audio/ASR hoặc kết quả trực tiếp. Giới hạn file, encoding và VTT subset cần chốt khi làm intake |
 | A5 | Mỗi task có tối đa một owner và một hạn theo ngày, có thể chưa có hạn | Không làm nhiều assignee, recurrence hay project execution status |
@@ -40,7 +40,7 @@ Lõi vẫn dùng RabbitMQ theo định hướng repository. `outbox_message` là
 | A7 | Chỉ một đích handoff cho demo FR-09; Jira là ứng viên từ phạm vi hiện có | Chưa coi Jira là lựa chọn tích hợp đã phê duyệt. Chỉ mở rộng adapter khi thật sự cần |
 | A8 | Sau Confirmed/Rejected không sửa nội dung trực tiếp | Sửa tiếp bằng đề xuất mới và liên kết lịch sử. Luồng sửa một task đã bàn giao chưa thuộc MVP |
 | A9 | Chưa bật xóa transcript theo retention trong bản đầu | Archive ẩn khỏi luồng làm việc; purge dữ liệu và thời hạn lưu cần quyết định riêng |
-| A10 | Người dùng yêu cầu đề xuất EF Core 8 + PostgreSQL để duyệt; chưa cài đặt | Thiết kế quan hệ là nền; EF Core 8/Npgsql là phương án trình bày trong tài liệu, chưa thêm dependency hay migration |
+| A10 | Người dùng xác nhận EF Core 8 + PostgreSQL | EF Core 8/Npgsql 8 và migration cho tám bảng intake đã được thêm; xem hướng dẫn phát triển |
 
 ## 2. Bài học từ sản phẩm hiện có và cách thu gọn
 
@@ -146,7 +146,7 @@ Archive meeting/workspace làm ngừng tạo phân tích, sửa/duyệt/handoff 
 
 ## 5. Ma trận quyền đề xuất
 
-Đây là **phương án A2 cần duyệt trước triển khai**, không phải chức năng hiện có. Giới hạn một workspace; chưa có private meeting hay chia sẻ bằng public link. Ai cần bảo mật theo từng meeting phải dùng workspace riêng trong MVP hoặc thiết kế ACL sau.
+Đây là **phương án A2 đã được xác nhận**; các API workspace/intake thực thi các quyền tương ứng. Giới hạn một workspace; chưa có private meeting hay chia sẻ bằng public link. Ai cần bảo mật theo từng meeting phải dùng workspace riêng trong MVP hoặc thiết kế ACL sau.
 
 | Thao tác | Owner | Manager | Member | Viewer |
 | --- | --- | --- | --- | --- |
@@ -208,4 +208,6 @@ Các trường hợp biên phải có khi triển khai, chưa phải test đã c
 3. **Một handoff end-to-end:** chọn đích thực tế có thể cấp quyền; thêm connection/handoff, xử lý lỗi và tình huống Unknown. Adapter giả chỉ chứng minh contract, chưa hoàn tất tích hợp thật FR-09.
 4. **Decision Ledger nếu còn thời gian:** bật loại Decision và self-reference đã dự phòng. Không làm RAG/conflict engine.
 
-Trước migration đầu tiên cần chốt A1–A3, A6, A8 và ORM. Các bước còn lại có thể phát triển dần; không cần làm xong toàn bộ UI demo hiện có để chứng minh luồng nghiệp vụ chính.
+A1–A3, A6, A8 và ORM đã được người dùng xác nhận ngày 03/11/2026. Các bước còn lại có thể phát triển dần; không cần làm xong toàn bộ UI demo hiện có để chứng minh luồng nghiệp vụ chính.
+
+Trạng thái triển khai hiện tại: xem [hướng dẫn phát triển intake](intake-development.md). Tám bảng đầu đã có migration; các phần analysis/review/handoff trong thiết kế vẫn thuộc các giai đoạn sau.

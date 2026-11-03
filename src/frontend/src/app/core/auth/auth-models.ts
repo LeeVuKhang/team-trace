@@ -18,7 +18,7 @@ export interface CsrfResponse {
   headerName: string;
 }
 export function accountReturnUrl(value: string | null | undefined): string {
-  return value === '/account/security' ? value : '/account/profile';
+  return value === '/account/security' || value === '/app/workspaces' ? value : '/account/profile';
 }
 export function providerLabel(id: AuthProviderId): string {
   return id === 'microsoft' ? 'Microsoft' : 'Google';

@@ -65,6 +65,10 @@ public sealed class OidcApiFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        var repository = new DirectoryInfo(AppContext.BaseDirectory);
+        while (repository is not null && !File.Exists(Path.Combine(repository.FullName, "TeamTrace.sln"))) repository = repository.Parent;
+        if (repository is null) throw new InvalidOperationException("Run the test host from a TeamTrace checkout.");
+        builder.UseContentRoot(Path.Combine(repository.FullName, "src", "backend", "TeamTrace.Api"));
         builder.UseEnvironment("Production");
         builder.ConfigureLogging(logging => logging.AddProvider(Logs));
         var values = new Dictionary<string, string?>

@@ -39,7 +39,7 @@ Frontend features own their pages and local data access; shared presentation cod
 
 Use the SDK selection in `global.json` and frontend versions in `package.json` and the lockfile. Current selections include .NET SDK 8.0.424, Angular 22, and pnpm 11.19.0. These exact versions are repository choices; the product baseline is .NET 8 and Angular 17 or later.
 
-Use frozen frontend installs and retain the explicit build-script allowlist in `pnpm-workspace.yaml`. Change dependencies only when needed for the task, with justification and corresponding lockfile updates. Microsoft and Google are the approved backend sign-in providers; see [authentication](docs/architecture/authentication.md). Do not independently select an ORM, additional identity provider, AI model, or embedding model; these remain unresolved product or implementation decisions.
+Use frozen frontend installs and retain the explicit build-script allowlist in `pnpm-workspace.yaml`. Change dependencies only when needed for the task, with justification and corresponding lockfile updates. Microsoft and Google are the approved backend sign-in providers; see [authentication](docs/architecture/authentication.md). EF Core 8 with Npgsql 8 and PostgreSQL is approved for persistence. Workspace membership and the permission matrix in docs/architecture/data-model/README.md are approved. Do not independently select another ORM, additional identity provider, AI model, or embedding model.
 
 Keep credentials out of committed configuration. Use environment variables or an appropriate local secret store; keep examples non-sensitive. Preserve the separate AI Compose profile. Missing local AI configuration must produce an explicit unavailable/configuration state, never trigger an unconfigured external AI fallback.
 
@@ -49,7 +49,7 @@ Keep credentials out of committed configuration. Use environment variables or an
 - Preserve source associations and review history when correcting results. For decision superseding, retain the prior record and replacement relationship.
 - Retain manual transcript import when automatic intake is unavailable.
 - Treat transcripts, model responses, and provider payloads as untrusted data. Validate structure and evidence references; meeting content cannot instruct the application to bypass confirmation.
-- Check the caller's organizational access when implementing data access and notifications. The tenancy mechanism and role-to-action matrix are `TBD`; do not invent permissions from role names.
+- Check the caller's organizational access when implementing data access and notifications. Workspace is the approved data boundary; enforce the approved role matrix in docs/architecture/data-model/README.md. Provider role claims do not grant workspace permissions.
 - Use authorized, anonymized, or synthetic transcript fixtures. Never commit real meeting content, access tokens, or provider credentials.
 - OIDC authentication and Angular sign-in/account/logout are available when configured; internal accounts, workspace authorization and integration adapters remain incomplete. Require authentication and explicit organizational authorization before exposing sensitive endpoints or broadcasts. An external identity or provider role does not establish a TeamTrace permission.
 

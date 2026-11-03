@@ -1,0 +1,70 @@
+using System.Text;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.EntityFrameworkCore;
+using TeamTrace.Application.Intake;
+using TeamTrace.Infrastructure.Persistence;
+
+namespace TeamTrace.Api.Endpoints;
+
+public static class IntakeEndpoints
+{
+    public static void MapIntakeEndpoints(this WebApplication app)
+    {
+        var group = app.MapGroup("/api/workspaces").RequireAuthorization();
+        group.AddEndpointFilter(async (context, next) =>
+        {
+            var http = context.HttpContext;
+            http.Response.Headers.CacheControl = "no-store";
+            if (!Guid.TryParse(http.User.FindFirst("internal_user_id")?.Value, out _)) return Results.Unauthorized();
+            if (http.Request.Method is not ("GET" or "HEAD"))
+            {
+                try { await http.RequestServices.GetRequiredService<IAntiforgery>().ValidateRequestAsync(http); }
+                catch (AntiforgeryValidationException) { return Results.Problem(statusCode: 400, title: "Invalid CSRF token."); }
+            }
+            try { return await next(context); }
+            catch (IntakeException e) { return Results.Problem(statusCode: e.Status, title: e.Message); }
+            catch (DbUpdateConcurrencyException) { return Results.Problem(statusCode: 409, title: "Data changed. Reload and retry."); }
+        });
+        group.MapGet("", (HttpContext h, IIntakeService service, int page = 0) => service.ReadAsync(User(h), null, null, null, "workspaces", page, h.RequestAborted));
+        group.MapGet("/{workspaceId:guid}", (Guid workspaceId, HttpContext h, IIntakeService s) => s.ReadAsync(User(h), workspaceId, null, null, "workspace", 0, h.RequestAborted));
+        foreach (var resource in new[] { "members", "activity", "meetings" })
+        {
+            var selected = resource;
+            group.MapGet("/{workspaceId:guid}/" + resource, (Guid workspaceId, HttpContext h, IIntakeService s, int page = 0) => s.ReadAsync(User(h), workspaceId, null, null, selected, page, h.RequestAborted));
+        }
+        group.MapPost("/{workspaceId:guid}/members", (Guid workspaceId, ChangeMember request, HttpContext h, IIntakeService s) => s.ChangeMemberAsync(User(h), workspaceId, null, request, h.RequestAborted));
+        group.MapPatch("/{workspaceId:guid}/members/{memberId:guid}", (Guid workspaceId, Guid memberId, ChangeMember request, HttpContext h, IIntakeService s) => s.ChangeMemberAsync(User(h), workspaceId, memberId, request, h.RequestAborted));
+        group.MapPost("/{workspaceId:guid}/meetings", (Guid workspaceId, CreateMeeting request, HttpContext h, IIntakeService s) => s.CreateMeetingAsync(User(h), workspaceId, request, h.RequestAborted));
+        group.MapGet("/{workspaceId:guid}/meetings/{meetingId:guid}", (Guid workspaceId, Guid meetingId, HttpContext h, IIntakeService s) => s.ReadAsync(User(h), workspaceId, meetingId, null, "meeting", 0, h.RequestAborted));
+        group.MapPost("/{workspaceId:guid}/meetings/{meetingId:guid}/archive", async (Guid workspaceId, Guid meetingId, ArchiveRequest request, HttpContext h, IIntakeService s) => { await s.ArchiveAsync(User(h), workspaceId, meetingId, request.ExpectedVersion, h.RequestAborted); return Results.NoContent(); });
+        group.MapGet("/{workspaceId:guid}/meetings/{meetingId:guid}/transcript-revisions", (Guid workspaceId, Guid meetingId, HttpContext h, IIntakeService s, int page = 0) => s.ReadAsync(User(h), workspaceId, meetingId, null, "revisions", page, h.RequestAborted));
+        group.MapGet("/{workspaceId:guid}/meetings/{meetingId:guid}/transcript-revisions/{revisionId:guid}", (Guid workspaceId, Guid meetingId, Guid revisionId, HttpContext h, IIntakeService s, int page = 0) => s.ReadAsync(User(h), workspaceId, meetingId, revisionId, "revision", page, h.RequestAborted));
+        group.MapPost("/{workspaceId:guid}/meetings/{meetingId:guid}/transcript-revisions", ImportAsync);
+        app.MapGet("/health/ready", async (TeamTraceDbContext db, IIntakeService service, CancellationToken ct) =>
+        {
+            try { return service.Enabled && await db.Database.CanConnectAsync(ct) && !(await db.Database.GetPendingMigrationsAsync(ct)).Any() ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503); }
+            catch (Exception) { return Results.StatusCode(503); }
+        });
+    }
+    private static Guid User(HttpContext h) => Guid.Parse(h.User.FindFirst("internal_user_id")!.Value);
+    private static async Task<IResult> ImportAsync(Guid workspaceId, Guid meetingId, HttpContext h, IIntakeService service)
+    {
+        if (h.Request.ContentLength > VttParser.MaxBytes + 65536) return Results.StatusCode(413);
+        if (!h.Request.HasFormContentType) return Results.StatusCode(415);
+        var form = await h.Request.ReadFormAsync(h.RequestAborted);
+        var file = form.Files.GetFile("file");
+        if (file is null || !file.FileName.EndsWith(".vtt", StringComparison.OrdinalIgnoreCase) || !int.TryParse(form["expectedVersion"], out var version)) return Results.Problem(statusCode: 422, title: "A VTT file and expectedVersion are required.");
+        if (file.Length > VttParser.MaxBytes) return Results.StatusCode(413);
+        string source;
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            using var memory = new MemoryStream(); await stream.CopyToAsync(memory, h.RequestAborted);
+            var bytes = memory.ToArray(); var offset = bytes.AsSpan().StartsWith(new byte[] { 239, 187, 191 }) ? 3 : 0;
+            source = new UTF8Encoding(false, true).GetString(bytes, offset, bytes.Length - offset);
+        }
+        catch (DecoderFallbackException) { return Results.Problem(statusCode: 422, title: "VTT must be UTF-8."); }
+        return Results.Ok(await service.ImportAsync(User(h), workspaceId, meetingId, version, source, form["reason"], h.RequestAborted));
+    }
+    public sealed record ArchiveRequest(int ExpectedVersion);
+}

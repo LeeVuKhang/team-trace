@@ -24,6 +24,7 @@ public static class AuthenticationEndpoints
 
         group.MapGet("/me", (HttpContext context) => TypedResults.Ok(new
         {
+            userId = context.User.FindFirst("internal_user_id")?.Value,
             provider = context.User.FindFirst("provider")?.Value,
             issuer = context.User.FindFirst("iss")?.Value,
             subject = context.User.FindFirst("sub")?.Value,

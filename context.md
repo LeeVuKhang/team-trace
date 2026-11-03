@@ -8,7 +8,7 @@ TeamTrace reduces the effort of reviewing long meetings and identifying actionab
 
 It proposes summaries/tasks from transcripts and supports authorized evidence review, correction, and confirmation. It complements meeting platforms and project-management tools; execution remains in the destination system.
 
-Planned organizational roles are Owner, Manager, Member, and Viewer. Authorized reviewers inspect evidence and accept, correct, or reject drafts. Task owners are accountable for confirmed commitments. Permissions, membership, and tenant isolation are `TBD`.
+Planned organizational roles are Owner, Manager, Member, and Viewer. Authorized reviewers inspect evidence and accept, correct, or reject drafts. Task owners are accountable for confirmed commitments. Workspace membership and permissions follow the approved data-design baseline.
 
 ## Functional scope
 
@@ -51,7 +51,7 @@ SignalR complements API communication with notifications; notifications do not r
 | Docker and Docker Compose | Baseline on-premise deployment                                                     |
 | Whisper, optional         | Local audio transcription                                                          |
 
-No specific ORM or language model is selected; a microservice topology is not a requirement.
+EF Core 8/Npgsql 8 is selected; the language model remains unresolved; a microservice topology is not a requirement.
 
 ## Non-functional requirements and constraints
 
@@ -62,7 +62,7 @@ No specific ORM or language model is selected; a microservice topology is not a 
 
 AI may misinterpret Vietnamese names, speakers, implicit responsibilities, and deadlines. Representative, anonymized, or mock transcripts may be needed because enterprise data access is limited. Evaluate summaries, extraction, human review, and integration reliability; numerical success thresholds are unspecified.
 
-On-premise processing is the baseline; SaaS is an optional direction. The tenancy implementation remains `TBD`.
+On-premise processing is the baseline; SaaS is an optional direction. Workspace is the approved isolation boundary for the capstone.
 
 ## Domain terminology
 
@@ -96,4 +96,6 @@ The shared-component refactor now applies the existing buttons, page headers, fo
 Frontend authentication update (2026-09-28): `/login` discovers enabled providers and starts browser navigation to backend OIDC. `/account/profile` and `/account/security` require a verified session and display read-only identity. Session checks run on route entry, browser reload and returning to the account tab. Network failures offer retry; 401 redirects to sign-in. Logout obtains CSRF protection and waits for the backend result. Auth state stays in memory and never modifies sample profiles, memberships or review history. Legacy password forms now redirect to provider guidance. Browser callback errors redirect to fixed frontend messages; JSON clients retain the existing error contract. Validation for this connection passed 63 frontend tests, 89 backend tests, production/auth builds, changed-file formatting and focused Edge browser checks at 320/768/1440px. Browser identity/session scenarios used synthetic HTTP responses. Providers are disabled by default. Real provider browser sign-in and production TLS remain unverified until credentials and deployment configuration are supplied.
 ## Unresolved decisions
 
-`TBD`: tenancy and membership rules; permission matrix, internal account linking and session revocation; Microsoft sign-in across multiple directories and bearer-token API requirements; ORM/schema/migrations; AI model, prompts, extraction contract, and embeddings; formats beyond VTT and upload limits; provider integration priorities/permissions; retry, deduplication, and delivery policies; retention; evaluation datasets, metrics, and targets.
+Data-model approval (2026-11-03): the user confirmed the [capstone data design](docs/architecture/data-model/README.md), including EF Core 8/PostgreSQL, workspace membership/permissions and immutable revisions. The first implementation adds eight tables, internal OIDC account mapping, scoped workspace/member/meeting APIs, VTT intake and a protected Angular workflow at `/app/workspaces`. Migrations/bootstrap are explicit commands; foundation endpoints and external sign-in remain usable without persistence configuration, while data APIs require configured PostgreSQL and internal account mapping. See [intake development](docs/architecture/data-model/intake-development.md). Analysis, queue processing, outcome review persistence and external handoff are not implemented by this slice.
+
+`TBD`: self-service workspace creation, internal account linking and session revocation; Microsoft sign-in across multiple directories and bearer-token API requirements; AI model, prompts, extraction contract, and embeddings; formats beyond VTT; provider integration priorities/permissions; queue retry/deduplication/delivery implementation; retention/purge; evaluation datasets, metrics, and targets.

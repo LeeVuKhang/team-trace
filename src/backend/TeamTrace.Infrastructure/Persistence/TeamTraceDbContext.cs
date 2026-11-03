@@ -1,0 +1,62 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+using TeamTrace.Domain.Intake;
+
+namespace TeamTrace.Infrastructure.Persistence;
+
+public sealed class TeamTraceDbContext(DbContextOptions<TeamTraceDbContext> options) : DbContext(options)
+{
+    public DbSet<AppUser> Users => Set<AppUser>();
+    public DbSet<ExternalIdentity> Identities => Set<ExternalIdentity>();
+    public DbSet<Workspace> Workspaces => Set<Workspace>();
+    public DbSet<WorkspaceMember> Members => Set<WorkspaceMember>();
+    public DbSet<Meeting> Meetings => Set<Meeting>();
+    public DbSet<TranscriptRevision> Revisions => Set<TranscriptRevision>();
+    public DbSet<TranscriptSegment> Segments => Set<TranscriptSegment>();
+    public DbSet<ActivityEvent> Activities => Set<ActivityEvent>();
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<AppUser>().ToTable("app_user").HasKey(x => x.Id);
+        modelBuilder.Entity<ExternalIdentity>().ToTable("external_identity").HasIndex(x => new { x.Issuer, x.Subject }).IsUnique();
+        modelBuilder.Entity<ExternalIdentity>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        modelBuilder.Entity<Workspace>().ToTable("workspace", t => t.HasCheckConstraint("workspace_version", "version > 0")).HasAlternateKey(x => new { x.Id });
+        modelBuilder.Entity<Workspace>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.CreatedByUserId);
+        modelBuilder.Entity<WorkspaceMember>().ToTable("workspace_member", t => { t.HasCheckConstraint("member_version", "version > 0"); t.HasCheckConstraint("member_role", "role IN ('Owner','Manager','Member','Viewer')"); t.HasCheckConstraint("member_status", "status IN ('Active','Inactive')"); });
+        modelBuilder.Entity<WorkspaceMember>().HasIndex(x => new { x.WorkspaceId, x.UserId }).IsUnique();
+        modelBuilder.Entity<WorkspaceMember>().HasAlternateKey(x => new { x.WorkspaceId, x.Id });
+        modelBuilder.Entity<WorkspaceMember>().HasOne<Workspace>().WithMany().HasForeignKey(x => x.WorkspaceId);
+        modelBuilder.Entity<WorkspaceMember>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        modelBuilder.Entity<WorkspaceMember>().Property(x => x.Role).HasConversion<string>();
+        modelBuilder.Entity<WorkspaceMember>().Property(x => x.Status).HasConversion<string>();
+        modelBuilder.Entity<Meeting>().ToTable("meeting", t => t.HasCheckConstraint("meeting_version", "version > 0")).HasAlternateKey(x => new { x.WorkspaceId, x.Id });
+        modelBuilder.Entity<Meeting>().HasOne<Workspace>().WithMany().HasForeignKey(x => x.WorkspaceId);
+        modelBuilder.Entity<Meeting>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.CreatedByUserId);
+        modelBuilder.Entity<TranscriptRevision>().ToTable("transcript_revision", t => t.HasCheckConstraint("revision_positive", "revision_no > 0"));
+        modelBuilder.Entity<TranscriptRevision>().HasAlternateKey(x => new { x.WorkspaceId, x.MeetingId, x.Id });
+        modelBuilder.Entity<TranscriptRevision>().HasIndex(x => new { x.MeetingId, x.RevisionNo }).IsUnique();
+        modelBuilder.Entity<TranscriptRevision>().HasOne<Meeting>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MeetingId }).HasPrincipalKey(x => new { x.WorkspaceId, x.Id });
+        modelBuilder.Entity<TranscriptRevision>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.CreatedByUserId);
+        modelBuilder.Entity<TranscriptSegment>().ToTable("transcript_segment", t => t.HasCheckConstraint("segment_valid", "sequence_no > 0 AND start_ms >= 0 AND end_ms > start_ms"));
+        modelBuilder.Entity<TranscriptSegment>().HasIndex(x => new { x.TranscriptRevisionId, x.SequenceNo }).IsUnique();
+        modelBuilder.Entity<TranscriptSegment>().HasOne<TranscriptRevision>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MeetingId, x.TranscriptRevisionId }).HasPrincipalKey(x => new { x.WorkspaceId, x.MeetingId, x.Id });
+        modelBuilder.Entity<ActivityEvent>().ToTable("activity_event");
+        modelBuilder.Entity<ActivityEvent>().HasOne<Workspace>().WithMany().HasForeignKey(x => x.WorkspaceId);
+        modelBuilder.Entity<ActivityEvent>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.ActorUserId);
+        modelBuilder.Entity<ActivityEvent>().HasOne<Meeting>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MeetingId }).HasPrincipalKey(x => new { x.WorkspaceId, x.Id });
+        modelBuilder.Entity<ActivityEvent>().HasOne<WorkspaceMember>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MemberId }).HasPrincipalKey(x => new { x.WorkspaceId, x.Id });
+        modelBuilder.Entity<ActivityEvent>().HasOne<TranscriptRevision>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MeetingId, x.TranscriptRevisionId }).HasPrincipalKey(x => new { x.WorkspaceId, x.MeetingId, x.Id });
+        modelBuilder.Entity<ActivityEvent>().HasIndex(x => new { x.WorkspaceId, x.OccurredAt, x.Id });
+        foreach (var entity in modelBuilder.Model.GetEntityTypes())
+        {
+            foreach (var property in entity.GetProperties()) property.SetColumnName(System.Text.RegularExpressions.Regex.Replace(property.Name, "([a-z0-9])([A-Z])", "$1_$2").ToLowerInvariant());
+            var version = entity.FindProperty("Version");
+            if (version is not null) { version.IsConcurrencyToken = true; }
+            foreach (var fk in entity.GetForeignKeys()) fk.DeleteBehavior = DeleteBehavior.Restrict;
+        }
+    }
+}
+
+public sealed class DesignTimeFactory : IDesignTimeDbContextFactory<TeamTraceDbContext>
+{
+    public TeamTraceDbContext CreateDbContext(string[] args) => new(new DbContextOptionsBuilder<TeamTraceDbContext>().UseNpgsql(Environment.GetEnvironmentVariable("ConnectionStrings__Database") ?? throw new InvalidOperationException("Set ConnectionStrings__Database for migration tooling.")).Options);
+}
