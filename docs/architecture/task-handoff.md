@@ -1,0 +1,92 @@
+# Task handoff v1 — Jira Cloud
+
+Phase 3 implements persisted connections, exact-snapshot preview, handoff requests, a separate RabbitMQ worker, bounded manual retry, reconciliation and the real review UI. The schema has 15 tables. **Real Jira creation is unverified:** the user selected Jira Cloud, but has no site/project/issue type/credentials yet. Tests use an explicitly synthetic destination; no production fake adapter is registered. Real Ollama inference and Microsoft/Google consent remain independent open gates.
+
+## Authorization and API
+
+All endpoints require an active internal user/current workspace membership and return `Cache-Control: no-store`. Every mutation requires a fresh `/api/auth/csrf` token in `X-CSRF-Token`. Provider identity claims do not grant workspace roles.
+
+Workspace prefix: `/api/workspaces/{workspaceId}`.
+
+| Method/path | Contract |
+| --- | --- |
+| GET `/integration-targets` | Owner only. Deployment-approved target projections, without credentials/reference-to-secret details. |
+| GET `/integration-connections?cursor=...` | Active members. `{ items, nextCursor }`, 50 per page. |
+| POST `/integration-connections` | Owner; `{ targetReference }` selects a target assigned to this workspace by deployment configuration. Returns connection projection. |
+| PATCH `/integration-connections/{id}` | Owner; `{ expectedVersion, enabled }`. Host/project/type cannot be changed. |
+
+Outcome prefix: `.../meetings/{meetingId}/outcomes/{outcomeId}/handoffs`.
+
+| Method/path | Contract |
+| --- | --- |
+| POST `/preview` | Owner/Manager; `{ connectionId, expectedOutcomeVersion, outcomeRevisionId, idempotencyKey }`. Returns `{ snapshot, payloadHash, baseUrl }`; no delivery is queued. |
+| POST empty suffix | Same body plus `expectedPayloadHash` from preview. Returns 202, stored handoff and Location. |
+| GET empty suffix / `/{id}` | Active members read exact snapshot/status/history; list uses 50-row UUID cursor pages. |
+| POST `/{id}/retry` | Owner/Manager; `{ expectedVersion, reason }`. Only Failed, still eligible, original requester still authorized, below attempt limit. Same row/key/payload. |
+| POST `/{id}/reconcile` | Current Owner/Manager, including archived historical records; `{ expectedVersion, candidateKey: null or "PROJECT-123" }`. Reads Jira, never creates. |
+
+Only a Confirmed Task is eligible. The latest revision must match the human terminal confirmation activity, source must be current, Content evidence must exist, owner membership/user must remain active, target must be enabled, requester must be an active Owner/Manager and workspace/meeting must allow new work. A nullable due date is valid. Draft/Rejected/Summary/Decision never send. Preview hash prevents sending a different assignment/payload after preview.
+
+Request transaction locks Workspace → Meeting → Outcome → Handoff. Handoff + outbox + human activity commit together. Scoped typed FKs protect connection, exact reviewed revision and handoff activity. Unique workspace request key and outcome/connection prevent duplicate intent, including new keys. A replay with incompatible revision/target/hash is 409. Connection operations take the same workspace lock as import/membership changes.
+
+Errors use safe ProblemDetails `code`/`traceId`: 401 inactive account, 403 role, 404 scope/missing records, 409 source/version/preview/status/target conflict, 422 invalid request/owner/assignee/reason, 503 unavailable destination or credentials. Invalid CSRF remains 400. API never returns tokens, deployment credential references or raw Jira errors.
+
+## Delivery and recovery
+
+`Pending → Sending → Succeeded / Failed / Unknown`. Worker claims a lease and checks current requester/source/owner/connection before committing Sending. No DB transaction remains open across provider I/O. Successful completion requires an unexpired token and valid external ID/URL. A separate handoff queue/exchange/DLQ is derived by appending `.handoff` to each existing RabbitMQ topology name; analysis dispatch claims only AnalysisRequested outbox rows.
+
+Publishing uses persistent messages and publisher confirms. Outbox Processing leases are reclaimable; duplicate deliveries are no-ops after the handoff leaves Pending. Expired Sending becomes **Unknown**, never Pending. Shutdown/storage failure after possible create leaves the record recoverable as Unknown. Stale worker completion cannot overwrite it. IDs/version only go through the broker.
+
+Jira 201 with valid ID/key yields Succeeded. Explicit 400/401/403/404/422 rejection is Failed; configuration failure before I/O is Failed. Transport reset/timeout, invalid success response, redirects, 429 and 5xx are conservatively Unknown. No automatic create retry is made. Definite failures allow an explicit reasoned retry, default **3 total create attempts**. Broker publish retry is separate (10-second delay).
+
+Jira create includes a stable label `teamtrace-{handoffId:N}` and `teamtrace.handoff` issue property with handoff/workspace/revision IDs. Reconciliation searches the bounded project/label or reads a supplied issue key, then verifies the issue's project, type and exact property via Jira. Missing/multiple/malformed results or unavailable search remain Unknown. An empty eventually consistent search never proves absence; there is no endpoint that blindly marks success or reopens Unknown for create. Jira permissions can change or an operator can edit markers; unresolved cases require manual investigation.
+
+Permission is checked just before the side effect, but can change after the check while Jira processes a request. The stored check time documents that limit; TeamTrace does not promise remote cancellation or exactly-once delivery. Handoff failure never removes the outcome's Confirmed status.
+
+## Deployment configuration
+
+Set the same `Handoff` configuration in API and worker through environment variables or a deployment secret store. Direct `dotnet run` does not read `.env`. Empty Targets is valid and displays an unconfigured state. Nothing calls Jira at startup.
+
+Example shape, with synthetic placeholders only:
+
+```json
+{
+  "Handoff": {
+    "TimeoutSeconds": 30,
+    "LeaseSeconds": 120,
+    "HeartbeatSeconds": 20,
+    "MaxAttempts": 3,
+    "Targets": [{
+      "Reference": "approved-test-target",
+      "WorkspaceId": "11111111-2222-3333-4444-555555555555",
+      "BaseUrl": "https://your-test-site.atlassian.net",
+      "ProjectId": "10000",
+      "IssueTypeId": "10001",
+      "AllowUnassigned": false,
+      "Assignees": { "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee": "verified-jira-account-id" }
+    }]
+  }
+}
+```
+
+`Handoff__Targets__0__Email` and `Handoff__Targets__0__ApiToken` belong in a secret store/process environment, never committed JSON, DB, UI or logs. References are workspace-scoped allowlisted target names, not user-supplied environment variable names or file paths. Basic auth uses email/API token for the single explicitly configured destination. This adapter supports the direct site API with an appropriate token; credentials that require Atlassian's gateway/scoped-token URL are not silently redirected or treated as compatible.
+
+Only HTTPS single-site `*.atlassian.net` origins on the default port are supported. URL credentials, arbitrary paths/hosts, queries/fragments and redirects are rejected. HttpClient cookies and redirects are disabled; HTTP client request logging is disabled for this adapter. External links are constructed from the trusted site and validated issue key, then validated again in the browser.
+
+Before enabling a real target, an administrator must verify project/type permissions and supported fields/screens, unassigned policy and each TeamTrace member ID → Jira accountId mapping. No mapping is inferred from name/email. Setting AllowUnassigned explicitly permits a null Jira assignee, not Jira's default assignment. Mapping changes before send block the old snapshot; changing host/project/type requires a new target reference and connection. Credential rotation may keep a reference. Connection Save/Enabled does not claim connectivity was tested.
+
+Apply migration `20261103142228_AddTaskHandoff` explicitly using the existing API `--migrate` command before starting API/worker. Upgrade preserves existing analysis/outcome/history/outbox records. Do not downgrade a database containing handoff rows: the previous schema requires non-null analysis IDs. Use backup/restore or a forward fix after checking compatibility.
+
+## UI and verification
+
+The persisted latest Confirmed Task detail includes connection selection, exact server snapshot/remote assignee preview, request, statuses, safe external link, reasoned Failed retry and Unknown reconciliation. Owner connection controls use deployment-approved targets. History records carry exact outcome revision, transcript source, handoff/connection IDs, actor and correlation. Historical revision views do not display an action targeting the latest revision. Existing sample `/w/...` screens remain separate.
+
+The browser retains an immutable key/hash after an ambiguous request response, refreshes stored status, disables double-submit and never automatically confirms a changed preview. Existing outcome/connection uniqueness protects reloads. Sensitive state is cleared/cancelled with the parent review scope/session; no payload is written to browser storage.
+
+Run the standard Release warnings-as-errors build, backend tests against isolated PostgreSQL/RabbitMQ, format verification, frontend tests/build/changed-file Prettier and the ReviewBrowserHarness/helper. The harness alone replaces Jira with a synthetic adapter and runs the production handoff worker against real DB/broker. Browser coverage includes Unknown → verified synthetic reconciliation → reload, one create, permissions and responsive review; it is not proof of a Jira issue existing.
+
+Still required for FR-09 completion: supplied Jira site/project/type/credentials, administrator-verified assignment policy, one authorized create in the designated test project, external issue inspection/ID/link and matching TeamTrace history. No credentials/site currently exist, so this gate stays pending. Phase 5 also retains real-model quality/provider-consent/evaluation gates.
+
+Protocol references: [Jira issue create/get](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/), [enhanced JQL search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/), [issue properties](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-properties/), [email/API-token authentication](https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/). These define HTTP shapes; they do not establish permissions or capabilities of a future test site.
+
+Local verification (2026-11-03): Release solution/harness builds with warnings as errors, 196 backend tests (10 Domain, 8 Application, 178 API/integration; none skipped), 105 frontend tests, production build, matching EF snapshot and changed-file Prettier passed. Edge/Playwright acceptance passed with real PostgreSQL/RabbitMQ and production analysis/handoff workers, synthetic OIDC/model/Jira: preview, Unknown/reconciliation/reload, Failed/explicit retry, dedup create counts, history, source/role/archive/isolation and 320/768/1440px screenshots with no unexpected runtime errors. The test bridge also handles a disconnected Windows HttpListener response without exiting. No real Jira issue or real-model inference was exercised.

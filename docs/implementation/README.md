@@ -80,7 +80,7 @@ Archive giữ lịch sử và chặn ghi mới; không thêm hard-delete/purge t
 | Quyết định | Trước khi nào phải có câu trả lời | Công việc độc lập có thể tiếp tục |
 | --- | --- | --- |
 | Model Ollama cụ thể, version/digest, tài nguyên/context window | Kiểm chứng inference thật và nhận run thật ở 2A | Schema, queue, validator, adapter contract, tests dùng synthetic model. Không tự tải/chọn model |
-| Một đích handoff, project/type, quyền truy cập, quy tắc assignee | Hoàn tất adapter và demo provider ở phase 3; Jira mới là ứng viên | Handoff state machine, outbox, authorization, UI states, fake contract tests |
+| Jira Cloud site/project/type, credentials, quyền truy cập, quy tắc assignee | Đã chọn Jira Cloud; chưa có site/credentials để kiểm chứng tạo issue thật | Code state machine/schema/outbox/API/worker/UI và adapter Jira đã có; xem [contract thực tế](../architecture/task-handoff.md) |
 | Dataset được phép sử dụng, tiêu chí chất lượng và thời gian | Kết luận đánh giá phase 5 | Fixtures tổng hợp, đo metrics và báo giá trị quan sát; không tự đặt SLA rồi coi đã được duyệt |
 | Retry/timeout/lease | Chốt cấu hình trước khi chạy worker | Đề xuất khởi đầu tối đa 3 attempts có backoff, timeout/lease theo model đo được; đây là mặc định kỹ thuật, không SLA |
 | Retention/purge, account linking, workspace self-service, embeddings | Khi có yêu cầu riêng | Giữ archive, bootstrap admin, issuer+subject; không triển khai trước |
@@ -134,8 +134,10 @@ Mỗi PR phải bàn giao: vấn đề và behavior sau thay đổi; FR/UC đã 
 | 2A | Đã triển khai pipeline, kiểm chứng synthetic; chưa đóng gate model thật | Implementation `a80f9a5` trên nhánh `feat/analysis-pipeline`; 126 backend tests đạt với PostgreSQL/RabbitMQ thật và synthetic model; migration `20261103073253_AddAnalysisPipeline`, [contract](../architecture/analysis-contract.md), [runbook](../architecture/analysis-development.md); model thật còn mở |
 | 2B | Backend review/history/filter đã triển khai; UI chờ 2C | Implementation `2cf2732` trên nhánh `feat/outcome-review`; 150 backend tests đạt; migration `20261103080746_AddOutcomeReviewGuards`, [contract/bàn giao](../architecture/outcome-review-contract.md) |
 | 2C | UI persisted đã triển khai, browser pipeline synthetic đã kiểm chứng | Implementation `1107fc9` trên nhánh `feat/persisted-review-ui`; 100 frontend/156 backend tests và browser pipeline đạt; [routes/runbook/bàn giao phase 3](../ui/persisted-review.md); model thật còn mở |
-| 3 | Chưa triển khai | Provider/project/quyền còn mở |
+| 3 | Đã triển khai code Jira Cloud; gate provider thật pending | 15 bảng, exact preview, API/worker/UI, dedup/Unknown/reconcile; [contract/runbook](../architecture/task-handoff.md). Chưa có site/project/type/credentials nên chưa hoàn tất FR-09 |
 | 4 | Tùy chọn, chưa chọn triển khai | Chỉ khi core đạt gate và có thời gian |
 | 5 | Chưa thực hiện | Dataset/threshold còn mở |
 
 Prompt bàn giao có thể dùng: “Đọc `AGENTS.md`, `docs/implementation/README.md` và kế hoạch phase X; đối chiếu HEAD, thực hiện phần chưa có của phase X trên nhánh riêng; giữ baseline nghiệp vụ, chỉ commit các file thuộc phạm vi phase; hoàn tất kiểm thử và mở PR về main, báo rõ kiểm chứng còn thiếu.” Chỉ thực hiện phase được giao, không tự mở rộng sang phase tùy chọn.
+
+Cập nhật phase 3 (03/11/2026): Jira Cloud đã được người dùng chọn. Code/schema/API/worker/UI và synthetic acceptance đã triển khai; gate tạo issue thật chưa đạt vì chưa có site/project/type/credentials. Xem docs/architecture/task-handoff.md. Những dòng bản đồ intake ở trên là mốc lịch sử. CI hiện đã có PostgreSQL, RabbitMQ và review-browser; không cần bổ sung lại broker service chỉ vì câu hướng dẫn cũ còn mô tả mốc intake.
