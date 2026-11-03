@@ -86,8 +86,6 @@ jobs:
       TEAMTRACE_TEST_DATABASE: Host=localhost;Port=5432;Database=teamtrace_browser_test;Username=postgres;Password=browser-test-only
       TEAMTRACE_TEST_RABBITMQ_HOST: localhost
       TEAMTRACE_TEST_RABBITMQ_PORT: 5672
-      NODE_PATH: ${{ runner.temp }}/browser-tools/node_modules
-      REVIEW_BROWSER_ARTIFACTS: ${{ runner.temp }}/review-browser-artifacts
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -107,6 +105,9 @@ jobs:
       - run: npm install --prefix "$RUNNER_TEMP/browser-tools" playwright@1.56.1 --no-audit --no-fund
       - run: node "$RUNNER_TEMP/browser-tools/node_modules/playwright/cli.js" install --with-deps chromium
       - name: Review through real API, database, broker and worker
+        env:
+          NODE_PATH: ${{ runner.temp }}/browser-tools/node_modules
+          REVIEW_BROWSER_ARTIFACTS: ${{ runner.temp }}/review-browser-artifacts
         run: |
           dotnet run --project scripts/ReviewBrowserHarness --configuration Release --no-build > "$RUNNER_TEMP/review-harness.log" 2>&1 &
           review_harness_pid=$!
