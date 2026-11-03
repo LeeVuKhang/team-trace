@@ -13,6 +13,7 @@ using TeamTrace.Api.Hubs;
 using TeamTrace.Infrastructure.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
+TeamTrace.Infrastructure.Handoff.HandoffRegistration.AddTaskHandoff(builder.Services, builder.Configuration);
 
 builder.Services.AddProblemDetails(options =>
 {
@@ -84,6 +85,7 @@ app.MapSystemEndpoints();
 app.MapIntakeEndpoints();
 app.MapAnalysisEndpoints();
 app.MapReviewEndpoints();
+app.MapHandoffEndpoints();
 app.MapAuthenticationEndpoints();
 app.MapHub<ProcessingHub>("/hubs/processing").RequireAuthorization();
 

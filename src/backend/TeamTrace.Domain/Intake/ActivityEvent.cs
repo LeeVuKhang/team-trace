@@ -11,6 +11,8 @@ public sealed class ActivityEvent
     public Guid? AnalysisRunId { get; init; }
     public Guid? OutcomeId { get; init; }
     public Guid? OutcomeRevisionId { get; init; }
+    public Guid? TaskHandoffId { get; init; }
+    public Guid? ConnectionId { get; init; }
     public string? CorrelationId { get; init; }
     public string Action { get; init; } = "";
     public Guid? MemberId { get; init; }

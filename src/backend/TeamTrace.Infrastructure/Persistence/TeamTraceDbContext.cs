@@ -21,6 +21,8 @@ public sealed class TeamTraceDbContext(DbContextOptions<TeamTraceDbContext> opti
     public DbSet<OutcomeRevision> OutcomeRevisions => Set<OutcomeRevision>();
     public DbSet<OutcomeEvidence> Evidence => Set<OutcomeEvidence>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
+    public DbSet<TeamTrace.Domain.Handoff.IntegrationConnection> Connections => Set<TeamTrace.Domain.Handoff.IntegrationConnection>();
+    public DbSet<TeamTrace.Domain.Handoff.TaskHandoff> Handoffs => Set<TeamTrace.Domain.Handoff.TaskHandoff>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<AppUser>().ToTable("app_user").HasKey(x => x.Id);
@@ -54,6 +56,7 @@ public sealed class TeamTraceDbContext(DbContextOptions<TeamTraceDbContext> opti
         modelBuilder.Entity<ActivityEvent>().HasOne<TranscriptRevision>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MeetingId, x.TranscriptRevisionId }).HasPrincipalKey(x => new { x.WorkspaceId, x.MeetingId, x.Id });
         modelBuilder.Entity<ActivityEvent>().HasIndex(x => new { x.WorkspaceId, x.OccurredAt, x.Id });
         AnalysisMapping.Configure(modelBuilder);
+        HandoffMapping.Configure(modelBuilder);
         foreach (var entity in modelBuilder.Model.GetEntityTypes())
         {
             foreach (var property in entity.GetProperties()) property.SetColumnName(System.Text.RegularExpressions.Regex.Replace(property.Name, "([a-z0-9])([A-Z])", "$1_$2").ToLowerInvariant());

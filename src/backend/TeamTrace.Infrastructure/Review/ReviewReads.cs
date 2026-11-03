@@ -129,7 +129,7 @@ public sealed class ReviewReads(TeamTraceDbContext db, IWorkspaceAuthorization a
     }
     private IQueryable<ActivityEvent> Activities(Guid workspace, Guid? meeting) => db.Activities.AsNoTracking().Where(x => x.WorkspaceId == workspace && (meeting == null || x.MeetingId == meeting));
     private IQueryable<ActivityView> ProjectActivities(IQueryable<ActivityEvent> query) => query.Select(x => new ActivityView(x.Id, x.WorkspaceId, x.MeetingId, x.ActorKind, x.ActorUserId, db.Users.Where(u => u.Id == x.ActorUserId).Select(u => u.DisplayName).FirstOrDefault(), x.ActorRole,
-            x.Action, x.MemberId, x.TranscriptRevisionId, x.AnalysisRunId, x.OutcomeId, x.OutcomeRevisionId, x.Reason, x.CorrelationId, x.OccurredAt));
+            x.Action, x.MemberId, x.TranscriptRevisionId, x.AnalysisRunId, x.OutcomeId, x.OutcomeRevisionId, x.Reason, x.CorrelationId, x.OccurredAt, x.TaskHandoffId, x.ConnectionId));
     public async Task<ReviewPage<ActivityView>> ActivityAsync(Guid user, Guid workspace, Guid meeting, Guid? outcome, string? cursor, int limit, CancellationToken ct)
     {
         await Scope(user, workspace, meeting, ct); Limit(limit);
