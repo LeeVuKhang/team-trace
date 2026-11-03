@@ -49,7 +49,7 @@ The API validates CORS settings. Both API and worker bind and validate the exist
 
 Use environment variables with double underscores, for example `RabbitMq__Port` or `Cors__AllowedOrigins__0`. Invalid settings stop startup with the affected configuration key. Configuration values are not included in the custom validation messages.
 
-RabbitMQ credentials and the Ollama model remain optional because their adapters are not implemented. Binding and validation do not connect to providers, download models, or enable processing. The existing local endpoint defaults remain in place. The shared configuration code adds `Microsoft.Extensions.Options.ConfigurationExtensions` 8.0.0, matching the version already used transitively by the .NET 8 hosts.
+RabbitMQ credentials and the Ollama model remain optional for foundation/auth-only startup. Analysis requires a configured broker/database and an installed explicitly selected model; the worker now has real RabbitMQ/Ollama adapters. Binding and validation do not connect to providers, download models, or enable processing. The existing local endpoint defaults remain in place. The shared configuration code adds `Microsoft.Extensions.Options.ConfigurationExtensions` 8.0.0, matching the version already used transitively by the .NET 8 hosts.
 
 ### Run and verify
 
@@ -61,7 +61,7 @@ dotnet run --project src/backend/TeamTrace.Api
 
 The existing launch profile uses `http://localhost:8080`; Swagger is available in Development. `/health` is still a process health endpoint and does not establish dependency or processing readiness.
 
-Persisted APIs require `ConnectionStrings__Database` and explicit migrations; direct `dotnet run` does not load `.env`. `/health/ready` checks DB connectivity and pending migrations. Backend tests require `TEAMTRACE_TEST_DATABASE` pointing to a dedicated PostgreSQL database; see the intake runbook for setup.
+Persisted APIs require `ConnectionStrings__Database` and explicit migrations; direct `dotnet run` does not load `.env`. `/health/ready` checks DB connectivity and pending migrations. Backend tests require `TEAMTRACE_TEST_DATABASE` and `TEAMTRACE_TEST_RABBITMQ_HOST`; the DB role must be permitted to create the uniquely named databases used by analysis tests. See [analysis operations](../../docs/architecture/analysis-development.md).
 
 ```powershell
 dotnet restore TeamTrace.sln
@@ -70,5 +70,5 @@ dotnet test TeamTrace.sln --configuration Release --no-build
 dotnet format TeamTrace.sln --no-restore --verify-no-changes
 ```
 
-Foundation integration tests cover error status/body/header contracts, malformed JSON, CORS and preflight, request tracing, sanitized logs, and startup validation without external services. The full suite also includes persisted intake/authorization/concurrency tests using PostgreSQL, supplied by CI. Synthetic failing endpoints exist only in the test host. Analysis/worker/review/handoff work is described in [the remaining phase plans](../../docs/implementation/README.md).
+Foundation integration tests cover error status/body/header contracts, malformed JSON, CORS and preflight, request tracing, sanitized logs, and startup validation without external services. The full suite also includes persisted intake/authorization/concurrency tests using PostgreSQL, supplied by CI. Synthetic failing endpoints exist only in the test host. Analysis has a [replaceable model contract](../../docs/architecture/analysis-contract.md) and [worker runbook](../../docs/architecture/analysis-development.md); real-model inference remains unverified. Review/handoff work is described in [the remaining phase plans](../../docs/implementation/README.md).
 

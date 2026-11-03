@@ -1,6 +1,6 @@
 # Phase 2A — Phân tích bất đồng bộ và lưu draft
 
-Trạng thái: **chưa triển khai** tại `baefa33`. Đọc [context và quy trình chung](README.md) trước; đây là phần đầu bước “Phân tích + review” của lộ trình đã duyệt. Nhánh: `feat/analysis-pipeline`, base là `origin/main` chứa intake. Đáp ứng FR-03–04 và nền evidence/history của FR-06/10; chưa cung cấp quyền Confirm hay handoff.
+Trạng thái mới (03/11/2026): **pipeline đã triển khai và kiểm chứng với synthetic adapter; inference thật chưa kiểm chứng**. Xem [contract thực tế](../architecture/analysis-contract.md), [runbook/cấu hình](../architecture/analysis-development.md) và các tests `AnalysisTests`, `OllamaAnalysisTests`, `AnalysisContractTests`. Implementation commit `a80f9a5`: 126 backend tests đạt, không skip; build warnings-as-errors, formatting, EF snapshot và Compose checks đạt. Phần dưới giữ kế hoạch gốc tại `baefa33` làm tiêu chí đối chiếu. Đọc [context và quy trình chung](README.md) trước; đây là phần đầu bước “Phân tích + review” của lộ trình đã duyệt. Nhánh: `feat/analysis-pipeline`, base là `origin/main` chứa intake. Đáp ứng FR-03–04 và nền evidence/history của FR-06/10; chưa cung cấp quyền Confirm hay handoff.
 
 ## Kết quả và đầu vào
 

@@ -1,6 +1,6 @@
 # Persisted workspace and VTT intake
 
-Implemented slice: EF Core 8.0.11/Npgsql 8.0.11, PostgreSQL 16, eight tables, internal OIDC accounts, workspace membership, meeting archive, immutable VTT revisions and human activity records. The authenticated frontend starts at `/app/workspaces` (also linked from the real account page). Existing sample workspace screens remain separate demonstrations. AI processing, outcome review, queue consumption and handoff are subsequent slices.
+Implemented slice: EF Core 8.0.11/Npgsql 8.0.11, PostgreSQL 16, eight tables, internal OIDC accounts, workspace membership, meeting archive, immutable VTT revisions and human activity records. The authenticated frontend starts at `/app/workspaces` (also linked from the real account page). Existing sample workspace screens remain separate demonstrations. Analysis/queue processing and draft persistence are now implemented in [phase 2A](../analysis-development.md) with synthetic validation; real-model inference, outcome review and handoff remain subsequent gates.
 
 ## Database and startup
 
@@ -52,7 +52,7 @@ Meeting creation and upload are separate: a failed upload can leave a valid meet
 
 ## Verification
 
-Set `TEAMTRACE_TEST_DATABASE` to an isolated PostgreSQL database that tests may populate. CI starts a PostgreSQL service and supplies that configuration. The suite fails rather than silently skipping if PostgreSQL is unavailable. It never drops existing databases or user tables.
+Set `TEAMTRACE_TEST_DATABASE` to an isolated PostgreSQL database that tests may populate. CI starts a PostgreSQL service and supplies that configuration. Analysis tests additionally require a test-only PostgreSQL role permitted to create isolated temporary test databases and `TEAMTRACE_TEST_RABBITMQ_HOST`; see the analysis runbook. The suite fails rather than silently skipping if PostgreSQL or RabbitMQ is unavailable. It does not drop user databases/tables; analysis fixtures drop only the uniquely named databases they created.
 
 ```bash
 dotnet build TeamTrace.sln --configuration Release --no-restore -warnaserror
