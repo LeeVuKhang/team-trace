@@ -1,0 +1,69 @@
+using TeamTrace.Domain.Intake;
+using TeamTrace.Domain.Outcomes;
+
+namespace TeamTrace.Application.Review;
+
+public sealed class ReviewException(int status, string code) : Exception(code)
+{
+    public int Status { get; } = status;
+    public string Code { get; } = code;
+}
+public sealed record EvidenceInput(Guid SegmentId, string Purpose);
+public sealed record DraftContent(string Title, string Body, string? ProposedOwnerText, string? ProposedDueText,
+    Guid? OwnerMemberId, DateOnly? DueDate, EvidenceInput[] Evidence);
+public sealed record ManualDraft(Guid TranscriptRevisionId, int ExpectedMeetingVersion, string Kind, DraftContent Content, string Reason);
+public sealed record CorrectDraft(int ExpectedVersion, Guid ExpectedRevisionId, DraftContent Content, string Reason);
+public sealed record ConfirmDraft(int ExpectedVersion, Guid ExpectedRevisionId, Guid ExpectedTranscriptRevisionId);
+public sealed record RejectDraft(int ExpectedVersion, Guid ExpectedRevisionId, string Reason);
+public sealed record ReviewResult(Guid Id, int Version, Guid RevisionId, string ReviewStatus, Guid TranscriptRevisionId);
+public sealed record EvidenceKey(Guid SegmentId, EvidencePurpose Purpose);
+public sealed record MemberView(Guid Id, Guid UserId, string? DisplayName, string Status, bool UserActive);
+public sealed record EvidenceView(Guid SegmentId, string Purpose, int SequenceNo, string? SpeakerLabel, long StartMs, long EndMs, string Content);
+public sealed record SegmentView(Guid Id, Guid TranscriptRevisionId, int SequenceNo, string? SpeakerLabel, long StartMs, long EndMs, string Content);
+public sealed record RevisionView(Guid Id, int RevisionNo, Guid TranscriptRevisionId, string Title, string Body,
+    string? ProposedOwnerText, string? ProposedDueText, Guid? OwnerMemberId, MemberView? Owner, DateOnly? DueDate,
+    Guid? ActorUserId, DateTimeOffset CreatedAt, IReadOnlyList<EvidenceView> Evidence);
+public sealed record ReviewActions(bool Correct, bool Confirm, bool Reject);
+public sealed record OutcomeView(Guid Id, Guid WorkspaceId, Guid MeetingId, Guid TranscriptRevisionId, Guid? AnalysisRunId,
+    string Origin, string Kind, string ReviewStatus, int Version, bool IsOutdated, RevisionView LatestRevision,
+    ReviewActions PermittedActions, IReadOnlyList<Guid> PossibleDuplicateOutcomeIds, string DuplicateCriterion, bool DuplicateMatchesTruncated);
+public sealed record ActivityView(Guid Id, Guid WorkspaceId, Guid? MeetingId, string ActorKind, Guid? ActorUserId,
+    string? ActorDisplayName, string? ActorRole, string Action, Guid? MemberId, Guid? TranscriptRevisionId,
+    Guid? AnalysisRunId, Guid? OutcomeId, Guid? OutcomeRevisionId, string? Reason, string? CorrelationId, DateTimeOffset OccurredAt);
+public sealed record ReviewPage<T>(IReadOnlyList<T> Items, string? NextCursor);
+public sealed record OutcomeFilter(Guid? AnalysisRunId = null, string? Origin = null, Guid? TranscriptRevisionId = null,
+    string? Kind = null, string? ReviewStatus = null, Guid? OwnerMemberId = null, DateOnly? DueFrom = null,
+    DateOnly? DueTo = null, string DueState = "Any", string? Cursor = null, int Limit = 50);
+public sealed record ReviewState(Guid UserId, WorkspaceMember Member, Meeting Meeting, Guid? CurrentSourceId,
+    Outcome? Outcome, OutcomeRevision? LatestRevision);
+public interface IReviewTransaction
+{
+    Task<bool> IsActiveOwnerAsync(Guid member, CancellationToken ct);
+    Task<bool> EvidenceExistsAsync(Guid source, IReadOnlyList<EvidenceKey> evidence, CancellationToken ct);
+    Task<IReadOnlyList<EvidenceKey>> ReadEvidenceAsync(Guid revision, CancellationToken ct);
+    void AddOutcome(Outcome outcome);
+    void AppendRevision(OutcomeRevision revision, IReadOnlyList<EvidenceKey> evidence);
+    void Record(Outcome outcome, Guid revision, string action, string? reason);
+}
+public interface IReviewStore
+{
+    Task<T> MutateAsync<T>(Guid user, Guid workspace, Guid meeting, Guid? outcome,
+        Func<ReviewState, IReviewTransaction, CancellationToken, Task<T>> action, CancellationToken ct);
+}
+public interface IReviewReads
+{
+    Task<OutcomeView> GetAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, CancellationToken ct);
+    Task<ReviewPage<OutcomeView>> ListAsync(Guid user, Guid workspace, Guid meeting, OutcomeFilter filter, CancellationToken ct);
+    Task<ReviewPage<RevisionView>> RevisionsAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, string? cursor, int limit, CancellationToken ct);
+    Task<RevisionView> RevisionAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, Guid revision, CancellationToken ct);
+    Task<SegmentView> SegmentAsync(Guid user, Guid workspace, Guid meeting, Guid source, Guid segment, CancellationToken ct);
+    Task<ReviewPage<ActivityView>> ActivityAsync(Guid user, Guid workspace, Guid meeting, Guid? outcome, string? cursor, int limit, CancellationToken ct);
+    Task<IReadOnlyList<ActivityView>> LegacyActivityAsync(Guid user, Guid workspace, int page, CancellationToken ct);
+}
+public interface IOutcomeReviewService
+{
+    Task<ReviewResult> CreateAsync(Guid user, Guid workspace, Guid meeting, ManualDraft request, CancellationToken ct);
+    Task<ReviewResult> CorrectAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, CorrectDraft request, CancellationToken ct);
+    Task<ReviewResult> ConfirmAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, ConfirmDraft request, CancellationToken ct);
+    Task<ReviewResult> RejectAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, RejectDraft request, CancellationToken ct);
+}

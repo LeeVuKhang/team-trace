@@ -41,17 +41,7 @@ public sealed class ConfigurationTests
                 configuration.AddInMemoryCollection(new Dictionary<string, string?> { [key] = value }));
         });
 
-        var failure = Record.Exception(() => factory.CreateClient());
-        // DeferredHost can observe disposal before propagating the real startup exception.
-        // In that case require the actual options-validation failure captured by Host.StartAsync;
-        // an unrelated ObjectDisposedException must still fail this test.
-        OptionsValidationException exception;
-        if (failure is ObjectDisposedException)
-        {
-            Assert.Contains(logs.Entries, entry => entry.Exception is OptionsValidationException);
-            exception = logs.Entries.Select(entry => entry.Exception).OfType<OptionsValidationException>().First();
-        }
-        else exception = Assert.IsType<OptionsValidationException>(failure);
+        var exception = StartupAssertions.OptionsValidation(() => factory.CreateClient(), logs);
         Assert.Contains(key.Split(':')[0], exception.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("secret", exception.Message, StringComparison.Ordinal);
     }

@@ -16,6 +16,25 @@ public sealed class Outcome
     public OutcomeKind Kind { get; init; }
     public ReviewStatus ReviewStatus { get; private set; } = ReviewStatus.Draft;
     public int Version { get; private set; } = 1;
+    public void EnsureDraft()
+    {
+        if (ReviewStatus != ReviewStatus.Draft) throw new OutcomeRuleException("OutcomeTerminal");
+    }
+    public void Correct() { EnsureDraft(); Version++; }
+    public void Confirm(bool currentSource, bool hasContentEvidence, bool hasActiveOwner)
+    {
+        EnsureDraft();
+        if (!currentSource) throw new OutcomeRuleException("SourceOutdated");
+        if (!hasContentEvidence) throw new OutcomeRuleException("ContentEvidenceRequired");
+        if (Kind == OutcomeKind.Task && !hasActiveOwner) throw new OutcomeRuleException("TaskOwnerRequired");
+        ReviewStatus = ReviewStatus.Confirmed; Version++;
+    }
+    public void Reject(string reason)
+    {
+        EnsureDraft();
+        if (string.IsNullOrWhiteSpace(reason)) throw new OutcomeRuleException("ReasonRequired");
+        ReviewStatus = ReviewStatus.Rejected; Version++;
+    }
 }
 public sealed class OutcomeRevision
 {
@@ -42,4 +61,9 @@ public sealed class OutcomeEvidence
     public Guid OutcomeRevisionId { get; init; }
     public Guid SegmentId { get; init; }
     public EvidencePurpose Purpose { get; init; }
+}
+
+public sealed class OutcomeRuleException(string code) : Exception(code)
+{
+    public string Code { get; } = code;
 }

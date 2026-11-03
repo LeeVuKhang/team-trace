@@ -14,6 +14,7 @@ using TeamTrace.Infrastructure.Intake;
 using TeamTrace.Infrastructure.Messaging.RabbitMq;
 using TeamTrace.Infrastructure.Persistence;
 using TeamTrace.Worker;
+using TeamTrace.Infrastructure.Review;
 
 namespace TeamTrace.Api.IntegrationTests;
 
@@ -64,7 +65,7 @@ internal sealed class AnalysisFixture : IAsyncDisposable
     private void BuildHost() => Host = new HostBuilder().ConfigureAppConfiguration(c => c.AddInMemoryCollection(Settings))
         .ConfigureServices((context, services) =>
         {
-            services.AddInfrastructureConfiguration(context.Configuration); services.AddIntake(context.Configuration); services.AddAnalysis(context.Configuration);
+            services.AddInfrastructureConfiguration(context.Configuration); services.AddIntake(context.Configuration); services.AddAnalysis(context.Configuration); services.AddOutcomeReview();
             services.AddSingleton<TimeProvider>(Clock); services.AddSingleton<IAnalysisModelAdapter>(Adapter);
             services.AddSingleton<RabbitAnalysisBroker>();
             services.AddSingleton<IAnalysisBroker>(sp => new FaultBroker(sp.GetRequiredService<RabbitAnalysisBroker>(), this));

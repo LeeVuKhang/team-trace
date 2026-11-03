@@ -27,7 +27,7 @@ public static class IntakeEndpoints
         });
         group.MapGet("", (HttpContext h, IIntakeService service, int page = 0) => service.ReadAsync(User(h), null, null, null, "workspaces", page, h.RequestAborted));
         group.MapGet("/{workspaceId:guid}", (Guid workspaceId, HttpContext h, IIntakeService s) => s.ReadAsync(User(h), workspaceId, null, null, "workspace", 0, h.RequestAborted));
-        foreach (var resource in new[] { "members", "activity", "meetings" })
+        foreach (var resource in new[] { "members", "meetings" })
         {
             var selected = resource;
             group.MapGet("/{workspaceId:guid}/" + resource, (Guid workspaceId, HttpContext h, IIntakeService s, int page = 0) => s.ReadAsync(User(h), workspaceId, null, null, selected, page, h.RequestAborted));

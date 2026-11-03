@@ -2,6 +2,8 @@
 
 FR-03/04 and evidence/history foundations for FR-06/10. This slice creates persisted **Draft** proposals; it does not confirm, review, hand off, notify clients, or establish AI quality. [Runbook](analysis-development.md), [phase plan](../implementation/phase-2a-analysis.md).
 
+Reviewing these persisted drafts is now supplied by [phase 2B review API](outcome-review-contract.md); browser review UI and handoff remain separate.
+
 ## Replaceable model boundary
 
 `Application/Analysis/IAnalysisModelAdapter` exposes `Provider`, `ResolveAsync` and `AnalyzeAsync`; `IAnalysisModels` selects a registered adapter. Provider SDKs stay in Infrastructure. Register another implementation with DI and select `Analysis:Provider`; it must have a unique provider name. Keep adapters needed by queued/running runs registered until they finish. Synthetic adapters are registered **only by tests**, with no production switch that enables fake inference.
@@ -58,7 +60,7 @@ Prefix: `/api/workspaces/{workspaceId}/meetings/{meetingId}/analysis-runs`.
 
 ## Persistence and concurrency
 
-Migration `20261103073253_AddAnalysisPipeline` appends five tables to the eight intake tables: `analysis_run`, `outcome`, `outcome_revision`, `outcome_evidence`, `outbox_message`. Fixed-source composite FKs, Restrict deletion, enums, unique revision/request/evidence keys, positive versions/attempts and queue indexes protect stored relationships. Future review/handoff tables and endpoints are outside this slice. `ReviewableOutcome` remains an isolated legacy scaffold; its handoff boolean is not used by the pipeline or as authorization.
+Migration `20261103073253_AddAnalysisPipeline` appends five tables to the eight intake tables: `analysis_run`, `outcome`, `outcome_revision`, `outcome_evidence`, `outbox_message`. Fixed-source composite FKs, Restrict deletion, enums, unique revision/request/evidence keys, positive versions/attempts and queue indexes protect stored relationships. Future review/handoff tables and endpoints are outside this slice. Phase 2B replaces the old `ReviewableOutcome` scaffold with actual `Outcome` domain review rules; Confirmed does not authorize handoff.
 
 Request, outbox and activity commit atomically under Workspace → Meeting locks. Completion locks Workspace → Meeting → Run, fences by unexpired lease token, and commits every outcome/revision/evidence/activity plus counts and Succeeded together. Archive/new source during inference preserves the accepted historical result; `isOutdated` is derived at read time. Domain run transitions own claim/renew/complete/fail/recover rules. EF implementations own transaction/IO behind application ports; the API never accesses them directly.
 
@@ -66,4 +68,4 @@ Outbox claims are short `FOR UPDATE SKIP LOCKED` transactions; publisher confirm
 
 ## Handoff to phase 2B
 
-Reuse scoped keys in `Outcome`, `OutcomeRevision`, `OutcomeEvidence`; `EvidencePurpose` and `ReviewStatus`; shared `IWorkspaceAuthorization`; fixed-source `AnalysisRun`; and `TimeProvider` for deterministic tests. Build review transitions around exact latest revisions and current authorization/source, not the old scaffold boolean. No outcome-read/review API is added in 2A; inspect stored records through the test fixture until 2B provides its scoped DTOs. Model/worker fixtures seed outcomes through the application processor with real DB/broker; they do not grant production auth bypass.
+Reuse scoped keys in `Outcome`, `OutcomeRevision`, `OutcomeEvidence`; `EvidencePurpose` and `ReviewStatus`; shared `IWorkspaceAuthorization`; fixed-source `AnalysisRun`; and `TimeProvider` for deterministic tests. Build review transitions around exact latest revisions and current authorization/source, not the old scaffold boolean. Phase 2A itself adds no review API; phase 2B now provides [scoped read/review DTOs](outcome-review-contract.md). Model/worker fixtures seed outcomes through the application processor with real DB/broker; they do not grant production auth bypass.

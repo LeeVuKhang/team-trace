@@ -4,7 +4,7 @@ Trạng thái: **mô hình thiết kế đã được xác nhận**; trạng th�
 
 ## 1. Class diagram nghiệp vụ
 
-Sơ đồ thể hiện hành vi, aggregate và các liên kết chính, không lặp toàn bộ cột DB. Các ID/phạm vi chi tiết tuân theo ERD. Tên `Outcome` là đích thiết kế để phát triển từ `ReviewableOutcome` hiện tại, không tạo một hierarchy kế thừa mới chỉ để dùng ORM.
+Sơ đồ thể hiện hành vi, aggregate và các liên kết chính, không lặp toàn bộ cột DB. Các ID/phạm vi chi tiết tuân theo ERD. `Outcome` hiện là domain type thực tế sau phase 2B; scaffold `ReviewableOutcome` đã loại bỏ, không tạo hierarchy kế thừa chỉ để dùng ORM.
 
 ```mermaid
 classDiagram
@@ -178,7 +178,7 @@ Composition chỉ phạm vi sở hữu/vòng đời miền, **không** yêu cầ
 | Infrastructure | Persistence mappings, outbox dispatcher, RabbitMQ consumer, Ollama adapter, task destination adapter | IO, lease, mapping, retry và cấu hình provider; không tự quyết định business confirmation |
 | API / Worker | Endpoint hoặc message handler mỏng | Validate contract, ánh xạ identity nội bộ, cancellation, gọi use case và báo trạng thái |
 
-Domain policy cần các dữ kiện đã tải như member active, nguồn hiện hành, evidence hợp lệ; không query DB ngầm trong entity. Quyền được kiểm tra từ dữ liệu hiện tại bởi application, không tin `ActorRole` hoặc `IsConfirmed` do client gửi. `ReviewableOutcome.IsEligibleForHandoff` hiện chỉ xét Confirmed: khi triển khai phải bổ sung **kind Task, source, owner, connection và quyền**, không tái sử dụng boolean đó làm toàn bộ kiểm tra handoff.
+Domain policy cần các dữ kiện đã tải như member active, nguồn hiện hành, evidence hợp lệ; không query DB ngầm trong entity. Quyền được kiểm tra từ dữ liệu hiện tại bởi application, không tin `ActorRole` hoặc `IsConfirmed` do client gửi. Phase 2B đã loại bỏ boolean scaffold `ReviewableOutcome.IsEligibleForHandoff`. Khi triển khai handoff phải kiểm tra **kind Task, source, owner, connection và quyền**; Confirmed không tự cấp quyền gửi.
 
 Không cần tạo `ConfirmedTask` và `RejectedTask` như hai entity/bảng riêng. Cũng không cần abstract `BaseEntity<T>` sâu, một generic repository cho mọi bảng hoặc domain event bus riêng chỉ để mô hình có vẻ đầy đủ.
 
