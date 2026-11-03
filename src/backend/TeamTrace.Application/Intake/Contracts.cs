@@ -18,3 +18,8 @@ public interface IIntakeService
     Task ArchiveAsync(Guid user, Guid workspace, Guid meeting, int version, CancellationToken ct);
     Task<object> ImportAsync(Guid user, Guid workspace, Guid meeting, int version, string source, string? reason, CancellationToken ct);
 }
+
+public interface IWorkspaceAuthorization
+{
+    Task<WorkspaceMember> AuthorizeAsync(Guid user, Guid workspace, bool write, bool owner, CancellationToken ct);
+}

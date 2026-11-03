@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TeamTrace.Infrastructure.Ai.Ollama;
 using TeamTrace.Infrastructure.Configuration;
@@ -31,14 +32,26 @@ public sealed class ConfigurationTests
     [InlineData("Ollama:BaseUrl", "http://localhost:11434?token=secret")]
     public void ApiRejectsInvalidConfigurationDuringStartup(string key, string value)
     {
+        var logs = new CapturedLogs();
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Production");
+            builder.ConfigureLogging(logging => logging.AddProvider(logs));
             builder.ConfigureAppConfiguration((_, configuration) =>
                 configuration.AddInMemoryCollection(new Dictionary<string, string?> { [key] = value }));
         });
 
-        var exception = Assert.Throws<OptionsValidationException>(() => factory.CreateClient());
+        var failure = Record.Exception(() => factory.CreateClient());
+        // DeferredHost can observe disposal before propagating the real startup exception.
+        // In that case require the actual options-validation failure captured by Host.StartAsync;
+        // an unrelated ObjectDisposedException must still fail this test.
+        OptionsValidationException exception;
+        if (failure is ObjectDisposedException)
+        {
+            Assert.Contains(logs.Entries, entry => entry.Exception is OptionsValidationException);
+            exception = logs.Entries.Select(entry => entry.Exception).OfType<OptionsValidationException>().First();
+        }
+        else exception = Assert.IsType<OptionsValidationException>(failure);
         Assert.Contains(key.Split(':')[0], exception.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("secret", exception.Message, StringComparison.Ordinal);
     }

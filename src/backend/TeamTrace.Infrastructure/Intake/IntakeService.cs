@@ -15,11 +15,12 @@ public static class IntakeRegistration
     {
         services.AddDbContext<TeamTraceDbContext>(o => o.UseNpgsql(config.GetConnectionString("Database") ?? "Host=localhost;Database=unconfigured"));
         services.AddScoped<IIntakeService, IntakeService>();
+        services.AddScoped<IWorkspaceAuthorization, WorkspaceAuthorization>();
         return services;
     }
 }
 
-public sealed class IntakeService(TeamTraceDbContext db, IConfiguration config) : IIntakeService
+public sealed class IntakeService(TeamTraceDbContext db, IConfiguration config, IWorkspaceAuthorization authorization) : IIntakeService
 {
     public bool Enabled => !string.IsNullOrWhiteSpace(config.GetConnectionString("Database"));
     public Task<bool> IsUserActiveAsync(Guid user, CancellationToken ct) => db.Users.AnyAsync(x => x.Id == user && x.DisabledAt == null, ct);
@@ -38,16 +39,7 @@ public sealed class IntakeService(TeamTraceDbContext db, IConfiguration config) 
         await tx.CommitAsync(ct);
         return user.Id;
     }
-    private async Task<WorkspaceMember> Authorize(Guid user, Guid workspace, bool write, bool owner, CancellationToken ct)
-    {
-        if (!Enabled) throw new IntakeException(503, "Database is not configured.");
-        if (!await IsUserActiveAsync(user, ct)) throw new IntakeException(401, "Account unavailable.");
-        var member = await db.Members.SingleOrDefaultAsync(x => x.WorkspaceId == workspace && x.UserId == user && x.Status == MemberStatus.Active, ct) ?? throw new IntakeException(404, "Workspace unavailable.");
-        var space = await db.Workspaces.SingleAsync(x => x.Id == workspace, ct);
-        if (write && space.ArchivedAt != null) throw new IntakeException(409, "Workspace archived.");
-        if ((owner && member.Role != MemberRole.Owner) || (write && member.Role == MemberRole.Viewer)) throw new IntakeException(403, "Insufficient workspace permission.");
-        return member;
-    }
+    private Task<WorkspaceMember> Authorize(Guid user, Guid workspace, bool write, bool owner, CancellationToken ct) => authorization.AuthorizeAsync(user, workspace, write, owner, ct);
     private Task<int> Lock(Guid workspace, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM workspace WHERE id = {workspace} FOR UPDATE", ct);
     private void Event(Guid user, Guid workspace, string action, Guid? meeting = null, Guid? revision = null, Guid? member = null, string? reason = null) => db.Activities.Add(new ActivityEvent { ActorUserId = user, WorkspaceId = workspace, Action = action, MeetingId = meeting, TranscriptRevisionId = revision, MemberId = member, Reason = reason });
     public async Task<Guid> BootstrapAsync(Guid owner, string name, CancellationToken ct)
@@ -157,5 +149,19 @@ public sealed class IntakeService(TeamTraceDbContext db, IConfiguration config) 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return new { revision.Id, revision.RevisionNo, MeetingVersion = row.Version };
+    }
+}
+
+public sealed class WorkspaceAuthorization(TeamTraceDbContext db, IConfiguration config) : IWorkspaceAuthorization
+{
+    public async Task<WorkspaceMember> AuthorizeAsync(Guid user, Guid workspace, bool write, bool owner, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(config.GetConnectionString("Database"))) throw new IntakeException(503, "Database is not configured.");
+        if (!await db.Users.AnyAsync(x => x.Id == user && x.DisabledAt == null, ct)) throw new IntakeException(401, "Account unavailable.");
+        var member = await db.Members.AsNoTracking().SingleOrDefaultAsync(x => x.WorkspaceId == workspace && x.UserId == user && x.Status == MemberStatus.Active, ct) ?? throw new IntakeException(404, "Workspace unavailable.");
+        var space = await db.Workspaces.AsNoTracking().SingleAsync(x => x.Id == workspace, ct);
+        if (write && space.ArchivedAt != null) throw new IntakeException(409, "Workspace archived.");
+        if ((owner && member.Role != MemberRole.Owner) || (write && member.Role == MemberRole.Viewer)) throw new IntakeException(403, "Insufficient workspace permission.");
+        return member;
     }
 }

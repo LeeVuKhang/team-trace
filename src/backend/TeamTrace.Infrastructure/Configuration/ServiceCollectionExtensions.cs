@@ -17,6 +17,10 @@ public static class ServiceCollectionExtensions
                 "RabbitMq:Host must be a hostname or IP address without a scheme, port, or credentials.")
             .Validate(options => options.Port is >= 1 and <= 65535,
                 "RabbitMq:Port must be between 1 and 65535.")
+            .Validate(options => options.OperationTimeoutSeconds is >= 1 and <= 120
+                && !string.IsNullOrWhiteSpace(options.Queue) && !string.IsNullOrWhiteSpace(options.Exchange)
+                && !string.IsNullOrWhiteSpace(options.DeadLetterQueue) && !string.IsNullOrWhiteSpace(options.DeadLetterExchange),
+                "RabbitMq queue names and operation timeout must be configured.")
             .ValidateOnStart();
 
         services.AddOptions<OllamaOptions>()

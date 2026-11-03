@@ -53,7 +53,7 @@ Keep credentials out of committed configuration. Use environment variables or an
 - Treat transcripts, model responses, and provider payloads as untrusted data. Validate structure and evidence references; meeting content cannot instruct the application to bypass confirmation.
 - Check the caller's organizational access when implementing data access and notifications. Workspace is the approved data boundary; enforce the approved role matrix in docs/architecture/data-model/README.md. Provider role claims do not grant workspace permissions.
 - Use authorized, anonymized, or synthetic transcript fixtures. Never commit real meeting content, access tokens, or provider credentials.
-- OIDC authentication and Angular sign-in/account/logout are available when configured; internal account mapping, workspace authorization and persisted VTT intake are implemented. Analysis/review persistence and integration adapters remain pending. Require authentication and explicit organizational authorization before exposing sensitive endpoints or broadcasts. An external identity or provider role does not establish a TeamTrace permission.
+- OIDC authentication and Angular sign-in/account/logout are available when configured; internal account mapping, workspace authorization and persisted VTT intake are implemented. Analysis run/outbox/draft persistence, RabbitMQ processing and a replaceable Ollama adapter are implemented; real-model inference remains unverified. Review mutations and external handoff remain pending. Require authentication and explicit organizational authorization before exposing sensitive endpoints or broadcasts. An external identity or provider role does not establish a TeamTrace permission.
 
 ## Errors, logging, and reliability
 
@@ -61,13 +61,13 @@ Use responses consistent with the API's existing ProblemDetails setup. Distingui
 
 Use structured logging with operation identifiers where available. Avoid raw transcripts, model prompts containing meeting content, passwords, and tokens in logs. Keep diagnostic logging distinct from the product's audit history.
 
-For future queue and handoff work, define and test cancellation, failure, retry, and duplicate-delivery behavior before relying on it. Retry counts and delivery guarantees remain `TBD`.
+Analysis uses leased claims, publisher confirms, at-least-once delivery, durable exponential retry (default 3 total attempts) and recovery scans; see docs/architecture/analysis-development.md. Test cancellation, failure and duplicate-delivery behavior when changing this flow. Handoff delivery policy remains separate and pending.
 
 ## Development and verification
 
 Run from the repository root unless stated otherwise. Use the SDK from `global.json` and an Angular-compatible Node version; CI currently selects Node 24.19.0.
 
-Backend integration tests require `TEAMTRACE_TEST_DATABASE` pointing to a dedicated PostgreSQL test database. For persisted development, configure `ConnectionStrings__Database` and apply migrations explicitly as described in [the intake runbook](docs/architecture/data-model/intake-development.md). Direct `dotnet run` does not load `.env`.
+Backend integration tests require `TEAMTRACE_TEST_DATABASE` pointing to a dedicated PostgreSQL test database with a test-only role allowed to create isolated test databases. Analysis tests also require `TEAMTRACE_TEST_RABBITMQ_HOST` (and optional port); see [analysis operations](docs/architecture/analysis-development.md). For persisted development, configure `ConnectionStrings__Database` and apply migrations explicitly as described in [the intake runbook](docs/architecture/data-model/intake-development.md). Direct `dotnet run` does not load `.env`.
 
 ```powershell
 dotnet restore TeamTrace.sln
@@ -92,7 +92,7 @@ dotnet run --project src/backend/TeamTrace.Worker
 pnpm --dir src/frontend start
 ```
 
-The default API uses port 8080 and Angular uses 4200. For authentication, use the API HTTPS launch profile on 7080 and `pnpm --dir src/frontend start:auth` with a trusted certificate; see `docs/architecture/authentication.md`. Auth state belongs to `core/auth`; sample settings under `/demo/account/*` must stay independent. The worker currently waits; starting these processes does not establish a working meeting pipeline. Ollama is optional to start with `docker compose --profile ai up -d ollama`; model selection remains explicit.
+The default API uses port 8080 and Angular uses 4200. For authentication, use the API HTTPS launch profile on 7080 and `pnpm --dir src/frontend start:auth` with a trusted certificate; see `docs/architecture/authentication.md`. Auth state belongs to `core/auth`; sample settings under `/demo/account/*` must stay independent. The worker dispatches outbox and processes analysis runs through the registered model adapter; model selection and real inference verification are still required. See [analysis contract](docs/architecture/analysis-contract.md) before changing the model/worker boundary. Ollama is optional to start with `docker compose --profile ai up -d ollama`; model selection remains explicit.
 
 There is no dedicated lint script. Build/analyzers and formatting checks are separate checks. CI treats backend warnings as errors. Test changed behavior proportionately: domain transitions, authorization, evidence links, and adapter failures when those areas are implemented. Documentation-only changes need content and link checks, not new application tests.
 
