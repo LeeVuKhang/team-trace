@@ -48,3 +48,7 @@ show a retry state. Sign-out obtains a new CSRF token and requires a 204 respons
 
 The unit suite mocks HTTP, while backend tests exercise synthetic OIDC providers.
 Neither establishes a successful Microsoft/Google login with registered applications.
+
+## Persisted analysis and review
+
+`/app/workspaces` now links real meeting/run/outcome URLs under `/app/workspaces/:workspaceId/meetings/:meetingId`. They support analysis, exact evidence, immutable correction, member assignment, review and history independently of sample stores. See [persisted review routes/testing](../../docs/ui/persisted-review.md) for API additions, conflict/session behavior and the real API/DB/broker/worker browser harness. Synthetic OIDC/model validation does not establish real provider consent or model quality.

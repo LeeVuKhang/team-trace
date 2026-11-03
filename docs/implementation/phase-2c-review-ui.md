@@ -1,6 +1,6 @@
 # Phase 2C — Nối UI thật cho analysis, evidence và review
 
-Trạng thái: **chưa triển khai**. Đọc [context chung](README.md), contract thực tế của [2A](phase-2a-analysis.md) và [2B](phase-2b-review.md). Nhánh `feat/persisted-review-ui` từ main đã có hai API. Hoàn tất phần tương tác FR-03–08/10; chưa nút gửi provider thật hoặc ledger.
+Trạng thái mới (03/11/2026): **UI persisted đã triển khai và kiểm chứng với API/DB/broker/production worker thật, synthetic OIDC/model** trên `feat/persisted-review-ui`; xem [routes/runbook và bàn giao phase 3](../ui/persisted-review.md). Model thật/provider consent chưa kiểm chứng. Implementation `1107fc9`: 100 frontend tests, 156 backend tests, production build và browser acceptance qua API/DB/broker/worker thật đạt; không skip. Nội dung dưới giữ kế hoạch để đối chiếu. Đọc [context chung](README.md), contract thực tế của [2A](phase-2a-analysis.md) và [2B](phase-2b-review.md). Nhánh `feat/persisted-review-ui` từ main đã có hai API. Hoàn tất phần tương tác FR-03–08/10; chưa nút gửi provider thật hoặc ledger.
 
 ## Hiện trạng phải giữ đúng
 
