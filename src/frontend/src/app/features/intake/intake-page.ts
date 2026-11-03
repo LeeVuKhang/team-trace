@@ -13,7 +13,7 @@ import {
 @Component({
   selector: 'app-intake-page',
   imports: [FormsModule, RouterLink],
-  template: ` <main>
+  template: ` <main id="main" tabindex="-1">
     <a routerLink="/account/profile">Account</a>
     <h1>Workspace transcripts</h1>
     @if (error()) {
@@ -65,6 +65,11 @@ import {
     }
     @if (meeting(); as m) {
       <h2>{{ m.title }}</h2>
+      <p>
+        <a [routerLink]="['/app/workspaces', workspace()!.id, 'meetings', m.id]"
+          >Open analysis and review</a
+        >
+      </p>
       @if (!m.archivedAt) {
         <form (ngSubmit)="upload()">
           <label

@@ -270,6 +270,30 @@ public sealed class OutcomeReviewTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync($"{path}/outcomes/{draft.Id}")).StatusCode);
     }
     [Fact]
+    public async Task ReviewAccessActiveMemberSearchAndOwnerStateSupportRealPickersBeyondFirstPage()
+    {
+        await using var f = await AnalysisFixture.CreateAsync();
+        await f.Db(async db =>
+        {
+            for (var i = 1; i <= 55; i++)
+            {
+                var user = new AppUser { DisplayName = i == 55 ? "Name_% literal" : $"Picker {i:00}" };
+                db.Users.Add(user); db.Members.Add(new WorkspaceMember { Id = Guid.Parse($"00000000-0000-0000-0000-{i:000000000000}"), WorkspaceId = f.Workspace, UserId = user.Id, Role = MemberRole.Member });
+            }
+            await db.SaveChangesAsync();
+        });
+        var access = await Read(f, r => r.AccessAsync(f.User, f.Workspace, default)); Assert.True(access.CanWrite); Assert.True(access.CanReview); Assert.Equal("Owner", access.Role);
+        var first = await Read(f, r => r.MembersAsync(f.User, f.Workspace, null, null, default)); Assert.Equal(50, first.Items.Count); Assert.NotNull(first.NextCursor);
+        var next = await Read(f, r => r.MembersAsync(f.User, f.Workspace, null, first.NextCursor, default)); Assert.Contains(next.Items, m => m.DisplayName == "Name_% literal");
+        var search = await Read(f, r => r.MembersAsync(f.User, f.Workspace, "Name_%", null, default)); Assert.Single(search.Items); Assert.Equal("Name_% literal", search.Items[0].DisplayName);
+        await f.RequestAsync(); await f.Tick(); var run = await f.ReadDb(db => db.AnalysisRuns.Select(x => x.Id).SingleAsync());
+        var missing = await Read(f, r => r.ListAsync(f.User, f.Workspace, f.Meeting, new(AnalysisRunId: run, OwnerState: "Missing"), default)); Assert.Single(missing.Items);
+        var assigned = await Read(f, r => r.ListAsync(f.User, f.Workspace, f.Meeting, new(AnalysisRunId: run, OwnerState: "Set"), default)); Assert.Empty(assigned.Items);
+        await f.Db(async db => { var actor = await db.Members.SingleAsync(x => x.UserId == f.User); actor.Role = MemberRole.Viewer; await db.SaveChangesAsync(); });
+        access = await Read(f, r => r.AccessAsync(f.User, f.Workspace, default)); Assert.False(access.CanWrite); Assert.False(access.CanReview);
+        Assert.Equal(404, (await Assert.ThrowsAsync<ReviewException>(() => Read(f, r => r.MembersAsync(f.User, Guid.NewGuid(), null, null, default)))).Status);
+    }
+    [Fact]
     public async Task ArchivedWorkspaceOrMeetingBlocksMutationsButKeepsHistory()
     {
         await using var f = await AnalysisFixture.CreateAsync(); var content = await Content(f, await Owner(f)); var draft = await Create(f, content);

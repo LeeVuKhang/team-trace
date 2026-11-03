@@ -56,7 +56,7 @@ public static class AuthenticationEndpoints
 
         var path = returnUrl ?? "/";
         if (path.Length > 2048 || !path.StartsWith('/') || path.StartsWith("//", StringComparison.Ordinal)
-            || path.Contains('\\') || path.Any(char.IsControl)
+            || path.Contains('\\') || path.Contains('%') || path.Split('?')[0].Split('/').Any(segment => segment is "." or "..") || path.Any(char.IsControl)
             || !Uri.TryCreate(options.FrontendOrigin + path, UriKind.Absolute, out var target)
             || !string.Equals(target.GetLeftPart(UriPartial.Authority), options.FrontendOrigin,
                 StringComparison.OrdinalIgnoreCase))

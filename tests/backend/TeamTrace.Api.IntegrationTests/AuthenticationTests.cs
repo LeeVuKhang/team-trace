@@ -323,6 +323,18 @@ public sealed class AuthenticationTests
         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
     }
 
+    [Theory]
+    [InlineData("/app/workspaces/11111111-2222-3333-4444-555555555555/meetings/11111111-2222-3333-4444-555555555555/outcomes/11111111-2222-3333-4444-555555555555?revision=11111111-2222-3333-4444-555555555555", true)]
+    [InlineData("//attacker.test", false)]
+    [InlineData("/app/%2f%2fattacker.test", false)]
+    [InlineData("/app/%252f%252fattacker.test", false)]
+    [InlineData("/app/../account", false)]
+    public async Task ReturnTargetsKeepDeepLinksButRejectEncodedAndTraversalRoutes(string path, bool valid)
+    {
+        using var factory = new OidcApiFactory(); using var client = factory.CreateBrowser(); using var login = await client.GetAsync("/api/auth/login/google?returnUrl=" + Uri.EscapeDataString(path));
+        Assert.Equal(valid ? HttpStatusCode.Redirect : HttpStatusCode.BadRequest, login.StatusCode);
+        if (valid) { using var callback = await client.GetAsync(factory.CreateCallback(login.Headers.Location!, "google")); Assert.Equal(OidcApiFactory.FrontendOrigin + path, callback.Headers.Location!.OriginalString); }
+    }
     [Fact]
     public async Task LoginAttemptsAreRateLimited()
     {

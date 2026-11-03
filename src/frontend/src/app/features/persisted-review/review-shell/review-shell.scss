@@ -1,0 +1,17 @@
+.review-shell {
+  box-sizing: border-box;
+  max-width: 72rem;
+  width: 100%;
+  margin: 0 auto;
+  padding: 1.25rem;
+  color: #172b3a;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+header {
+  border-bottom: 1px solid #cbd5e1;
+  padding-bottom: 1rem;
+}

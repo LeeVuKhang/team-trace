@@ -1,0 +1,110 @@
+<fieldset [disabled]="disabled()">
+  <legend>Draft content</legend>
+  <label
+    >Title
+    <input
+      [ngModel]="content().title"
+      (ngModelChange)="patch({ title: $event })"
+      [ngModelOptions]="{ standalone: true }"
+      maxlength="300"
+      required
+  /></label>
+  <label
+    >Body
+    <textarea
+      [ngModel]="content().body"
+      (ngModelChange)="patch({ body: $event })"
+      [ngModelOptions]="{ standalone: true }"
+      maxlength="20000"
+      required
+    ></textarea>
+  </label>
+  @if (kind() === 'Task') {
+    <app-member-picker
+      [value]="content().ownerMemberId"
+      (valueChange)="patch({ ownerMemberId: $event })"
+      [initialOwner]="owner()"
+      [disabled]="disabled()"
+    />
+    <label
+      >Due date (optional)
+      <input
+        type="date"
+        [ngModel]="content().dueDate || ''"
+        (ngModelChange)="patch({ dueDate: $event || null })"
+        [ngModelOptions]="{ standalone: true }"
+    /></label>
+    <label
+      >Original owner suggestion (unverified text)
+      <input
+        [ngModel]="content().proposedOwnerText || ''"
+        (ngModelChange)="patch({ proposedOwnerText: $event || null })"
+        [ngModelOptions]="{ standalone: true }"
+        maxlength="1000"
+    /></label>
+    <label
+      >Original due suggestion (unverified text)
+      <input
+        [ngModel]="content().proposedDueText || ''"
+        (ngModelChange)="patch({ proposedDueText: $event || null })"
+        [ngModelOptions]="{ standalone: true }"
+        maxlength="1000"
+    /></label>
+    <p class="muted">
+      Assign a real member deliberately. Names and dates suggested by analysis do not assign
+      responsibility. Explain your changes in the reason.
+    </p>
+  }
+  <h3>Evidence selection</h3>
+  <p>
+    Choose at least one Content segment from this source. Owner and due evidence are separate; a
+    reviewer decision can instead be explained in the reason.
+  </p>
+  <ul aria-label="Selected evidence">
+    @for (e of content().evidence; track e.segmentId + e.purpose) {
+      <li>
+        {{ e.purpose }} · {{ e.segmentId }}
+        <button type="button" (click)="toggle(e.segmentId, e.purpose)">
+          Remove {{ e.purpose }} evidence
+        </button>
+      </li>
+    }
+  </ul>
+  @if (loading()) {
+    <p role="status">Loading source segments…</p>
+  }
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+    <button type="button" (click)="next(0)">Retry source page</button>
+  }
+  @for (cue of cues(); track cue.id) {
+    <article class="card">
+      <p>
+        <strong>Segment {{ cue.sequenceNo }}</strong> ·
+        {{ cue.speakerLabel || 'Unknown speaker' }} · {{ cue.startMs / 1000 }}–{{
+          cue.endMs / 1000
+        }}s
+      </p>
+      <p class="text">{{ cue.content }}</p>
+      @for (purpose of purposes; track purpose) {
+        @if (purpose === 'Content' || kind() === 'Task') {
+          <label class="check"
+            ><input
+              type="checkbox"
+              [checked]="checked(cue.id, purpose)"
+              (change)="toggle(cue.id, purpose)"
+              [attr.aria-label]="purpose + ' evidence segment ' + cue.sequenceNo"
+            />{{ purpose }} evidence</label
+          >
+        }
+      }
+    </article>
+  }
+  <div class="actions">
+    <button type="button" (click)="next(-1)" [disabled]="loading() || page() === 0">
+      Previous source segments</button
+    ><button type="button" (click)="next(1)" [disabled]="loading() || cues().length < 200">
+      Next source segments</button
+    ><span>Source page {{ page() + 1 }}</span>
+  </div>
+</fieldset>

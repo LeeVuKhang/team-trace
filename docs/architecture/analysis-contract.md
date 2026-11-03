@@ -2,7 +2,7 @@
 
 FR-03/04 and evidence/history foundations for FR-06/10. This slice creates persisted **Draft** proposals; it does not confirm, review, hand off, notify clients, or establish AI quality. [Runbook](analysis-development.md), [phase plan](../implementation/phase-2a-analysis.md).
 
-Reviewing these persisted drafts is now supplied by [phase 2B review API](outcome-review-contract.md); browser review UI and handoff remain separate.
+Reviewing these persisted drafts is now supplied by [phase 2B review API](outcome-review-contract.md); browser review is supplied by [phase 2C](../ui/persisted-review.md), while handoff remains separate.
 
 ## Replaceable model boundary
 

@@ -1,0 +1,151 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+h1,
+h2,
+h3,
+p {
+  overflow-wrap: anywhere;
+}
+h1 {
+  font-size: clamp(1.5rem, 4vw, 2.1rem);
+}
+.card,
+fieldset {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  border-radius: 0.7rem;
+  padding: 1rem;
+  margin: 1rem 0;
+  min-width: 0;
+}
+label {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.7rem 0;
+  font-weight: 600;
+}
+input,
+select,
+textarea {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #64748b;
+  border-radius: 0.35rem;
+  padding: 0.6rem;
+  background: #fff;
+  color: #172b3a;
+  font: inherit;
+}
+textarea {
+  min-height: 6rem;
+  resize: vertical;
+}
+button,
+.action {
+  display: inline-block;
+  border: 1px solid #4a6172;
+  border-radius: 0.4rem;
+  background: #f4f7fb;
+  color: #123b56;
+  padding: 0.6rem 0.85rem;
+  margin: 0.25rem 0.4rem 0.25rem 0;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+button.primary {
+  background: #154e75;
+  color: #fff;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+a {
+  color: #124f7a;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+:focus-visible {
+  outline: 3px solid #8b4a00;
+  outline-offset: 3px;
+}
+.actions,
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.row > label {
+  flex: 1 1 12rem;
+}
+.notice {
+  padding: 0.9rem;
+  border-left: 4px solid #936000;
+  background: #fff6df;
+  overflow-wrap: anywhere;
+}
+.error {
+  padding: 0.9rem;
+  border-left: 4px solid #b3261e;
+  background: #fff0ee;
+}
+.muted {
+  color: #46596a;
+}
+.badge {
+  border: 1px solid #718497;
+  border-radius: 1rem;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.85rem;
+}
+ul {
+  padding-left: 1.25rem;
+}
+li {
+  margin: 0.6rem 0;
+  overflow-wrap: anywhere;
+}
+pre,
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+code {
+  overflow-wrap: anywhere;
+}
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-weight: 400;
+}
+.check input {
+  width: auto;
+  margin-top: 0.2rem;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.5rem 0;
+}
+small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 400px) {
+  .card,
+  fieldset {
+    padding: 0.75rem;
+  }
+  button,
+  .action {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}

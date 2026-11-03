@@ -33,7 +33,8 @@ public sealed record ActivityView(Guid Id, Guid WorkspaceId, Guid? MeetingId, st
 public sealed record ReviewPage<T>(IReadOnlyList<T> Items, string? NextCursor);
 public sealed record OutcomeFilter(Guid? AnalysisRunId = null, string? Origin = null, Guid? TranscriptRevisionId = null,
     string? Kind = null, string? ReviewStatus = null, Guid? OwnerMemberId = null, DateOnly? DueFrom = null,
-    DateOnly? DueTo = null, string DueState = "Any", string? Cursor = null, int Limit = 50);
+    DateOnly? DueTo = null, string DueState = "Any", string? Cursor = null, int Limit = 50, string OwnerState = "Any");
+public sealed record ReviewAccess(string Role, bool CanWrite, bool CanReview, DateTimeOffset? ArchivedAt);
 public sealed record ReviewState(Guid UserId, WorkspaceMember Member, Meeting Meeting, Guid? CurrentSourceId,
     Outcome? Outcome, OutcomeRevision? LatestRevision);
 public interface IReviewTransaction
@@ -52,6 +53,8 @@ public interface IReviewStore
 }
 public interface IReviewReads
 {
+    Task<ReviewAccess> AccessAsync(Guid user, Guid workspace, CancellationToken ct);
+    Task<ReviewPage<MemberView>> MembersAsync(Guid user, Guid workspace, string? search, string? cursor, CancellationToken ct);
     Task<OutcomeView> GetAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, CancellationToken ct);
     Task<ReviewPage<OutcomeView>> ListAsync(Guid user, Guid workspace, Guid meeting, OutcomeFilter filter, CancellationToken ct);
     Task<ReviewPage<RevisionView>> RevisionsAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, string? cursor, int limit, CancellationToken ct);
