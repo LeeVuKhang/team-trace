@@ -14,6 +14,13 @@ using TeamTrace.Domain.Outcomes;
 using TeamTrace.Infrastructure.Persistence;
 using TeamTrace.Worker;
 using TeamTrace.BrowserReviewFixtures;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using TeamTrace.Application.Abstractions.Integrations;
+using TeamTrace.Application.Handoff;
+using TeamTrace.Domain.Handoff;
+using TeamTrace.Infrastructure.Handoff;
 
 // Test-only bridge. Synthetic OIDC, fixture controls and model never enter the production API.
 var connection = Environment.GetEnvironmentVariable("TEAMTRACE_TEST_DATABASE") ?? throw new InvalidOperationException("Set TEAMTRACE_TEST_DATABASE to a dedicated browser test database.");
@@ -23,6 +30,7 @@ await using (var admin = new NpgsqlConnection(baseConnection)) { await admin.Ope
 connection = new NpgsqlConnectionStringBuilder(baseConnection) { Database = browserDatabase }.ToString();
 await using (var migrations = new TeamTraceDbContext(new DbContextOptionsBuilder<TeamTraceDbContext>().UseNpgsql(connection).Options)) await migrations.Database.MigrateAsync();
 var model = new BrowserModel();
+var destination = new BrowserDestination();
 var settings = new Dictionary<string, string?>
 {
     ["ConnectionStrings:Database"] = connection,
@@ -37,7 +45,7 @@ settings["Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command"] = "W
 settings["Logging:LogLevel:Microsoft.AspNetCore"] = "Warning";
 var topology = "browser-" + Guid.NewGuid().ToString("N"); settings["RabbitMq:Queue"] = topology; settings["RabbitMq:Exchange"] = topology; settings["RabbitMq:DeadLetterQueue"] = topology + ".dead"; settings["RabbitMq:DeadLetterExchange"] = topology + ".dead";
 using var oidc = new OidcApiFactory(settings);
-using var factory = oidc.WithWebHostBuilder(b => b.ConfigureServices(s => { s.AddSingleton<IAnalysisModelAdapter>(model); s.AddHostedService<TranscriptProcessingWorker>(); }));
+using var factory = oidc.WithWebHostBuilder(b => b.ConfigureServices(s => { s.AddSingleton<IAnalysisModelAdapter>(model); s.AddHostedService<TranscriptProcessingWorker>(); s.RemoveAll<ITaskDestinationAdapter>(); s.AddSingleton<ITaskDestinationAdapter>(destination); s.AddHostedService<TaskHandoffWorker>(); }));
 
 using var client = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { BaseAddress = new Uri(OidcApiFactory.ApiOrigin), AllowAutoRedirect = false, HandleCookies = true });
 async Task Login() { using var login = await client.GetAsync("/api/auth/login/google"); using var callback = await client.GetAsync(oidc.CreateCallback(login.Headers.Location!, "google")); if (callback.StatusCode != HttpStatusCode.Redirect) throw new InvalidOperationException("Synthetic OIDC failed."); }
@@ -53,6 +61,14 @@ using (var scope = factory.Services.CreateScope())
     for (var i = 1; i <= 55; i++) { var memberUser = new AppUser { DisplayName = $"Member {i:00}" }; db.Users.Add(memberUser); db.Members.Add(new WorkspaceMember { Id = Guid.Parse($"00000000-0000-0000-0000-{i:000000000000}"), WorkspaceId = workspace, UserId = memberUser.Id, Role = MemberRole.Member }); }
     await db.SaveChangesAsync(); forbidden = await intake.BootstrapAsync(other.Id, "Private fixture workspace", default); forbiddenMeeting = ((Meeting)await intake.CreateMeetingAsync(other.Id, forbidden, new CreateMeeting("Private fixture meeting", null, "UTC"), default)).Id;
 }
+var configuration = factory.Services.GetRequiredService<IConfiguration>();
+var targetPrefix = "Handoff:Targets:0:";
+configuration[targetPrefix + "Reference"] = "browser-fixture"; configuration[targetPrefix + "WorkspaceId"] = workspace.ToString();
+configuration[targetPrefix + "BaseUrl"] = "https://fixture.atlassian.net"; configuration[targetPrefix + "ProjectId"] = "10000"; configuration[targetPrefix + "IssueTypeId"] = "10001";
+configuration[targetPrefix + "AllowUnassigned"] = "true"; configuration[targetPrefix + "Email"] = "synthetic@example.test"; configuration[targetPrefix + "ApiToken"] = "synthetic-test-only";
+factory.Services.GetRequiredService<IOptionsMonitorCache<HandoffOptions>>().TryRemove(Options.DefaultName);
+Guid connectionId;
+using (var scope = factory.Services.CreateScope()) connectionId = (await scope.ServiceProvider.GetRequiredService<IHandoffStore>().CreateConnectionAsync(user, workspace, new("browser-fixture"), default)).Id;
 var root = Path.GetFullPath("src/frontend/dist/teamtrace-web/browser");
 using var listener = new HttpListener(); listener.Prefixes.Add("http://localhost:18899/"); listener.Start(); Console.WriteLine("Review browser harness ready on port 18899.");
 while (true)
@@ -63,13 +79,14 @@ while (true)
     {
         if (path == "/__fixture")
         {
-            incoming.Response.ContentType = "application/json"; await JsonSerializer.SerializeAsync(incoming.Response.OutputStream, new { workspace, user, forbidden, forbiddenMeeting, lateMember = "00000000-0000-0000-0000-000000000055" });
+            incoming.Response.ContentType = "application/json"; await JsonSerializer.SerializeAsync(incoming.Response.OutputStream, new { workspace, user, forbidden, forbiddenMeeting, connectionId, handoffCreates = destination.Creates, lateMember = "00000000-0000-0000-0000-000000000055" });
         }
         else if (path == "/__control")
         {
             using var scope = factory.Services.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<TeamTraceDbContext>(); var q = incoming.Request.QueryString;
             if (q["role"] is { } role) { var row = await db.Members.SingleAsync(x => x.WorkspaceId == workspace && x.UserId == user); row.Role = Enum.Parse<MemberRole>(role); row.Version++; await db.SaveChangesAsync(); }
             if (q["model"] is { } mode) model.Mode = mode;
+            if (q["handoff"] is { } handoffMode) destination.Mode = handoffMode;
             if (q["login"] is not null) await Login();
             if (q["import"] is { } meetingId) { var id = Guid.Parse(meetingId); var meeting = await db.Meetings.SingleAsync(x => x.Id == id && x.WorkspaceId == workspace); await scope.ServiceProvider.GetRequiredService<IIntakeService>().ImportAsync(secondOwner, workspace, id, meeting.Version, "WEBVTT\n\n00:00.000 --> 00:02.000\nReplacement source\n", "Browser fixture correction", default); }
             if (q["archive"] is { } archiveId) { var meeting = await db.Meetings.SingleAsync(x => x.Id == Guid.Parse(archiveId) && x.WorkspaceId == workspace); await scope.ServiceProvider.GetRequiredService<IIntakeService>().ArchiveAsync(secondOwner, workspace, meeting.Id, meeting.Version, default); }
@@ -96,7 +113,11 @@ while (true)
         try { incoming.Response.StatusCode = 500; await incoming.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes("Test harness request failed.")); }
         catch (Exception disconnected) when (disconnected is HttpListenerException or IOException or ObjectDisposedException or InvalidOperationException) { }
     }
-    finally { incoming.Response.Close(); }
+    finally
+    {
+        try { incoming.Response.Close(); }
+        catch (Exception disconnected) when (disconnected is HttpListenerException or ObjectDisposedException) { }
+    }
 }
 
 factory.Dispose();
@@ -104,6 +125,18 @@ await using (var admin = new NpgsqlConnection(baseConnection)) { await admin.Ope
 
 namespace TeamTrace.BrowserReviewFixtures
 {
+    public sealed class BrowserDestination : ITaskDestinationAdapter
+    {
+        public string Provider => "jira-cloud";
+        public string Mode { get; set; } = "unknown";
+        public int Creates { get; private set; }
+        public Task<DestinationResult> CreateAsync(HandoffClaim claim, CancellationToken ct)
+        {
+            Creates++;
+            return Task.FromResult(Mode == "failed" ? new DestinationResult(HandoffStatus.Failed, "SyntheticRejected") : new DestinationResult(HandoffStatus.Unknown, "SyntheticLostResponse"));
+        }
+        public Task<DestinationResult> ReconcileAsync(HandoffClaim claim, string? candidateKey, CancellationToken ct) => Task.FromResult(new DestinationResult(HandoffStatus.Succeeded, ExternalId: "10001", ExternalUrl: claim.Connection.BaseUrl + "/browse/TEST-1"));
+    }
     public sealed class BrowserModel : IAnalysisModelAdapter
     {
         public string Provider => "browser-synthetic";

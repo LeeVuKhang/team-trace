@@ -247,6 +247,58 @@ async function fixtureReady() {
       .getByRole("heading", { name: "My retained browser edit", exact: true })
       .waitFor();
     await page.getByText(/OutcomeConfirmed by/).waitFor();
+    // Real API/DB/broker/handoff worker; the provider is explicitly synthetic.
+    const handoff = page.locator('app-handoff-panel');
+    await handoff.getByLabel('Destination', { exact: true }).selectOption(fixture.connectionId);
+    await handoff.getByRole('button', { name: 'Preview exact handoff', exact: true }).click();
+    await handoff.getByText('Unassigned in Jira (explicitly allowed)', { exact: false }).waitFor();
+    await handoff.getByRole('button', { name: 'Request Jira handoff', exact: true }).click();
+    await handoff.getByText('Delivery Unknown', { exact: true }).waitFor();
+    assert.equal(await handoff.getByRole('button', { name: 'Retry same delivery', exact: true }).count(), 0);
+    await page.reload();
+    await handoff.getByText('Delivery Unknown', { exact: true }).waitFor();
+    await handoff.getByLabel('Candidate Jira issue key (optional)').fill('TEST-1');
+    await handoff.getByRole('button', { name: 'Verify with Jira', exact: true }).click();
+    await handoff.getByText('Delivery Succeeded', { exact: true }).waitFor();
+    assert.equal(await handoff.getByRole('link', { name: 'Open verified Jira issue 10001' }).getAttribute('href'), 'https://fixture.atlassian.net/browse/TEST-1');
+    await page.reload(); await handoff.getByText('Delivery Succeeded', { exact: true }).waitFor();
+    assert.equal((await (await page.request.get(base + '/__fixture')).json()).handoffCreates, 1);
+    const confirmedUrl = page.url();
+    const apiOutcomePath = new URL(confirmedUrl).pathname.replace('/app/workspaces/', '/api/workspaces/');
+    const stored = await (await page.request.get(base + apiOutcomePath)).json();
+    const apiMeetingPath = apiOutcomePath.split('/outcomes/')[0];
+    const meetingForHandoff = await (await page.request.get(base + apiMeetingPath)).json();
+    const handoffCsrf = await (await page.request.get(base + '/api/auth/csrf')).json();
+    const fixtureHeaders = { [handoffCsrf.headerName]: handoffCsrf.token };
+    const failureDraftResponse = await page.request.post(base + apiMeetingPath + '/outcomes', { headers: fixtureHeaders, data: {
+      transcriptRevisionId: stored.transcriptRevisionId, expectedMeetingVersion: meetingForHandoff.version, kind: 'Task', reason: 'Synthetic handoff failure fixture',
+      content: { title: 'Handoff failure fixture', body: 'Synthetic provider retry and reconciliation.', proposedOwnerText: null, proposedDueText: null,
+        ownerMemberId: stored.latestRevision.ownerMemberId, dueDate: null,
+        evidence: stored.latestRevision.evidence.map(e => ({ segmentId: e.segmentId, purpose: e.purpose })) }
+    } });
+    assert.equal(failureDraftResponse.status(), 201); const failureDraft = await failureDraftResponse.json();
+    assert.equal((await page.request.post(base + apiMeetingPath + '/outcomes/' + failureDraft.id + '/confirm', { headers: fixtureHeaders, data: {
+      expectedVersion: failureDraft.version, expectedRevisionId: failureDraft.revisionId, expectedTranscriptRevisionId: stored.transcriptRevisionId
+    } })).status(), 200);
+    await control({ handoff: 'failed' });
+    await page.goto(base + apiMeetingPath.replace('/api/workspaces/', '/app/workspaces/') + '/outcomes/' + failureDraft.id);
+    await handoff.getByLabel('Destination', { exact: true }).selectOption(fixture.connectionId);
+    await handoff.getByRole('button', { name: 'Preview exact handoff', exact: true }).click();
+    await handoff.getByRole('button', { name: 'Request Jira handoff', exact: true }).click();
+    await handoff.getByText('Delivery Failed', { exact: true }).waitFor();
+    await handoff.getByLabel('Retry reason', { exact: true }).fill('Fixed synthetic provider configuration');
+    await control({ handoff: 'unknown' });
+    await handoff.getByRole('button', { name: 'Retry same delivery', exact: true }).click();
+    await handoff.getByText('Delivery Unknown', { exact: true }).waitFor();
+    for (const width of [320, 768, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+      await page.screenshot({ path: `${artifacts}/handoff-${width}.png`, fullPage: true });
+    }
+    await handoff.getByRole('button', { name: 'Verify with Jira', exact: true }).click();
+    await handoff.getByText('Delivery Succeeded', { exact: true }).waitFor();
+    assert.equal((await (await page.request.get(base + '/__fixture')).json()).handoffCreates, 3);
+    await page.goto(confirmedUrl); await page.getByText(/OutcomeConfirmed by/).waitFor();
     await page
       .getByRole("button", { name: "View revision 1", exact: true })
       .click();
@@ -544,7 +596,7 @@ async function fixtureReady() {
     );
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: production UI, synthetic OIDC/model with real API/PostgreSQL/RabbitMQ/worker; lost-response requestKey retry; segment 201; member page 2; two-tab conflict; exact confirmation/rejection/history/reload; manual draft; 503/Failed/empty; role/source changes; archive/isolation/logout; safe text; keyboard focus; 320/768/1440px.",
+      "PASS: production UI, synthetic OIDC/model/Jira with real API/PostgreSQL/RabbitMQ/analysis and handoff workers; exact handoff preview; Failed/retry; Unknown/reconcile/reload; three deliberate creates without duplicate delivery; lost-response requestKey retry; segment 201; member page 2; two-tab conflict; exact confirmation/rejection/history/reload; manual draft; 503/Failed/empty; role/source changes; archive/isolation/logout; safe text; keyboard focus; 320/768/1440px.",
     );
   } catch (e) {
     for (const [index, failedPage] of context.pages().entries()) {
