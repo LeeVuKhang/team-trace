@@ -1,0 +1,122 @@
+using System.Net;
+using Npgsql;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using TeamTrace.Api.IntegrationTests;
+using TeamTrace.Application.Analysis;
+using TeamTrace.Application.Intake;
+using TeamTrace.Domain.Intake;
+using TeamTrace.Domain.Outcomes;
+using TeamTrace.Infrastructure.Persistence;
+using TeamTrace.Worker;
+using TeamTrace.BrowserReviewFixtures;
+
+// Test-only bridge. Synthetic OIDC, fixture controls and model never enter the production API.
+var connection = Environment.GetEnvironmentVariable("TEAMTRACE_TEST_DATABASE") ?? throw new InvalidOperationException("Set TEAMTRACE_TEST_DATABASE to a dedicated browser test database.");
+var baseConnection = connection;
+var browserDatabase = "review_browser_" + Guid.NewGuid().ToString("N");
+await using (var admin = new NpgsqlConnection(baseConnection)) { await admin.OpenAsync(); await using var create = new NpgsqlCommand($"CREATE DATABASE {browserDatabase}", admin); await create.ExecuteNonQueryAsync(); }
+connection = new NpgsqlConnectionStringBuilder(baseConnection) { Database = browserDatabase }.ToString();
+await using (var migrations = new TeamTraceDbContext(new DbContextOptionsBuilder<TeamTraceDbContext>().UseNpgsql(connection).Options)) await migrations.Database.MigrateAsync();
+var model = new BrowserModel();
+var settings = new Dictionary<string, string?>
+{
+    ["ConnectionStrings:Database"] = connection,
+    ["Analysis:Provider"] = "browser-synthetic",
+    ["Analysis:PollMilliseconds"] = "50",
+    ["RabbitMq:Host"] = Environment.GetEnvironmentVariable("TEAMTRACE_TEST_RABBITMQ_HOST") ?? throw new InvalidOperationException("Set TEAMTRACE_TEST_RABBITMQ_HOST."),
+    ["RabbitMq:Port"] = Environment.GetEnvironmentVariable("TEAMTRACE_TEST_RABBITMQ_PORT") ?? "5672",
+    ["RabbitMq:Username"] = "analysis",
+    ["RabbitMq:Password"] = "analysis-test-only"
+};
+settings["Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command"] = "Warning";
+settings["Logging:LogLevel:Microsoft.AspNetCore"] = "Warning";
+var topology = "browser-" + Guid.NewGuid().ToString("N"); settings["RabbitMq:Queue"] = topology; settings["RabbitMq:Exchange"] = topology; settings["RabbitMq:DeadLetterQueue"] = topology + ".dead"; settings["RabbitMq:DeadLetterExchange"] = topology + ".dead";
+using var oidc = new OidcApiFactory(settings);
+using var factory = oidc.WithWebHostBuilder(b => b.ConfigureServices(s => { s.AddSingleton<IAnalysisModelAdapter>(model); s.AddHostedService<TranscriptProcessingWorker>(); }));
+
+using var client = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { BaseAddress = new Uri(OidcApiFactory.ApiOrigin), AllowAutoRedirect = false, HandleCookies = true });
+async Task Login() { using var login = await client.GetAsync("/api/auth/login/google"); using var callback = await client.GetAsync(oidc.CreateCallback(login.Headers.Location!, "google")); if (callback.StatusCode != HttpStatusCode.Redirect) throw new InvalidOperationException("Synthetic OIDC failed."); }
+await Login();
+var user = (await client.GetFromJsonAsync<JsonElement>("/api/auth/me")).GetProperty("userId").GetGuid();
+Guid workspace, forbidden, forbiddenMeeting, secondOwner;
+using (var scope = factory.Services.CreateScope())
+{
+    var intake = scope.ServiceProvider.GetRequiredService<IIntakeService>(); var db = scope.ServiceProvider.GetRequiredService<TeamTraceDbContext>();
+    workspace = await intake.BootstrapAsync(user, "Review integration", default);
+    var other = new AppUser { DisplayName = "Fixture administrator" }; db.Users.Add(other); await db.SaveChangesAsync(); secondOwner = other.Id;
+    db.Members.Add(new WorkspaceMember { WorkspaceId = workspace, UserId = other.Id, Role = MemberRole.Owner });
+    for (var i = 1; i <= 55; i++) { var memberUser = new AppUser { DisplayName = $"Member {i:00}" }; db.Users.Add(memberUser); db.Members.Add(new WorkspaceMember { Id = Guid.Parse($"00000000-0000-0000-0000-{i:000000000000}"), WorkspaceId = workspace, UserId = memberUser.Id, Role = MemberRole.Member }); }
+    await db.SaveChangesAsync(); forbidden = await intake.BootstrapAsync(other.Id, "Private fixture workspace", default); forbiddenMeeting = ((Meeting)await intake.CreateMeetingAsync(other.Id, forbidden, new CreateMeeting("Private fixture meeting", null, "UTC"), default)).Id;
+}
+var root = Path.GetFullPath("src/frontend/dist/teamtrace-web/browser");
+using var listener = new HttpListener(); listener.Prefixes.Add("http://localhost:18899/"); listener.Start(); Console.WriteLine("Review browser harness ready on port 18899.");
+while (true)
+{
+    var incoming = await listener.GetContextAsync(); var path = incoming.Request.Url!.AbsolutePath;
+    if (path == "/__stop") { incoming.Response.Close(); break; }
+    try
+    {
+        if (path == "/__fixture")
+        {
+            incoming.Response.ContentType = "application/json"; await JsonSerializer.SerializeAsync(incoming.Response.OutputStream, new { workspace, user, forbidden, forbiddenMeeting, lateMember = "00000000-0000-0000-0000-000000000055" });
+        }
+        else if (path == "/__control")
+        {
+            using var scope = factory.Services.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<TeamTraceDbContext>(); var q = incoming.Request.QueryString;
+            if (q["role"] is { } role) { var row = await db.Members.SingleAsync(x => x.WorkspaceId == workspace && x.UserId == user); row.Role = Enum.Parse<MemberRole>(role); row.Version++; await db.SaveChangesAsync(); }
+            if (q["model"] is { } mode) model.Mode = mode;
+            if (q["login"] is not null) await Login();
+            if (q["import"] is { } meetingId) { var id = Guid.Parse(meetingId); var meeting = await db.Meetings.SingleAsync(x => x.Id == id && x.WorkspaceId == workspace); await scope.ServiceProvider.GetRequiredService<IIntakeService>().ImportAsync(secondOwner, workspace, id, meeting.Version, "WEBVTT\n\n00:00.000 --> 00:02.000\nReplacement source\n", "Browser fixture correction", default); }
+            if (q["archive"] is { } archiveId) { var meeting = await db.Meetings.SingleAsync(x => x.Id == Guid.Parse(archiveId) && x.WorkspaceId == workspace); await scope.ServiceProvider.GetRequiredService<IIntakeService>().ArchiveAsync(secondOwner, workspace, meeting.Id, meeting.Version, default); }
+            incoming.Response.StatusCode = 204;
+        }
+        else if (path.StartsWith("/api/", StringComparison.Ordinal))
+        {
+            using var request = new HttpRequestMessage(new HttpMethod(incoming.Request.HttpMethod), incoming.Request.RawUrl);
+            if (incoming.Request.HasEntityBody) { request.Content = new StreamContent(incoming.Request.InputStream); request.Content.Headers.TryAddWithoutValidation("Content-Type", incoming.Request.ContentType); }
+            if (incoming.Request.Headers["X-CSRF-Token"] is { } token) request.Headers.Add("X-CSRF-Token", token);
+            using var response = await client.SendAsync(request); incoming.Response.StatusCode = (int)response.StatusCode; incoming.Response.ContentType = response.Content.Headers.ContentType?.ToString();
+            if (response.Headers.Location is { } location) incoming.Response.Headers["Location"] = location.ToString();
+            await response.Content.CopyToAsync(incoming.Response.OutputStream);
+        }
+        else
+        {
+            var file = Path.GetFullPath(Path.Combine(root, path.TrimStart('/'))); if (!file.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) || !File.Exists(file)) file = Path.Combine(root, "index.html");
+            incoming.Response.ContentType = Path.GetExtension(file) switch { ".js" => "application/javascript", ".css" => "text/css", _ => "text/html" }; await using var stream = File.OpenRead(file); await stream.CopyToAsync(incoming.Response.OutputStream);
+        }
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+        Console.WriteLine("Test bridge failure: " + e.GetType().Name);
+        try { incoming.Response.StatusCode = 500; await incoming.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes("Test harness request failed.")); }
+        catch (Exception disconnected) when (disconnected is HttpListenerException or IOException or ObjectDisposedException or InvalidOperationException) { }
+    }
+    finally { incoming.Response.Close(); }
+}
+
+factory.Dispose();
+await using (var admin = new NpgsqlConnection(baseConnection)) { await admin.OpenAsync(); await using var drop = new NpgsqlCommand($"DROP DATABASE {browserDatabase} WITH (FORCE)", admin); await drop.ExecuteNonQueryAsync(); }
+
+namespace TeamTrace.BrowserReviewFixtures
+{
+    public sealed class BrowserModel : IAnalysisModelAdapter
+    {
+        public string Provider => "browser-synthetic";
+        public string Mode { get; set; } = "valid";
+        public Task<ModelReference> ResolveAsync(CancellationToken ct) => Mode == "unconfigured" ? throw new ModelException("ConfigurationUnavailable") : Task.FromResult(new ModelReference(Provider, "browser-fixture-v1", "synthetic", 200000, 16000, 262144, 10));
+        public Task<string> AnalyzeAsync(ModelReference model, AnalysisInput input, CancellationToken ct)
+        {
+            if (Mode == "failed") return Task.FromResult("invalid JSON");
+            var outcomes = Mode == "empty" ? Array.Empty<ProposedOutcome>() : new[]{
+            new ProposedOutcome(OutcomeKind.Task,"Synthetic follow-up","Review fixtures <img src=x onerror=\"window.__fixtureInjection=true\">", "Member 55","next week",new([input.Segments[^1].Id],[],[])),
+            new ProposedOutcome(OutcomeKind.Decision,"Synthetic decision","A proposal requiring human review.",null,null,new([input.Segments[0].Id],[],[]))};
+            return Task.FromResult(JsonSerializer.Serialize(new ModelOutput("1", outcomes), AnalysisContract.Json));
+        }
+    }
+
+}

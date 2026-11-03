@@ -1,0 +1,156 @@
+export interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+export interface ReviewAccess {
+  role: string;
+  canWrite: boolean;
+  canReview: boolean;
+  archivedAt: string | null;
+}
+export interface Member {
+  id: string;
+  userId: string;
+  displayName: string | null;
+  status: string;
+  userActive: boolean;
+}
+export interface Segment {
+  id: string;
+  sequenceNo: number;
+  speakerLabel: string | null;
+  startMs: number;
+  endMs: number;
+  content: string;
+}
+export type Kind = 'Summary' | 'Task' | 'Decision';
+export type Purpose = 'Content' | 'Owner' | 'DueDate';
+export interface Evidence {
+  segmentId: string;
+  purpose: Purpose;
+}
+export interface EvidenceView extends Evidence {
+  sequenceNo: number;
+  speakerLabel: string | null;
+  startMs: number;
+  endMs: number;
+  content: string;
+}
+export interface DraftContent {
+  title: string;
+  body: string;
+  proposedOwnerText: string | null;
+  proposedDueText: string | null;
+  ownerMemberId: string | null;
+  dueDate: string | null;
+  evidence: Evidence[];
+}
+export interface Snapshot extends DraftContent {
+  id: string;
+  revisionNo: number;
+  transcriptRevisionId: string;
+  actorUserId: string | null;
+  createdAt: string;
+  owner: Member | null;
+  evidence: EvidenceView[];
+}
+export interface Outcome {
+  id: string;
+  workspaceId: string;
+  meetingId: string;
+  transcriptRevisionId: string;
+  analysisRunId: string | null;
+  origin: string;
+  kind: Kind;
+  reviewStatus: string;
+  version: number;
+  isOutdated: boolean;
+  latestRevision: Snapshot;
+  permittedActions: { correct: boolean; confirm: boolean; reject: boolean };
+  possibleDuplicateOutcomeIds: string[];
+  duplicateCriterion: string;
+  duplicateMatchesTruncated: boolean;
+}
+export interface Run {
+  id: string;
+  transcriptRevisionId: string;
+  status: 'Queued' | 'Running' | 'Succeeded' | 'Failed';
+  version: number;
+  isOutdated: boolean;
+  requestedAt: string;
+  completedAt: string | null;
+  attemptCount: number;
+  nextAttemptAt: string;
+  summaryCount: number | null;
+  taskCount: number | null;
+  decisionCount: number | null;
+  errorCode: string | null;
+}
+export interface RunRequest {
+  transcriptRevisionId: string;
+  expectedMeetingVersion: number;
+  requestKey: string;
+}
+export interface ReviewResult {
+  id: string;
+  version: number;
+  revisionId: string;
+  reviewStatus: string;
+  transcriptRevisionId: string;
+}
+export interface Activity {
+  id: string;
+  action: string;
+  actorKind: string;
+  actorUserId: string | null;
+  actorDisplayName: string | null;
+  actorRole: string | null;
+  outcomeId: string | null;
+  outcomeRevisionId: string | null;
+  transcriptRevisionId: string | null;
+  analysisRunId: string | null;
+  reason: string | null;
+  occurredAt: string;
+}
+export interface Filters {
+  kind: string;
+  reviewStatus: string;
+  ownerMemberId: string;
+  ownerState: string;
+  dueState: string;
+  dueFrom: string;
+  dueTo: string;
+}
+export const emptyDraft = (): DraftContent => ({
+  title: '',
+  body: '',
+  proposedOwnerText: null,
+  proposedDueText: null,
+  ownerMemberId: null,
+  dueDate: null,
+  evidence: [],
+});
+export function editSnapshot(s: Snapshot): DraftContent {
+  return {
+    title: s.title,
+    body: s.body,
+    proposedOwnerText: s.proposedOwnerText,
+    proposedDueText: s.proposedDueText,
+    ownerMemberId: s.ownerMemberId,
+    dueDate: s.dueDate,
+    evidence: s.evidence.map((e) => ({ segmentId: e.segmentId, purpose: e.purpose })),
+  };
+}
+export function validDraft(d: DraftContent): boolean {
+  return (
+    !!d.title.trim() &&
+    d.title.length <= 300 &&
+    !!d.body.trim() &&
+    d.body.length <= 20000 &&
+    d.evidence.some((e) => e.purpose === 'Content')
+  );
+}
+
+export function uniqueRecords<T extends { id: string }>(rows: T[]): T[] {
+  return [...new Map(rows.map((row) => [row.id, row])).values()];
+}

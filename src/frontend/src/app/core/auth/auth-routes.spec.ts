@@ -155,6 +155,20 @@ describe('real authentication and demo routes', () => {
     expect(TestBed.inject(Router).url).toBe('/login?returnUrl=%2Faccount%2Fsecurity');
   });
 
+  it('keeps an allowed deep outcome URL when the guard sends an expired session to sign-in', async () => {
+    const id = '11111111-2222-3333-4444-555555555555';
+    const path = `/app/workspaces/${id}/meetings/${id}/outcomes/${id}?revision=${id}`;
+    const navigation = harness.navigateByUrl(path);
+    const request = await vi.waitFor(() => http.expectOne('/api/auth/me'));
+    request.flush(null, { status: 401, statusText: 'Unauthorized' });
+    await navigation;
+    http.expectOne('/api/auth/providers').flush(providers);
+    await harness.fixture.whenStable();
+    expect(
+      TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParams['returnUrl'],
+    ).toBe(path);
+  });
+
   it('restores identity from the API and keeps sample settings intact across logout', async () => {
     const directory = TestBed.inject(WorkspaceDirectory);
     const sampleProfile = { ...directory.profile() };

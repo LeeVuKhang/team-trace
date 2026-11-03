@@ -1,0 +1,308 @@
+@if (context.scope(); as scope) {
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  @if (loading()) {
+    <p role="status">Loading analysis history…</p>
+  }
+  <section class="card" aria-labelledby="analysis-title">
+    <h2 id="analysis-title">Analysis</h2>
+    <p>
+      Meeting time: {{ context.meeting()?.heldAt || 'Not recorded' }} ·
+      {{ context.meeting()?.timeZone }}
+    </p>
+    @if (context.sources()[0]; as source) {
+      <p>Current source: revision {{ source.revisionNo }} · {{ source.id }}</p>
+      @if (context.canWrite()) {
+        @if (pending()) {
+          <p class="notice">
+            The previous request could not be confirmed. Check received analyses before retrying;
+            retry keeps the same request key and input.
+          </p>
+          <button (click)="requestAnalysis(true)" [disabled]="writing()">
+            Retry same analysis request</button
+          ><button (click)="discardRequest()" [disabled]="writing()">
+            Discard pending request
+          </button>
+        } @else {
+          <button class="primary" (click)="requestAnalysis()" [disabled]="writing()">
+            {{ run() ? 'Regenerate as a new analysis' : 'Request analysis' }}
+          </button>
+        }
+        <p class="muted">New analysis preserves earlier drafts and reviewed results.</p>
+      }
+    } @else {
+      <p>
+        No transcript yet.
+        <a routerLink="/app/workspaces">Import VTT from Workspace transcripts</a> before requesting
+        analysis.
+      </p>
+    }
+    <button (click)="refresh()" [disabled]="writing()">Refresh analysis and access</button>
+    <button (click)="moreRuns(true)">Show analyses from all source revisions</button>
+    <nav aria-label="Analysis runs">
+      <ul>
+        @for (item of runs(); track item.id) {
+          <li>
+            <a [routerLink]="[scope.base, 'runs', item.id]"
+              >{{ item.status }} · {{ item.requestedAt }} · {{ item.id }}</a
+            >
+            @if (item.isOutdated) {
+              <span class="badge">Old source</span>
+            }
+          </li>
+        }
+      </ul>
+    </nav>
+    @if (runCursor()) {
+      <button (click)="moreRuns()">Older analyses</button>
+    }
+    @if (!loading() && !runs().length && !run()) {
+      <p>No analysis has been received for this source.</p>
+    }
+  </section>
+  @if (run(); as selected) {
+    <section class="card" aria-labelledby="run-title">
+      <h2 id="run-title">Selected analysis · {{ selected.status }}</h2>
+      <small>{{ selected.id }} · source {{ selected.transcriptRevisionId }}</small>
+      @if (selected.isOutdated || selected.transcriptRevisionId !== context.currentSource()) {
+        <p class="notice">
+          This analysis uses an older source. Its history is retained; confirmation requires a
+          current source.
+        </p>
+      }
+      @if (selected.status === 'Queued' || selected.status === 'Running') {
+        <p role="status">
+          {{ selected.status }} · attempt {{ selected.attemptCount }}. Waiting does not confirm any
+          outcome.
+        </p>
+        <p>
+          Updates pause in hidden tabs and stop after a bounded number of checks. Use Refresh to
+          resume.
+        </p>
+      }
+      @if (selected.status === 'Failed') {
+        <p class="error" role="status">
+          Analysis failed: {{ selected.errorCode || 'Processing unavailable' }}. No partial results
+          are presented as successful.
+        </p>
+      }
+      @if (selected.status === 'Succeeded') {
+        <p>
+          Generated {{ selected.summaryCount || 0 }} summaries, {{ selected.taskCount || 0 }} tasks
+          and {{ selected.decisionCount || 0 }} decisions. Results still require human review.
+        </p>
+        <form (ngSubmit)="loadOutcomes(true)">
+          <fieldset>
+            <legend>Filter this analysis</legend>
+            <div class="row">
+              <label
+                >Kind
+                <select name="kind" [(ngModel)]="filters.kind">
+                  <option value="">All kinds</option>
+                  <option>Task</option>
+                  <option>Summary</option>
+                  <option>Decision</option>
+                </select></label
+              >
+              <label
+                >Review status
+                <select name="status" [(ngModel)]="filters.reviewStatus">
+                  <option value="">All statuses</option>
+                  <option>Draft</option>
+                  <option>Confirmed</option>
+                  <option>Rejected</option>
+                </select></label
+              >
+              <label
+                >Owner state
+                <select
+                  name="ownerState"
+                  [ngModel]="filters.ownerState"
+                  (ngModelChange)="ownerStateChanged($event)"
+                >
+                  <option value="Any">Any</option>
+                  <option value="Missing">Unassigned</option>
+                  <option value="Set">Assigned</option>
+                </select></label
+              >
+            </div>
+            <app-member-picker
+              label="Filter by assigned member"
+              emptyLabel="Any member"
+              [disabled]="filters.ownerState === 'Missing'"
+              [value]="filters.ownerMemberId || null"
+              (valueChange)="filters.ownerMemberId = $event || ''"
+            />
+            <div class="row">
+              <label
+                >Due state
+                <select
+                  name="dueState"
+                  [ngModel]="filters.dueState"
+                  (ngModelChange)="dueStateChanged($event)"
+                >
+                  <option value="Any">Any</option>
+                  <option value="Missing">No due date</option>
+                  <option value="Set">Has due date</option>
+                </select></label
+              ><label
+                >Due from <input type="date" name="dueFrom" [(ngModel)]="filters.dueFrom" /></label
+              ><label>Due to <input type="date" name="dueTo" [(ngModel)]="filters.dueTo" /></label>
+            </div>
+            <button [disabled]="outputsLoading()">Apply filters</button>
+          </fieldset>
+        </form>
+        @if (outputsLoading()) {
+          <p role="status">Loading filtered results…</p>
+        }
+        @for (item of outcomes(); track item.id) {
+          <article class="card">
+            <span class="badge">{{ item.kind }} · {{ item.reviewStatus }}</span>
+            <h3>
+              <a [routerLink]="[scope.base, 'outcomes', item.id]">{{
+                item.latestRevision.title
+              }}</a>
+            </h3>
+            <p>
+              Assigned member:
+              {{
+                item.latestRevision.owner?.displayName ||
+                  item.latestRevision.ownerMemberId ||
+                  'Unassigned'
+              }}
+              · Due: {{ item.latestRevision.dueDate || 'No due date' }}
+            </p>
+            <p class="muted">
+              Raw suggestions: {{ item.latestRevision.proposedOwnerText || 'No owner suggested' }} ·
+              {{ item.latestRevision.proposedDueText || 'No date suggested' }}
+            </p>
+          </article>
+        }
+        @if (!outputsLoading() && !outcomes().length) {
+          <p role="status">
+            No outcomes match this selection. A successful analysis with zero results is different
+            from a failed analysis.
+          </p>
+        }
+        @if (outcomeCursor()) {
+          <button (click)="loadOutcomes(false)" [disabled]="outputsLoading()">
+            More matching outcomes
+          </button>
+        }
+      }
+    </section>
+  }
+  <section class="card">
+    <h2>Manual proposals for the current source</h2>
+    <p>These proposals were added by people and are separate from analysis runs.</p>
+    <ul>
+      @for (item of manualOutcomes(); track item.id) {
+        <li>
+          <a [routerLink]="[scope.base, 'outcomes', item.id]">{{ item.latestRevision.title }}</a> ·
+          {{ item.kind }} · {{ item.reviewStatus }}
+        </li>
+      }
+    </ul>
+    @if (!manualOutcomes().length) {
+      <p>No manual proposals for this source.</p>
+    }
+    @if (manualCursor()) {
+      <button (click)="loadManual(false)">More manual proposals</button>
+    }
+    @if (context.canWrite() && manualSource(); as source) {
+      <details>
+        <summary>Add a manual draft</summary>
+        <form (ngSubmit)="createManual()">
+          <label
+            >Proposal kind
+            <select
+              [ngModel]="manualKind()"
+              (ngModelChange)="kindChanged($event)"
+              name="manualKind"
+            >
+              <option>Task</option>
+              <option>Summary</option>
+              <option>Decision</option>
+            </select></label
+          >
+          <app-draft-editor
+            [sourceId]="source"
+            [kind]="manualKind()"
+            [content]="manualDraft()"
+            (contentChange)="manualDraft.set($event)"
+            [disabled]="writing()"
+          />
+          <label
+            >Reason for manual proposal
+            <textarea name="manualReason" [(ngModel)]="reason" maxlength="1000" required></textarea>
+          </label>
+          @if (manualConflict()) {
+            <p class="notice">
+              Your draft text is retained. Check received manual proposals and history before
+              creating a separate proposal.
+            </p>
+            <button type="button" (click)="reviewManualConflict()">
+              Refresh received proposals and meeting state
+            </button>
+            <button
+              type="button"
+              (click)="allowSeparateProposal()"
+              [disabled]="!context.canWrite()"
+            >
+              Allow a separate proposal after checking history
+            </button>
+          }
+          @if (source !== context.currentSource()) {
+            <p class="notice">
+              This draft references an older source. Keep a copy of your text before starting a
+              draft on the new source.
+            </p>
+            <button type="button" (click)="newManual()">Clear draft and use current source</button>
+          }
+          <button
+            class="primary"
+            [disabled]="
+              writing() ||
+              !valid(manualDraft()) ||
+              !reason.trim() ||
+              manualConflict() ||
+              source !== context.currentSource()
+            "
+          >
+            Create manual draft
+          </button>
+        </form>
+      </details>
+    }
+  </section>
+  <section class="card">
+    <h2>Meeting history</h2>
+    <ul>
+      @for (event of events(); track event.id) {
+        <li>
+          {{ event.occurredAt }} · {{ event.action }} ·
+          {{
+            event.actorKind === 'System' ? 'System' : event.actorDisplayName || event.actorUserId
+          }}
+          @if (event.actorRole) {
+            ({{ event.actorRole }})
+          }
+          @if (event.outcomeId && event.outcomeRevisionId) {
+            <a
+              [routerLink]="[scope.base, 'outcomes', event.outcomeId]"
+              [queryParams]="{ revision: event.outcomeRevisionId }"
+              >View exact revision</a
+            >
+          }
+          @if (event.reason) {
+            <p class="text">{{ event.reason }}</p>
+          }
+        </li>
+      }
+    </ul>
+    @if (eventCursor()) {
+      <button (click)="loadHistory(false)">Older history</button>
+    }
+  </section>
+}

@@ -1,0 +1,82 @@
+import { Component, DestroyRef, effect, inject, input, model, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Subject, switchMap, catchError, EMPTY, takeUntil } from 'rxjs';
+import { DraftContent, Kind, Member, Purpose, Segment } from '../review-models';
+import { ReviewContext } from '../review-context';
+import { part } from '../review-api';
+import { MemberPicker } from '../member-picker/member-picker';
+@Component({
+  selector: 'app-draft-editor',
+  imports: [FormsModule, MemberPicker],
+  templateUrl: './draft-editor.html',
+  styleUrls: ['../review-ui.scss'],
+})
+export class DraftEditor {
+  readonly context = inject(ReviewContext);
+  readonly content = model.required<DraftContent>();
+  readonly kind = input<Kind>('Task');
+  readonly sourceId = input.required<string>();
+  readonly owner = input<Member | null>(null);
+  readonly disabled = input(false);
+  readonly cues = signal<Segment[]>([]);
+  readonly loading = signal(false);
+  readonly error = signal('');
+  readonly page = signal(0);
+  readonly purposes: Purpose[] = ['Content', 'Owner', 'DueDate'];
+  private readonly pages = new Subject<{ source: string; page: number }>();
+  constructor() {
+    const sub = this.pages
+      .pipe(
+        switchMap((request) => {
+          const scope = this.context.scope();
+          if (!scope) return EMPTY;
+          this.loading.set(true);
+          this.error.set('');
+          return this.context.api
+            .get<{ segments: Segment[] }>(
+              `${scope.path}/transcript-revisions/${part(request.source)}`,
+              { page: request.page },
+            )
+            .pipe(
+              takeUntil(this.context.reset),
+              catchError((e) => {
+                this.loading.set(false);
+                this.error.set(this.context.fail(e));
+                return EMPTY;
+              }),
+            );
+        }),
+      )
+      .subscribe((result) => {
+        this.cues.set(result.segments);
+        this.loading.set(false);
+      });
+    effect(() => {
+      const source = this.sourceId();
+      if (source && this.context.scope()) {
+        this.page.set(0);
+        this.cues.set([]);
+        this.pages.next({ source, page: 0 });
+      }
+    });
+    inject(DestroyRef).onDestroy(() => sub.unsubscribe());
+  }
+  patch(patch: Partial<DraftContent>) {
+    this.content.update((value) => ({ ...value, ...patch }));
+  }
+  next(delta: number) {
+    this.page.update((p) => Math.max(0, p + delta));
+    this.pages.next({ source: this.sourceId(), page: this.page() });
+  }
+  checked(id: string, purpose: Purpose) {
+    return this.content().evidence.some((e) => e.segmentId === id && e.purpose === purpose);
+  }
+  toggle(id: string, purpose: Purpose) {
+    const evidence = this.content().evidence;
+    this.patch({
+      evidence: this.checked(id, purpose)
+        ? evidence.filter((e) => !(e.segmentId === id && e.purpose === purpose))
+        : [...evidence, { segmentId: id, purpose }],
+    });
+  }
+}

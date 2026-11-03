@@ -17,7 +17,7 @@ jobs:
         env:
           POSTGRES_PASSWORD: integration-test-only
           POSTGRES_DB: teamtrace_test
-        ports: ['5432:5432']
+        ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
       rabbitmq:
@@ -25,8 +25,8 @@ jobs:
         env:
           RABBITMQ_DEFAULT_USER: analysis
           RABBITMQ_DEFAULT_PASS: analysis-test-only
-          RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: '+S 2:2'
-        ports: ['5672:5672']
+          RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2"
+        ports: ["5672:5672"]
         options: >-
           --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
@@ -61,3 +61,61 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec ng test --watch=false
       - run: pnpm build
+
+  review-browser:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: browser-test-only
+          POSTGRES_DB: teamtrace_browser_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      rabbitmq:
+        image: rabbitmq:4.1-management-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: analysis
+          RABBITMQ_DEFAULT_PASS: analysis-test-only
+          RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2"
+        ports: ["5672:5672"]
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEAMTRACE_TEST_DATABASE: Host=localhost;Port=5432;Database=teamtrace_browser_test;Username=postgres;Password=browser-test-only
+      TEAMTRACE_TEST_RABBITMQ_HOST: localhost
+      TEAMTRACE_TEST_RABBITMQ_PORT: 5672
+      NODE_PATH: ${{ runner.temp }}/browser-tools/node_modules
+      REVIEW_BROWSER_ARTIFACTS: ${{ runner.temp }}/review-browser-artifacts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.424
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.19.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+          cache: pnpm
+          cache-dependency-path: src/frontend/pnpm-lock.yaml
+      - run: pnpm --dir src/frontend install --frozen-lockfile
+      - run: pnpm --dir src/frontend build
+      - run: dotnet build scripts/ReviewBrowserHarness --configuration Release -warnaserror
+      - run: npm install --prefix "$RUNNER_TEMP/browser-tools" playwright@1.56.1 --no-audit --no-fund
+      - run: node "$RUNNER_TEMP/browser-tools/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Review through real API, database, broker and worker
+        run: |
+          dotnet run --project scripts/ReviewBrowserHarness --configuration Release --no-build > "$RUNNER_TEMP/review-harness.log" 2>&1 &
+          review_harness_pid=$!
+          trap 'kill "$review_harness_pid" 2>/dev/null || true' EXIT
+          node scripts/verify-review-ui.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: review-browser-evidence
+          path: |
+            ${{ runner.temp }}/review-browser-artifacts
+            ${{ runner.temp }}/review-harness.log

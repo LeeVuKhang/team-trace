@@ -1,0 +1,292 @@
+@if (context.scope(); as scope) {
+  @if (loading()) {
+    <p role="status">Loading stored outcome…</p>
+  }
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p role="status" class="notice">{{ notice() }}</p>
+  }
+  @if (outcome(); as row) {
+    @if (snapshot(); as snap) {
+      <section class="card">
+        <p>
+          <span class="badge">{{ row.kind }} · Outcome {{ row.reviewStatus }}</span> ·
+          {{ row.origin }}
+        </p>
+        <h2>{{ snap.title }}</h2>
+        <p>Viewing revision {{ snap.revisionNo }} · {{ snap.id }}</p>
+        <small
+          >Fixed source {{ snap.transcriptRevisionId }} ·
+          {{ row.analysisRunId ? 'Analysis ' + row.analysisRunId : 'Manual proposal' }}</small
+        >
+        @if (historical()) {
+          <p class="notice">
+            Historical snapshot, read-only. Review actions target an exact stored revision; the
+            outcome's current status does not imply this older revision was approved.
+          </p>
+          <button (click)="showRevision(null)">View latest revision</button>
+        }
+        @if (row.isOutdated || row.transcriptRevisionId !== context.currentSource()) {
+          <p class="notice">
+            Outdated source. History is retained, but confirmation and new handoff are unavailable.
+          </p>
+        }
+        <p class="text">{{ snap.body }}</p>
+        @if (row.kind === 'Task') {
+          <p>
+            Assigned member:
+            <strong>{{ snap.owner?.displayName || snap.ownerMemberId || 'Unassigned' }}</strong>
+            @if (snap.owner) {
+              ({{ snap.owner.status }}{{ snap.owner.userActive ? '' : ', account disabled' }})
+            }
+          </p>
+          <p>Due date: {{ snap.dueDate || 'No due date' }}</p>
+          <p class="muted">
+            Unverified owner suggestion: {{ snap.proposedOwnerText || 'None' }} · Unverified due
+            suggestion: {{ snap.proposedDueText || 'None' }}
+          </p>
+        }
+        @if (reviewed(); as event) {
+          <p>
+            {{ event.action }} by {{ event.actorDisplayName || event.actorUserId }} ({{
+              event.actorRole
+            }}) · {{ event.occurredAt }} · exact revision {{ snap.revisionNo }}
+          </p>
+        }
+        @if (row.reviewStatus !== 'Draft') {
+          <p class="notice">
+            Reviewed outcome · read-only. A correction after review requires a new manual proposal,
+            preserving this record.
+          </p>
+          <a [routerLink]="scope.base">Add a separate proposal from the current source</a>
+        }
+        <h3>Evidence</h3>
+        <ul>
+          @for (item of snap.evidence; track item.segmentId + item.purpose) {
+            <li>
+              <button (click)="openEvidence(item.segmentId)">
+                {{ item.purpose }} · segment {{ item.sequenceNo }} ·
+                {{ item.speakerLabel || 'Unknown speaker' }} · {{ item.startMs / 1000 }}–{{
+                  item.endMs / 1000
+                }}s
+              </button>
+              <p class="text">{{ item.content }}</p>
+            </li>
+          }
+        </ul>
+        @if (evidenceLoading()) {
+          <p role="status">Loading exact source segment…</p>
+        }
+        @if (evidence(); as cue) {
+          <section class="card" aria-labelledby="evidence-title">
+            <h3 id="evidence-title" #evidenceTitle tabindex="-1">
+              Exact evidence · segment {{ cue.sequenceNo }}
+            </h3>
+            <p>
+              {{ cue.speakerLabel || 'Unknown speaker' }} · {{ cue.startMs / 1000 }}–{{
+                cue.endMs / 1000
+              }}s
+            </p>
+            <p class="text">{{ cue.content }}</p>
+            <small>Source {{ snap.transcriptRevisionId }} · {{ cue.id }}</small>
+          </section>
+        }
+        @if (row.possibleDuplicateOutcomeIds.length) {
+          <p class="notice">
+            Possible similar confirmed tasks. This warning does not merge or authorize proposals.
+          </p>
+          <ul>
+            @for (id of row.possibleDuplicateOutcomeIds; track id) {
+              <li>
+                <a [routerLink]="[scope.base, 'outcomes', id]">Inspect existing outcome {{ id }}</a>
+              </li>
+            }
+          </ul>
+          <small
+            >{{ row.duplicateCriterion
+            }}{{ row.duplicateMatchesTruncated ? ' More matches exist.' : '' }}</small
+          >
+        }
+      </section>
+      @if (!historical() && row.reviewStatus === 'Draft') {
+        <div class="actions">
+          <button (click)="edit()" [disabled]="busy() || !canEdit()">Edit draft</button
+          ><button
+            #confirmButton
+            class="primary"
+            (click)="openPreview()"
+            [disabled]="busy() || !canConfirm()"
+          >
+            Preview confirmation
+          </button>
+        </div>
+        @if (!row.latestRevision.ownerMemberId && row.kind === 'Task') {
+          <p class="muted">
+            Assign an active workspace member in a saved revision before confirmation. Due date is
+            optional.
+          </p>
+        }
+        @if (dirty()) {
+          <p class="notice">
+            Unsaved edits are separate from the stored revision. Save or discard them before
+            reviewing.
+          </p>
+        }
+        @if (editing()) {
+          <form (ngSubmit)="save()">
+            <app-draft-editor
+              [sourceId]="row.transcriptRevisionId"
+              [kind]="row.kind"
+              [owner]="row.latestRevision.owner"
+              [content]="draft()"
+              (contentChange)="changed($event)"
+              [disabled]="busy() || loading() || !context.canWrite()"
+            />
+            <label
+              >Reason for correction
+              <textarea
+                name="correctionReason"
+                [disabled]="busy() || loading()"
+                [(ngModel)]="reason"
+                maxlength="1000"
+                required
+              ></textarea>
+            </label>
+            <button
+              class="primary"
+              [disabled]="busy() || !canEdit() || !valid(draft()) || !reason.trim()"
+            >
+              Save new revision</button
+            ><button type="button" (click)="discard()" [disabled]="busy() || conflict()">
+              Discard unsaved edits
+            </button>
+          </form>
+        }
+        @if (preview()) {
+          <section class="card" #confirmPreview tabindex="-1" aria-labelledby="confirm-heading">
+            <h3 id="confirm-heading">Confirm revision {{ row.latestRevision.revisionNo }}</h3>
+            <p class="text">{{ row.latestRevision.title }} — {{ row.latestRevision.body }}</p>
+            <p>
+              Owner:
+              {{
+                row.latestRevision.owner?.displayName ||
+                  row.latestRevision.ownerMemberId ||
+                  'Not assigned'
+              }}
+              · Due: {{ row.latestRevision.dueDate || 'No due date' }}
+            </p>
+            <p>
+              Content evidence: {{ contentEvidenceCount() }} references · fixed source
+              {{ row.transcriptRevisionId }}
+            </p>
+            @if (row.possibleDuplicateOutcomeIds.length) {
+              <p class="notice">
+                Review possible duplicates above before confirming this separate proposal.
+              </p>
+            }
+            <button class="primary" (click)="confirm()" [disabled]="busy() || !canConfirm()">
+              Confirm revision {{ row.latestRevision.revisionNo }}</button
+            ><button (click)="cancelPreview()" [disabled]="busy()">Cancel confirmation</button>
+          </section>
+        }
+        @if (context.canReview() && row.permittedActions.reject) {
+          <form (ngSubmit)="reject()">
+            <label
+              >Reason for rejection
+              <textarea
+                name="rejectionReason"
+                [disabled]="busy() || loading() || conflict()"
+                [(ngModel)]="rejectionReason"
+                maxlength="1000"
+                required
+              ></textarea></label
+            ><button [disabled]="busy() || !canReject() || !rejectionReason.trim()">
+              Reject revision {{ row.latestRevision.revisionNo }}
+            </button>
+          </form>
+        }
+      }
+      @if (conflict()) {
+        <section class="notice">
+          <h3>This record changed</h3>
+          <p>
+            Your input is retained. Load the current record for comparison; no edit or review will
+            be replayed automatically.
+          </p>
+          <button (click)="compare()" [disabled]="busy()">
+            Load current record for comparison
+          </button>
+          @if (comparison(); as current) {
+            <h4>
+              Current revision {{ current.latestRevision.revisionNo }} · {{ current.reviewStatus }}
+            </h4>
+            <p class="text">
+              {{ current.latestRevision.title }} — {{ current.latestRevision.body }}
+            </p>
+            <p>
+              Owner
+              {{
+                current.latestRevision.owner?.displayName ||
+                  current.latestRevision.ownerMemberId ||
+                  'Unassigned'
+              }}
+              · Due {{ current.latestRevision.dueDate || 'No due date' }}
+            </p>
+            @if (current.permittedActions.correct && context.canWrite()) {
+              <button (click)="rebase()">
+                Keep my text on revision {{ current.latestRevision.revisionNo }}
+              </button>
+            }
+            <button (click)="reloadCurrent()">View current record and discard my edits</button>
+          }
+        </section>
+      }
+      @if (needsReload()) {
+        <button (click)="reloadCurrent()" [disabled]="loading()">Reload committed record</button>
+      }
+      <section class="card">
+        <h2>Stored revisions</h2>
+        <ul>
+          @for (item of revisions(); track item.id) {
+            <li>
+              <button (click)="showRevision(item.id)">View revision {{ item.revisionNo }}</button> ·
+              {{ item.createdAt }}
+            </li>
+          }
+        </ul>
+        @if (revisionCursor()) {
+          <button (click)="loadRevisions(false)">Older revisions</button>
+        }
+      </section>
+      <section class="card">
+        <h2>Outcome history</h2>
+        <ul>
+          @for (event of events(); track event.id) {
+            <li>
+              {{ event.action }} · {{ event.occurredAt }} ·
+              {{
+                event.actorKind === 'System'
+                  ? 'System'
+                  : event.actorDisplayName || event.actorUserId
+              }}
+              @if (event.actorRole) {
+                ({{ event.actorRole }})
+              }
+              @if (event.outcomeRevisionId) {
+                <button (click)="showRevision(event.outcomeRevisionId)">Open event snapshot</button>
+              }
+              @if (event.reason) {
+                <p class="text">{{ event.reason }}</p>
+              }
+            </li>
+          }
+        </ul>
+        @if (eventCursor()) {
+          <button (click)="loadHistory(false)">Older outcome history</button>
+        }
+      </section>
+    }
+  }
+}

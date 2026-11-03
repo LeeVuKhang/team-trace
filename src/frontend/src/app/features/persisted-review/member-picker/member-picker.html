@@ -1,0 +1,44 @@
+<label
+  >Search workspace members
+  <input
+    type="search"
+    [ngModel]="search"
+    (ngModelChange)="searchChanged($event)"
+    [disabled]="disabled()"
+    [ngModelOptions]="{ standalone: true }"
+    placeholder="Name or user ID"
+    maxlength="200"
+/></label>
+<label
+  >{{ label() }}
+  <select
+    [ngModel]="value()"
+    (ngModelChange)="value.set($event || null)"
+    [disabled]="disabled() || loading()"
+    [ngModelOptions]="{ standalone: true }"
+  >
+    <option [ngValue]="null">{{ emptyLabel() }}</option>
+    @if (initialOwner(); as owner) {
+      @if (hasInitialOwner()) {
+        <option [value]="owner.id">
+          {{ owner.displayName || owner.userId }} ({{ owner.status }})
+        </option>
+      }
+    }
+    @for (member of members(); track member.id) {
+      <option [value]="member.id">{{ member.displayName || member.userId }}</option>
+    }
+  </select>
+</label>
+@if (loading()) {
+  <p role="status">Loading members…</p>
+}
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+  <button type="button" (click)="load()">Retry member search</button>
+}
+@if (cursor()) {
+  <button type="button" (click)="next()" [disabled]="loading() || disabled()">
+    Load more members
+  </button>
+}

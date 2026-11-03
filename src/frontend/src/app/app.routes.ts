@@ -176,6 +176,39 @@ const workspaceRoutes: Routes = [
 
 export const routes: Routes = [
   {
+    path: 'app/workspaces/:workspaceId/meetings/:meetingId',
+    canActivate: [authGuard],
+    runGuardsAndResolvers: 'paramsChange',
+    loadComponent: () =>
+      import('./features/persisted-review/review-shell/review-shell').then((m) => m.ReviewShell),
+    children: [
+      {
+        path: '',
+        title: 'Meeting analysis | TeamTrace',
+        loadComponent: () =>
+          import('./features/persisted-review/meeting-review-page/meeting-review-page').then(
+            (m) => m.MeetingReviewPage,
+          ),
+      },
+      {
+        path: 'runs/:runId',
+        title: 'Analysis results | TeamTrace',
+        loadComponent: () =>
+          import('./features/persisted-review/meeting-review-page/meeting-review-page').then(
+            (m) => m.MeetingReviewPage,
+          ),
+      },
+      {
+        path: 'outcomes/:outcomeId',
+        title: 'Outcome review | TeamTrace',
+        loadComponent: () =>
+          import('./features/persisted-review/persisted-outcome-page/persisted-outcome-page').then(
+            (m) => m.PersistedOutcomePage,
+          ),
+      },
+    ],
+  },
+  {
     path: 'app/workspaces',
     canActivate: [authGuard],
     title: 'Workspace transcripts | TeamTrace',

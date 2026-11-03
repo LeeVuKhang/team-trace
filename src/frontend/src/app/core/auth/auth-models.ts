@@ -18,7 +18,14 @@ export interface CsrfResponse {
   headerName: string;
 }
 export function accountReturnUrl(value: string | null | undefined): string {
-  return value === '/account/security' || value === '/app/workspaces' ? value : '/account/profile';
+  if (value === '/account/profile' || value === '/account/security' || value === '/app/workspaces')
+    return value;
+  if (!value || /[\s%\\]/u.test(value)) return '/account/profile';
+  const id = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+  const deep = new RegExp(
+    `^/app/workspaces/${id}/meetings/${id}(?:/runs/${id}|/outcomes/${id}(?:\\?revision=${id})?)?$`,
+  );
+  return value && deep.test(value) ? value : '/account/profile';
 }
 export function providerLabel(id: AuthProviderId): string {
   return id === 'microsoft' ? 'Microsoft' : 'Google';

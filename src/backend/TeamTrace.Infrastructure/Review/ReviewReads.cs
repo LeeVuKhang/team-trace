@@ -12,6 +12,28 @@ namespace TeamTrace.Infrastructure.Review;
 
 public sealed class ReviewReads(TeamTraceDbContext db, IWorkspaceAuthorization authorization) : IReviewReads
 {
+    public async Task<ReviewAccess> AccessAsync(Guid user, Guid workspace, CancellationToken ct)
+    {
+        var member = await ReviewStore.AuthorizeAsync(authorization, user, workspace, false, ct);
+        var archived = await db.Workspaces.Where(x => x.Id == workspace).Select(x => x.ArchivedAt).SingleAsync(ct);
+        return new(member.Role.ToString(), archived is null && member.Role != MemberRole.Viewer,
+            archived is null && member.Role is MemberRole.Owner or MemberRole.Manager, archived);
+    }
+    public async Task<ReviewPage<MemberView>> MembersAsync(Guid user, Guid workspace, string? search, string? cursor, CancellationToken ct)
+    {
+        await ReviewStore.AuthorizeAsync(authorization, user, workspace, false, ct);
+        if (search?.Length > 200) throw new ReviewException(422, "InvalidSearch");
+        var query = db.Members.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.Status == MemberStatus.Active)
+            .Join(db.Users.Where(x => x.DisabledAt == null), m => m.UserId, u => u.Id, (m, u) => new { Member = m, User = u });
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = "%" + search.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";
+            query = query.Where(x => (x.User.DisplayName != null && EF.Functions.ILike(x.User.DisplayName, pattern, "\\")) || x.User.Id.ToString() == search);
+        }
+        if (cursor is not null) { var id = CursorId(cursor); query = query.Where(x => x.Member.Id.CompareTo(id) > 0); }
+        var rows = await query.OrderBy(x => x.Member.Id).Take(51).Select(x => new MemberView(x.Member.Id, x.User.Id, x.User.DisplayName, x.Member.Status.ToString(), true)).ToListAsync(ct);
+        return new(rows.Take(50).ToArray(), rows.Count > 50 ? Encode(rows[49].Id.ToString()) : null);
+    }
     private const string DuplicateCriterion = "Same meeting, Confirmed Task, latest title: PostgreSQL whitespace collapsed and case folded; warning only, not semantic deduplication.";
     private async Task<(WorkspaceMember Member, Meeting Meeting, Guid? Source, bool Archived)> Scope(Guid user, Guid workspace, Guid meeting, CancellationToken ct)
     {
@@ -38,6 +60,7 @@ public sealed class ReviewReads(TeamTraceDbContext db, IWorkspaceAuthorization a
         if (manual && !await db.Revisions.AnyAsync(x => x.Id == filter.TranscriptRevisionId && x.WorkspaceId == workspace && x.MeetingId == meeting, ct)) throw new ReviewException(404, "SourceUnavailable");
         OutcomeKind? kind = filter.Kind is null ? null : OutcomeReviewService.Parse<OutcomeKind>(filter.Kind);
         ReviewStatus? status = filter.ReviewStatus is null ? null : OutcomeReviewService.Parse<ReviewStatus>(filter.ReviewStatus);
+        if (filter.OwnerState is not ("Any" or "Missing" or "Set")) throw new ReviewException(422, "InvalidOwnerFilter");
         if (filter.DueState is not ("Any" or "Missing" or "Set") || (filter.DueState == "Missing" && (filter.DueFrom.HasValue || filter.DueTo.HasValue)) || filter.DueFrom > filter.DueTo) throw new ReviewException(422, "InvalidDueFilter");
         if (filter.OwnerMemberId.HasValue && !await db.Members.AnyAsync(x => x.Id == filter.OwnerMemberId && x.WorkspaceId == workspace, ct)) throw new ReviewException(404, "MemberUnavailable");
         var rows = db.Outcomes.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.MeetingId == meeting
@@ -45,7 +68,7 @@ public sealed class ReviewReads(TeamTraceDbContext db, IWorkspaceAuthorization a
             && (kind == null || x.Kind == kind) && (status == null || x.ReviewStatus == status));
         if (filter.Cursor is not null) { var id = CursorId(filter.Cursor); rows = rows.Where(x => x.Id.CompareTo(id) > 0); }
         var latest = rows.Select(x => new { Outcome = x, Revision = db.OutcomeRevisions.Where(r => r.OutcomeId == x.Id).OrderByDescending(r => r.RevisionNo).First() });
-        latest = latest.Where(x => (filter.OwnerMemberId == null || x.Revision.OwnerMemberId == filter.OwnerMemberId)
+        latest = latest.Where(x => (filter.OwnerState != "Missing" || x.Revision.OwnerMemberId == null) && (filter.OwnerState != "Set" || x.Revision.OwnerMemberId != null) && (filter.OwnerMemberId == null || x.Revision.OwnerMemberId == filter.OwnerMemberId)
             && (filter.DueFrom == null || x.Revision.DueDate >= filter.DueFrom) && (filter.DueTo == null || x.Revision.DueDate <= filter.DueTo)
             && (filter.DueState != "Missing" || x.Revision.DueDate == null) && (filter.DueState != "Set" || x.Revision.DueDate != null));
         var items = await latest.OrderBy(x => x.Outcome.Id).Take(filter.Limit + 1).ToListAsync(ct); var views = new List<OutcomeView>();

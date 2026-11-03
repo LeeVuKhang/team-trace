@@ -1,0 +1,27 @@
+<main class="review-shell" id="main" tabindex="-1">
+  <nav aria-label="Review navigation">
+    <a routerLink="/app/workspaces">Workspace transcripts</a> ·
+    <a routerLink="/account/profile">Account</a>
+  </nav>
+  @if (context.workspace(); as workspace) {
+    <header>
+      <p class="muted">{{ workspace.name }} · {{ context.access()?.role }}</p>
+      <h1>{{ context.meeting()?.title }}</h1>
+      @if (context.scope(); as scope) {
+        <a [routerLink]="scope.base">Analysis and results</a>
+      }
+      @if (context.meeting()?.archivedAt || context.access()?.archivedAt) {
+        <p class="notice">Archived · history is read-only.</p>
+      }
+    </header>
+  }
+  @if (context.loading()) {
+    <p role="status">Loading workspace access and meeting…</p>
+  }
+  @if (context.error()) {
+    <p role="alert" class="error">{{ context.error() }}</p>
+    <button (click)="context.retry()">Refresh access</button
+    ><a routerLink="/login" [queryParams]="{ returnUrl: router.url }">Sign in</a>
+  }
+  <router-outlet />
+</main>
