@@ -35,14 +35,18 @@ docs/architecture/             Architecture decisions and placement rules
 
 The detailed dependency rules are in [docs/architecture/repository-structure.md](docs/architecture/repository-structure.md).
 
+Start remaining implementation work with [the phase plans and agent handoff context](docs/implementation/README.md). They continue the approved data design from the merged workspace/VTT intake slice.
+
 The original proposal and design/reference artifacts remain one level above this repository so source code is isolated from academic working files.
 
 ## Local development
 
 Prerequisites: .NET 8 SDK, Node.js 24.15+ and pnpm 11.19.0. Docker Desktop is only required for the supporting services or the full container stack.
 
+Copy `.env.example` only if `.env` is absent. For persisted workspace/VTT development, follow [the intake runbook](docs/architecture/data-model/intake-development.md) for process configuration, explicit migrations and initial Owner bootstrap; direct `dotnet run` does not load `.env`.
+
 ```powershell
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 docker compose up -d postgres rabbitmq
 dotnet run --project src/backend/TeamTrace.Api
 dotnet run --project src/backend/TeamTrace.Worker
@@ -59,6 +63,8 @@ docker compose --profile ai up -d ollama
 
 ## Verification
 
+Set `TEAMTRACE_TEST_DATABASE` to a dedicated PostgreSQL test database before backend tests; CI supplies its own PostgreSQL service. See the intake runbook for setup and browser verification.
+
 ```powershell
 dotnet restore TeamTrace.sln
 dotnet build TeamTrace.sln --no-restore
@@ -70,4 +76,4 @@ docker compose --env-file .env.example config --quiet
 
 Microsoft/Google browser sign-in, session display and CSRF-protected logout are connected to the backend when providers are configured. Start at `/login`; sample workspaces remain available at `/workspaces` without signing in. See [authentication setup](docs/architecture/authentication.md) for HTTPS development and provider registration. Real provider browser sign-in still requires verification with credentials.
 
-Workspace authorization, persistence, queue consumers, AI inference and external integrations remain unimplemented.
+Internal OIDC accounts, workspace authorization, eight-table persistence and VTT intake are implemented; the authenticated UI starts at `/app/workspaces`. Queue consumers, AI inference, persisted outcome review and external integrations remain pending in [the phase plans](docs/implementation/README.md).

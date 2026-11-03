@@ -1,6 +1,6 @@
 # Backend sign-in with Microsoft and Google
 
-Updated: 2026-09-28.
+Updated: 2026-11-03 (internal account/membership status aligned with merged intake; provider verification remains credential-dependent).
 
 ## Scope
 
@@ -8,11 +8,11 @@ The backend implements OpenID Connect (OIDC) sign-in for Microsoft and Google us
 
 Both providers are disabled by default. Enable either or both through configuration. Disabled providers need no credentials and make no discovery or token requests. Changing provider registration requires restarting the API.
 
-This is external identity authentication. It creates no database records and grants no TeamTrace workspace role. Angular `/login` and `/account/*` now connect to these endpoints. Sample profile/preferences/security pages live under `/demo/account/*` and remain independent of real identity. Password registration/reset, account linking, organization membership, server-side session revocation, and bearer-token APIs remain unimplemented.
+With persistence configured, external sign-in maps issuer+subject to an internal database account and `/api/auth/me` includes `userId`; it grants no TeamTrace workspace role. Active workspace membership is managed separately by the persisted intake slice; see [its runbook](data-model/intake-development.md). Without persistence configuration, the foundation external-identity flow remains available. Angular `/login` and `/account/*` connect to these endpoints. Sample profile/preferences/security pages live under `/demo/account/*` and remain independent of real identity. Password registration/reset, account linking, server-side session revocation, and bearer-token APIs remain unimplemented.
 
 ### Microsoft account scope
 
-Microsoft sign-in uses the explicit directory GUID in `Authentication:Microsoft:TenantId`. Configure an app registration for that directory and register the callback as a **Web** redirect URI. The implementation validates the tenant-specific issuer and does not accept `common`, `organizations`, or arbitrary authority URLs. This keeps the set of trusted issuers explicit while TeamTrace's organization and tenancy rules remain unresolved. Supporting accounts across multiple directories requires a separate issuer/tenant policy; a Microsoft directory is not automatically a TeamTrace workspace. See [Microsoft's OIDC authority documentation](https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc).
+Microsoft sign-in uses the explicit directory GUID in `Authentication:Microsoft:TenantId`. Configure an app registration for that directory and register the callback as a **Web** redirect URI. The implementation validates the tenant-specific issuer and does not accept `common`, `organizations`, or arbitrary authority URLs. This keeps the set of trusted issuers explicit while multi-directory sign-in policy remains unresolved. Supporting accounts across multiple directories requires a separate issuer/tenant policy; a Microsoft directory is not automatically a TeamTrace workspace. See [Microsoft's OIDC authority documentation](https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc).
 
 Google uses its fixed discovery authority, `https://accounts.google.com`. Its two documented issuer spellings are validated and normalized to the HTTPS form. Register a **Web application** OAuth client and complete the consent-screen/test-user setup described in [Google's OIDC guide](https://developers.google.com/identity/openid-connect/openid-connect).
 
@@ -100,11 +100,11 @@ API and frontend must use HTTPS and share the same site for the current cookie p
 
 - The `__Host-TeamTrace.Session` cookie is HttpOnly, Secure, has path `/`, no Domain attribute, and SameSite=Lax. It is a browser session cookie with a fixed server-validated expiry. OIDC nonce/correlation cookies use SameSite=None and Secure to survive the provider callback. The antiforgery cookie uses SameSite=Strict.
 - The handler verifies the provider signature, issuer, audience, lifetime, nonce, state and correlation cookie. PKCE binds the authorization code to the initiating request. Callback code replay fails after correlation cookies are consumed.
-- Only the provider, issuer, subject, and available display fields enter the session. The external identity key is issuer plus subject. Email is optional display data and never links two accounts. Provider roles/groups are discarded.
+- Provider, issuer, subject, available display fields and, when persistence is configured, the mapped `internal_user_id` enter the session. The external identity key is issuer plus subject. Email is optional display data and never links two accounts. Provider roles/groups are discarded. Persisted sessions validate internal user activity; enabling persistence requires a new sign-in for older cookies without the internal ID.
 - Tokens are not persisted in the cookie or sent to the frontend. Scopes are only `openid profile email`; the application does not request offline access, Teams/Graph data, Gmail or Drive access.
 - Logout ends this browser's TeamTrace session. It does not sign the user out of Microsoft/Google, revoke the upstream grant, or invalidate a copied cookie on another device. Such a copy can remain valid until expiry. Central session revocation requires a separate server-side store/design.
 - On a restarted host with a provider disabled, sessions belonging to that disabled provider are rejected. Other configuration changes also require a restart.
-- ASP.NET Core Data Protection protects session/state cookies. A deployment must persist and protect its key ring, and share it across API replicas using the same application discriminator. Ephemeral containers can otherwise invalidate sessions on restart or across replicas. No database was added for this task.
+- ASP.NET Core Data Protection protects session/state cookies. A deployment must persist and protect its key ring, and share it across API replicas using the same application discriminator. Ephemeral containers can otherwise invalidate sessions on restart or across replicas. The intake database does not replace the Data Protection key ring or provide central session revocation.
 - The stock development Compose stack serves HTTP and is not an OAuth deployment. For TLS termination at a proxy, configure trusted forwarded headers so ASP.NET Core sees the real HTTPS scheme (needed by antiforgery), and expose only the intended ingress. The authentication implementation does not trust arbitrary forwarded headers. The external callback origin remains explicitly configured.
 - The rate limiter uses the remote IP seen by ASP.NET Core. Without trusted proxy configuration, clients behind one proxy share its quota. This limiter is per API process, not a distributed quota.
 - Framework authentication payload logs are filtered; the application logs only the provider and trace ID on sign-in failure. Do not enable request-query/body logging at the reverse proxy for callback URLs, which carry authorization codes and state.
