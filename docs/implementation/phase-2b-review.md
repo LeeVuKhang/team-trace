@@ -1,6 +1,6 @@
 # Phase 2B — Sửa, duyệt và lịch sử kết quả
 
-Trạng thái: **chưa triển khai**. Đọc [context chung](README.md), [phase 2A](phase-2a-analysis.md) và UC-04–05/ma trận quyền trong baseline. Nhánh `feat/outcome-review` từ main đã có schema 2A. Có thể test bằng outputs tổng hợp qua fixture khi chưa có model thật; không tuyên bố inference đã xong. Phạm vi FR-05–08/10, phần sau bước “Phân tích + review”; không handoff hoặc ledger.
+Trạng thái mới (03/11/2026): **backend review/history/filter đã triển khai** trên `feat/outcome-review`; xem [contract API thực tế và bàn giao 2C](../architecture/outcome-review-contract.md). UI review và inference model thật chưa được kiểm chứng. Implementation `2cf2732`: 150 backend tests đạt với PostgreSQL/RabbitMQ thật, không skip; Release build warnings-as-errors, formatting, EF snapshot và Compose checks đạt. Nội dung dưới giữ kế hoạch để đối chiếu. Đọc [context chung](README.md), [phase 2A](phase-2a-analysis.md) và UC-04–05/ma trận quyền trong baseline. Nhánh `feat/outcome-review` từ main đã có schema 2A. Có thể test bằng outputs tổng hợp qua fixture khi chưa có model thật; không tuyên bố inference đã xong. Phạm vi FR-05–08/10, phần sau bước “Phân tích + review”; không handoff hoặc ledger.
 
 ## Kết quả và giới hạn
 

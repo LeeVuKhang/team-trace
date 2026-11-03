@@ -13,7 +13,7 @@ Các file này cùng mã nguồn đủ làm context; không cần lịch sử ch
 - Nếu tài liệu cũ mâu thuẫn, xác định đoạn và lý do, sửa nhỏ nhất rồi ghi vào PR. Không dùng việc sửa hướng dẫn làm lý do tái cấu trúc rộng hoặc thêm nghiệp vụ.
 - `docs/architecture/data-model/implementation-plan.md`, nếu còn trong máy, là kế hoạch local của đợt intake trước, có các mô tả trước khi PR #5 được triển khai. File này không cần cho context các phase còn lại và không nằm trong bộ tài liệu bàn giao; hiện trạng, quyết định và cách tiếp nối cần thiết đã được ghi trong `docs/implementation/` cùng runbook intake. Nếu sử dụng lại để tham khảo lịch sử, phải phân biệt rõ nội dung cũ với trạng thái đã merge.
 
-Cập nhật phase 2A (03/11/2026): bản đồ phần dưới giữ mốc intake để giải thích điểm xuất phát. Pipeline analysis hiện đã có API/run/outbox/worker/RabbitMQ/Ollama adapter và output draft/evidence; xem [contract thực tế](../architecture/analysis-contract.md) và [runbook](../architecture/analysis-development.md). `ITranscriptProcessingPublisher.EnqueueAsync(meetingId)` đã được thay bằng envelope cố định run/source qua `IAnalysisBroker`. Gate model thật chưa đóng; các phase 2B trở đi vẫn chưa triển khai.
+Cập nhật phase 2A (03/11/2026): bản đồ phần dưới giữ mốc intake để giải thích điểm xuất phát. Pipeline analysis hiện đã có API/run/outbox/worker/RabbitMQ/Ollama adapter và output draft/evidence; xem [contract thực tế](../architecture/analysis-contract.md) và [runbook](../architecture/analysis-development.md). `ITranscriptProcessingPublisher.EnqueueAsync(meetingId)` đã được thay bằng envelope cố định run/source qua `IAnalysisBroker`. Gate model thật chưa đóng; 2B đã bổ sung backend review/history/filter theo [contract thực tế](../architecture/outcome-review-contract.md); UI 2C và handoff vẫn chưa triển khai.
 
 ## 2. Mốc đã hoàn thành và bản đồ mã nguồn
 
@@ -22,7 +22,7 @@ Phase 1 của lộ trình gốc đã merge: OIDC → internal user, membership, 
 | Vị trí tương đối từ repo root | Hiện trạng / cách tiếp nối |
 | --- | --- |
 | `src/backend/TeamTrace.Domain/Intake/` | Entity intake, version, role/status; giữ ID và dữ liệu đã có |
-| `src/backend/TeamTrace.Domain/Review/ReviewableOutcome.cs` | Chỉ scaffold Draft/Confirmed/Rejected; `IsEligibleForHandoff` chưa đủ điều kiện nghiệp vụ để cho phép gửi |
+| `src/backend/TeamTrace.Domain/Outcomes/Outcome.cs` | 2B đã thay scaffold `ReviewableOutcome` bằng policy review thực tế; Confirmed vẫn chưa cấp quyền handoff |
 | `src/backend/TeamTrace.Application/Intake/Contracts.cs`, `VttParser.cs` | Port intake và parser; chưa có use case analysis/review hoặc port authorization dùng chung |
 | `src/backend/TeamTrace.Infrastructure/Intake/IntakeService.cs` | Persistence lẫn orchestration intake; authorization đang private, mutations khóa workspace. Tách phần cần dùng chung có regression test, không mặc định đã có clean use case layer đầy đủ |
 | `src/backend/TeamTrace.Infrastructure/Persistence/TeamTraceDbContext.cs`, `Migrations/` | Mapping 8 bảng và snapshot; thêm migration nối tiếp, không reset hai migration đã merge |
@@ -132,7 +132,7 @@ Mỗi PR phải bàn giao: vấn đề và behavior sau thay đổi; FR/UC đã 
 | --- | --- | --- |
 | 1 | Đã merge | PR #5; runbook intake |
 | 2A | Đã triển khai pipeline, kiểm chứng synthetic; chưa đóng gate model thật | Implementation `a80f9a5` trên nhánh `feat/analysis-pipeline`; 126 backend tests đạt với PostgreSQL/RabbitMQ thật và synthetic model; migration `20261103073253_AddAnalysisPipeline`, [contract](../architecture/analysis-contract.md), [runbook](../architecture/analysis-development.md); model thật còn mở |
-| 2B | Chưa triển khai | Phụ thuộc schema 2A |
+| 2B | Backend review/history/filter đã triển khai; UI chờ 2C | Implementation `2cf2732` trên nhánh `feat/outcome-review`; 150 backend tests đạt; migration `20261103080746_AddOutcomeReviewGuards`, [contract/bàn giao](../architecture/outcome-review-contract.md) |
 | 2C | Chưa triển khai | Phụ thuộc API 2A/2B |
 | 3 | Chưa triển khai | Provider/project/quyền còn mở |
 | 4 | Tùy chọn, chưa chọn triển khai | Chỉ khi core đạt gate và có thời gian |

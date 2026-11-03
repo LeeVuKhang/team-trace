@@ -210,6 +210,6 @@ Các trường hợp biên phải có khi triển khai, chưa phải test đã c
 
 A1–A3, A6, A8 và ORM đã được người dùng xác nhận ngày 03/11/2026. Các bước còn lại có thể phát triển dần; không cần làm xong toàn bộ UI demo hiện có để chứng minh luồng nghiệp vụ chính.
 
-Trạng thái triển khai hiện tại: xem [hướng dẫn phát triển intake](intake-development.md). Tám bảng đầu đã có migration; các phần analysis/review/handoff trong thiết kế vẫn thuộc các giai đoạn sau.
+Trạng thái triển khai hiện tại: xem [hướng dẫn phát triển intake](intake-development.md). 13 bảng intake/analysis/outcome/outbox đã có migration; backend review/history/filter đã triển khai theo [contract 2B](../outcome-review-contract.md). UI review và handoff còn ở các giai đoạn sau; model thật chưa được kiểm chứng.
 
 Kế hoạch thực hiện từng phần tiếp theo, context cho agent, nhánh/PR và tiêu chí nghiệm thu nằm tại [docs/implementation](../../implementation/README.md). Kế hoạch giữ thứ tự nghiệp vụ trên, tách bước 2 thành analysis backend, review backend và UI thật; Decision Ledger vẫn thứ yếu.
