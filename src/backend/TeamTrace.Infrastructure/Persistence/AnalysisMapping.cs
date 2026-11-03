@@ -67,12 +67,15 @@ internal static class AnalysisMapping
         {
             t.HasCheckConstraint("activity_actor", "(actor_kind = 'Human' AND actor_user_id IS NOT NULL) OR (actor_kind = 'System' AND actor_user_id IS NULL)");
             t.HasCheckConstraint("activity_outcome", "(outcome_id IS NULL AND outcome_revision_id IS NULL) OR (outcome_id IS NOT NULL AND outcome_revision_id IS NOT NULL AND meeting_id IS NOT NULL)");
+            t.HasCheckConstraint("activity_review", "action NOT IN ('OutcomeCreated','OutcomeCorrected','OutcomeConfirmed','OutcomeRejected') OR (actor_kind = 'Human' AND actor_user_id IS NOT NULL AND outcome_id IS NOT NULL AND outcome_revision_id IS NOT NULL AND transcript_revision_id IS NOT NULL)");
+            t.HasCheckConstraint("activity_review_reason", "action NOT IN ('OutcomeCreated','OutcomeCorrected','OutcomeRejected') OR (reason IS NOT NULL AND length(trim(reason)) > 0 AND length(reason) <= 1000)");
             t.HasCheckConstraint("activity_proposed", "action <> 'OutcomeProposed' OR (outcome_revision_id IS NOT NULL AND analysis_run_id IS NOT NULL AND actor_kind = 'System')");
         });
         activity.Property(x => x.ActorKind).HasDefaultValue("Human");
         activity.HasOne<AnalysisRun>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MeetingId, x.AnalysisRunId }).HasPrincipalKey(x => new { x.WorkspaceId, x.MeetingId, x.Id });
         activity.HasOne<OutcomeRevision>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MeetingId, x.OutcomeId, x.OutcomeRevisionId }).HasPrincipalKey(x => new { x.WorkspaceId, x.MeetingId, x.OutcomeId, x.Id });
         activity.HasIndex(x => new { x.MeetingId, x.OccurredAt, x.Id });
+        activity.HasIndex(x => x.OutcomeId).IsUnique().HasFilter("action IN ('OutcomeConfirmed','OutcomeRejected')");
         var box = m.Entity<OutboxMessage>();
         box.ToTable("outbox_message", t =>
         {

@@ -1,0 +1,138 @@
+using System.Globalization;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using TeamTrace.Application.Intake;
+using TeamTrace.Application.Review;
+using TeamTrace.Domain.Intake;
+using TeamTrace.Domain.Outcomes;
+using TeamTrace.Domain.Review;
+using TeamTrace.Infrastructure.Persistence;
+
+namespace TeamTrace.Infrastructure.Review;
+
+public sealed class ReviewReads(TeamTraceDbContext db, IWorkspaceAuthorization authorization) : IReviewReads
+{
+    private const string DuplicateCriterion = "Same meeting, Confirmed Task, latest title: PostgreSQL whitespace collapsed and case folded; warning only, not semantic deduplication.";
+    private async Task<(WorkspaceMember Member, Meeting Meeting, Guid? Source, bool Archived)> Scope(Guid user, Guid workspace, Guid meeting, CancellationToken ct)
+    {
+        var member = await ReviewStore.AuthorizeAsync(authorization, user, workspace, false, ct);
+        var row = await db.Meetings.AsNoTracking().SingleOrDefaultAsync(x => x.WorkspaceId == workspace && x.Id == meeting, ct) ?? throw new ReviewException(404, "MeetingUnavailable");
+        var source = await db.Revisions.Where(x => x.WorkspaceId == workspace && x.MeetingId == meeting).OrderByDescending(x => x.RevisionNo).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
+        var archived = row.ArchivedAt is not null || await db.Workspaces.AnyAsync(x => x.Id == workspace && x.ArchivedAt != null, ct);
+        return (member, row, source, archived);
+    }
+    private async Task<Outcome> FindOutcome(Guid workspace, Guid meeting, Guid id, CancellationToken ct) => await db.Outcomes.AsNoTracking().SingleOrDefaultAsync(x => x.WorkspaceId == workspace && x.MeetingId == meeting && x.Id == id, ct) ?? throw new ReviewException(404, "OutcomeUnavailable");
+    public async Task<OutcomeView> GetAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, CancellationToken ct)
+    {
+        var scope = await Scope(user, workspace, meeting, ct); var pair = await db.Outcomes.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.MeetingId == meeting && x.Id == outcome)
+            .Select(x => new { Outcome = x, Revision = db.OutcomeRevisions.Where(r => r.OutcomeId == x.Id).OrderByDescending(r => r.RevisionNo).First() }).SingleOrDefaultAsync(ct) ?? throw new ReviewException(404, "OutcomeUnavailable");
+        return await View(pair.Outcome, pair.Revision, scope.Member, scope.Source, scope.Archived, ct);
+    }
+    public async Task<ReviewPage<OutcomeView>> ListAsync(Guid user, Guid workspace, Guid meeting, OutcomeFilter filter, CancellationToken ct)
+    {
+        var scope = await Scope(user, workspace, meeting, ct); Limit(filter.Limit);
+        var manual = filter.Origin == "Manual" && filter.TranscriptRevisionId.HasValue && !filter.AnalysisRunId.HasValue;
+        var run = filter.AnalysisRunId.HasValue && filter.Origin is null && !filter.TranscriptRevisionId.HasValue;
+        if (!manual && !run) throw new ReviewException(422, "RunOrManualSourceRequired");
+        if (run && !await db.AnalysisRuns.AnyAsync(x => x.Id == filter.AnalysisRunId && x.WorkspaceId == workspace && x.MeetingId == meeting, ct)) throw new ReviewException(404, "RunUnavailable");
+        if (manual && !await db.Revisions.AnyAsync(x => x.Id == filter.TranscriptRevisionId && x.WorkspaceId == workspace && x.MeetingId == meeting, ct)) throw new ReviewException(404, "SourceUnavailable");
+        OutcomeKind? kind = filter.Kind is null ? null : OutcomeReviewService.Parse<OutcomeKind>(filter.Kind);
+        ReviewStatus? status = filter.ReviewStatus is null ? null : OutcomeReviewService.Parse<ReviewStatus>(filter.ReviewStatus);
+        if (filter.DueState is not ("Any" or "Missing" or "Set") || (filter.DueState == "Missing" && (filter.DueFrom.HasValue || filter.DueTo.HasValue)) || filter.DueFrom > filter.DueTo) throw new ReviewException(422, "InvalidDueFilter");
+        if (filter.OwnerMemberId.HasValue && !await db.Members.AnyAsync(x => x.Id == filter.OwnerMemberId && x.WorkspaceId == workspace, ct)) throw new ReviewException(404, "MemberUnavailable");
+        var rows = db.Outcomes.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.MeetingId == meeting
+            && (run ? x.AnalysisRunId == filter.AnalysisRunId : x.Origin == OutcomeOrigin.Manual && x.TranscriptRevisionId == filter.TranscriptRevisionId)
+            && (kind == null || x.Kind == kind) && (status == null || x.ReviewStatus == status));
+        if (filter.Cursor is not null) { var id = CursorId(filter.Cursor); rows = rows.Where(x => x.Id.CompareTo(id) > 0); }
+        var latest = rows.Select(x => new { Outcome = x, Revision = db.OutcomeRevisions.Where(r => r.OutcomeId == x.Id).OrderByDescending(r => r.RevisionNo).First() });
+        latest = latest.Where(x => (filter.OwnerMemberId == null || x.Revision.OwnerMemberId == filter.OwnerMemberId)
+            && (filter.DueFrom == null || x.Revision.DueDate >= filter.DueFrom) && (filter.DueTo == null || x.Revision.DueDate <= filter.DueTo)
+            && (filter.DueState != "Missing" || x.Revision.DueDate == null) && (filter.DueState != "Set" || x.Revision.DueDate != null));
+        var items = await latest.OrderBy(x => x.Outcome.Id).Take(filter.Limit + 1).ToListAsync(ct); var views = new List<OutcomeView>();
+        foreach (var item in items.Take(filter.Limit)) views.Add(await View(item.Outcome, item.Revision, scope.Member, scope.Source, scope.Archived, ct));
+        return new(views, items.Count > filter.Limit ? Encode(items[filter.Limit - 1].Outcome.Id.ToString()) : null);
+    }
+    private async Task<OutcomeView> View(Outcome outcome, OutcomeRevision revision, WorkspaceMember member, Guid? source, bool archived, CancellationToken ct)
+    {
+        var snapshot = await RevisionView(revision, ct); var outdated = outcome.TranscriptRevisionId != source;
+        var draft = outcome.ReviewStatus == ReviewStatus.Draft && !archived;
+        var writer = draft && member.Role != MemberRole.Viewer;
+        var reviewer = draft && member.Role is MemberRole.Owner or MemberRole.Manager;
+        var confirm = reviewer && !outdated && snapshot.Evidence.Any(x => x.Purpose == "Content") && (outcome.Kind != OutcomeKind.Task || snapshot.Owner is { Status: "Active", UserActive: true });
+        var duplicates = new List<Guid>();
+        if (outcome.Kind == OutcomeKind.Task)
+        {
+            // Compare both operands in PostgreSQL so collation/case folding is consistent.
+            duplicates = await db.Database.SqlQuery<Guid>($"SELECT o.id AS \"Value\" FROM outcome o JOIN LATERAL (SELECT title FROM outcome_revision r WHERE r.outcome_id = o.id ORDER BY revision_no DESC LIMIT 1) r ON true WHERE o.workspace_id = {outcome.WorkspaceId} AND o.meeting_id = {outcome.MeetingId} AND o.id <> {outcome.Id} AND o.kind = 'Task' AND o.review_status = 'Confirmed' AND lower(btrim(regexp_replace(r.title, '[[:space:]]+', ' ', 'g'))) = lower(btrim(regexp_replace({revision.Title}, '[[:space:]]+', ' ', 'g'))) ORDER BY o.id LIMIT 51").ToListAsync(ct);
+        }
+        return new(outcome.Id, outcome.WorkspaceId, outcome.MeetingId, outcome.TranscriptRevisionId, outcome.AnalysisRunId, outcome.Origin.ToString(), outcome.Kind.ToString(), outcome.ReviewStatus.ToString(), outcome.Version, outdated, snapshot,
+            new(writer, confirm, reviewer), duplicates.Take(50).ToArray(), DuplicateCriterion, duplicates.Count > 50);
+    }
+    private async Task<RevisionView> RevisionView(OutcomeRevision revision, CancellationToken ct)
+    {
+        MemberView? owner = null;
+        if (revision.OwnerMemberId.HasValue) owner = await db.Members.AsNoTracking().Where(x => x.WorkspaceId == revision.WorkspaceId && x.Id == revision.OwnerMemberId)
+            .Join(db.Users, m => m.UserId, u => u.Id, (m, u) => new MemberView(m.Id, u.Id, u.DisplayName, m.Status.ToString(), u.DisabledAt == null)).SingleAsync(ct);
+        var evidence = await db.Evidence.AsNoTracking().Where(x => x.WorkspaceId == revision.WorkspaceId && x.MeetingId == revision.MeetingId && x.OutcomeRevisionId == revision.Id)
+            .Join(db.Segments, e => e.SegmentId, s => s.Id, (e, s) => new { Segment = s, e.Purpose })
+            .OrderBy(x => x.Segment.SequenceNo).ThenBy(x => x.Purpose)
+            .Select(x => new EvidenceView(x.Segment.Id, x.Purpose.ToString(), x.Segment.SequenceNo, x.Segment.SpeakerLabel, x.Segment.StartMs, x.Segment.EndMs, x.Segment.Content)).ToListAsync(ct);
+        return new(revision.Id, revision.RevisionNo, revision.TranscriptRevisionId, revision.Title, revision.Body, revision.ProposedOwnerText, revision.ProposedDueText, revision.OwnerMemberId, owner, revision.DueDate, revision.ActorUserId, revision.CreatedAt, evidence);
+    }
+    public async Task<ReviewPage<RevisionView>> RevisionsAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, string? cursor, int limit, CancellationToken ct)
+    {
+        await Scope(user, workspace, meeting, ct); await FindOutcome(workspace, meeting, outcome, ct); Limit(limit);
+        var query = db.OutcomeRevisions.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.MeetingId == meeting && x.OutcomeId == outcome);
+        if (cursor is not null)
+        {
+            if (!int.TryParse(Decode(cursor), NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number < 1) throw new ReviewException(422, "InvalidCursor");
+            query = query.Where(x => x.RevisionNo < number);
+        }
+        var rows = await query.OrderByDescending(x => x.RevisionNo).Take(limit + 1).ToListAsync(ct); var views = new List<RevisionView>();
+        foreach (var row in rows.Take(limit)) views.Add(await RevisionView(row, ct));
+        return new(views, rows.Count > limit ? Encode(rows[limit - 1].RevisionNo.ToString(CultureInfo.InvariantCulture)) : null);
+    }
+    public async Task<RevisionView> RevisionAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, Guid revision, CancellationToken ct)
+    {
+        await Scope(user, workspace, meeting, ct); await FindOutcome(workspace, meeting, outcome, ct);
+        var row = await db.OutcomeRevisions.AsNoTracking().SingleOrDefaultAsync(x => x.WorkspaceId == workspace && x.MeetingId == meeting && x.OutcomeId == outcome && x.Id == revision, ct) ?? throw new ReviewException(404, "RevisionUnavailable");
+        return await RevisionView(row, ct);
+    }
+    public async Task<SegmentView> SegmentAsync(Guid user, Guid workspace, Guid meeting, Guid source, Guid segment, CancellationToken ct)
+    {
+        await Scope(user, workspace, meeting, ct);
+        return await db.Segments.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.MeetingId == meeting && x.TranscriptRevisionId == source && x.Id == segment)
+            .Select(x => new SegmentView(x.Id, x.TranscriptRevisionId, x.SequenceNo, x.SpeakerLabel, x.StartMs, x.EndMs, x.Content)).SingleOrDefaultAsync(ct) ?? throw new ReviewException(404, "SegmentUnavailable");
+    }
+    private IQueryable<ActivityEvent> Activities(Guid workspace, Guid? meeting) => db.Activities.AsNoTracking().Where(x => x.WorkspaceId == workspace && (meeting == null || x.MeetingId == meeting));
+    private IQueryable<ActivityView> ProjectActivities(IQueryable<ActivityEvent> query) => query.Select(x => new ActivityView(x.Id, x.WorkspaceId, x.MeetingId, x.ActorKind, x.ActorUserId, db.Users.Where(u => u.Id == x.ActorUserId).Select(u => u.DisplayName).FirstOrDefault(), x.ActorRole,
+            x.Action, x.MemberId, x.TranscriptRevisionId, x.AnalysisRunId, x.OutcomeId, x.OutcomeRevisionId, x.Reason, x.CorrelationId, x.OccurredAt));
+    public async Task<ReviewPage<ActivityView>> ActivityAsync(Guid user, Guid workspace, Guid meeting, Guid? outcome, string? cursor, int limit, CancellationToken ct)
+    {
+        await Scope(user, workspace, meeting, ct); Limit(limit);
+        if (outcome.HasValue) await FindOutcome(workspace, meeting, outcome.Value, ct);
+        var query = Activities(workspace, meeting).Where(x => outcome == null || x.OutcomeId == outcome);
+        if (cursor is not null)
+        {
+            var parts = Decode(cursor).Split('|');
+            if (parts.Length != 2 || !DateTimeOffset.TryParseExact(parts[0], "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) || !Guid.TryParse(parts[1], out var id)) throw new ReviewException(422, "InvalidCursor");
+            query = query.Where(x => x.OccurredAt < time || (x.OccurredAt == time && x.Id.CompareTo(id) < 0));
+        }
+        var rows = await ProjectActivities(query.OrderByDescending(x => x.OccurredAt).ThenByDescending(x => x.Id).Take(limit + 1)).ToListAsync(ct);
+        var last = rows.Take(limit).LastOrDefault(); return new(rows.Take(limit).ToArray(), rows.Count > limit && last is not null ? Encode($"{last.OccurredAt:O}|{last.Id}") : null);
+    }
+    public async Task<IReadOnlyList<ActivityView>> LegacyActivityAsync(Guid user, Guid workspace, int page, CancellationToken ct)
+    {
+        await ReviewStore.AuthorizeAsync(authorization, user, workspace, false, ct);
+        return await ProjectActivities(Activities(workspace, null).OrderByDescending(x => x.OccurredAt).ThenByDescending(x => x.Id).Skip(Math.Clamp(page, 0, 10000) * 50).Take(50)).ToListAsync(ct);
+    }
+    private static void Limit(int limit) { if (limit is < 1 or > 100) throw new ReviewException(422, "InvalidLimit"); }
+    private static string Encode(string value) => Convert.ToBase64String(Encoding.UTF8.GetBytes(value));
+    private static string Decode(string value)
+    {
+        if (value.Length > 256) throw new ReviewException(422, "InvalidCursor");
+        try { return Encoding.UTF8.GetString(Convert.FromBase64String(value)); }
+        catch (FormatException) { throw new ReviewException(422, "InvalidCursor"); }
+    }
+    private static Guid CursorId(string value) => Guid.TryParse(Decode(value), out var id) ? id : throw new ReviewException(422, "InvalidCursor");
+}

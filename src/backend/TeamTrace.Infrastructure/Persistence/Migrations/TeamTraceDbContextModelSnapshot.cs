@@ -285,6 +285,10 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ActorUserId");
 
+                    b.HasIndex("OutcomeId")
+                        .IsUnique()
+                        .HasFilter("action IN ('OutcomeConfirmed','OutcomeRejected')");
+
                     b.HasIndex("WorkspaceId", "MemberId");
 
                     b.HasIndex("MeetingId", "OccurredAt", "Id");
@@ -304,6 +308,10 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("activity_outcome", "(outcome_id IS NULL AND outcome_revision_id IS NULL) OR (outcome_id IS NOT NULL AND outcome_revision_id IS NOT NULL AND meeting_id IS NOT NULL)");
 
                             t.HasCheckConstraint("activity_proposed", "action <> 'OutcomeProposed' OR (outcome_revision_id IS NOT NULL AND analysis_run_id IS NOT NULL AND actor_kind = 'System')");
+
+                            t.HasCheckConstraint("activity_review", "action NOT IN ('OutcomeCreated','OutcomeCorrected','OutcomeConfirmed','OutcomeRejected') OR (actor_kind = 'Human' AND actor_user_id IS NOT NULL AND outcome_id IS NOT NULL AND outcome_revision_id IS NOT NULL AND transcript_revision_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("activity_review_reason", "action NOT IN ('OutcomeCreated','OutcomeCorrected','OutcomeRejected') OR (reason IS NOT NULL AND length(trim(reason)) > 0 AND length(reason) <= 1000)");
                         });
                 });
 

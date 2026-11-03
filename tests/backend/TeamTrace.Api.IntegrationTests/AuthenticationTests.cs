@@ -352,7 +352,7 @@ public sealed class AuthenticationTests
     public void InvalidAuthenticationConfigurationFailsAtStartup(string key, string value)
     {
         using var factory = new OidcApiFactory(new Dictionary<string, string?> { [key] = value });
-        var error = Assert.Throws<OptionsValidationException>(() => factory.CreateBrowser());
+        var error = StartupAssertions.OptionsValidation(() => factory.CreateBrowser(), factory.Logs);
         Assert.Contains(key, error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("private-value", error.Message, StringComparison.Ordinal);
     }
