@@ -40,9 +40,10 @@ import {
   validDraft,
 } from '../review-models';
 import { DraftEditor } from '../draft-editor/draft-editor';
+import { HandoffPanel } from '../handoff-panel/handoff-panel';
 @Component({
   selector: 'app-persisted-outcome-page',
-  imports: [FormsModule, RouterLink, DraftEditor],
+  imports: [FormsModule, RouterLink, DraftEditor, HandoffPanel],
   templateUrl: './persisted-outcome-page.html',
   styleUrls: ['../review-ui.scss'],
 })

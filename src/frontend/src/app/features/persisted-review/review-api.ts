@@ -29,6 +29,12 @@ export class ReviewApi {
       .pipe(timeout(20000));
   }
   post<T>(path: string, body: unknown): Observable<T> {
+    return this.mutate<T>('POST', path, body);
+  }
+  patch<T>(path: string, body: unknown): Observable<T> {
+    return this.mutate<T>('PATCH', path, body);
+  }
+  private mutate<T>(method: 'POST' | 'PATCH', path: string, body: unknown): Observable<T> {
     return this.http
       .get<CsrfResponse>(`${this.origin}/api/auth/csrf`, { withCredentials: true })
       .pipe(
@@ -37,7 +43,8 @@ export class ReviewApi {
           if (csrf.headerName !== 'X-CSRF-Token' || typeof csrf.token !== 'string' || !csrf.token)
             return throwError(() => new Error('Invalid CSRF response'));
           return this.http
-            .post<T>(`${this.origin}/api/workspaces${path}`, body, {
+            .request<T>(method, `${this.origin}/api/workspaces${path}`, {
+              body,
               withCredentials: true,
               headers: { [csrf.headerName]: csrf.token },
             })
@@ -76,6 +83,12 @@ export class PendingAnalysis {
 export function reviewError(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
     const code = typeof error.error?.code === 'string' ? error.error.code : '';
+    if (error.status === 503 && ['DestinationUnavailable', 'CredentialsUnavailable'].includes(code))
+      return 'Jira handoff is unavailable until the deployment target and credentials are configured.';
+    if (error.status === 409 && code === 'PreviewChanged')
+      return 'The Jira payload or assignment changed. Cancel this preview and inspect a new preview before sending.';
+    if (error.status === 409 && code === 'HandoffNotRetryable')
+      return 'This delivery cannot be retried. Refresh its status; Unknown deliveries require reconciliation.';
     if (error.status === 401) return 'Your session ended. Sign in again to continue.';
     if (error.status === 403)
       return 'Your workspace permissions changed. Refresh access before continuing.';
@@ -94,6 +107,10 @@ export function reviewError(error: unknown): string {
             OwnerUnavailable: 'The assigned member is no longer available.',
             InvalidEvidence: 'Choose Content evidence from this exact source revision.',
             ReasonRequired: 'Provide a reason of at most 1000 characters.',
+            AssigneeMappingRequired:
+              'A verified Jira assignee mapping or explicit unassigned policy is required.',
+            DestinationTitleTooLong:
+              'This title exceeds the Jira limit. Create and review a separate corrected proposal.',
           } as Record<string, string>
         )[code] ?? 'Check the fields, evidence, and current workspace members.'
       );
