@@ -79,7 +79,7 @@ internal static class AnalysisMapping
         var box = m.Entity<OutboxMessage>();
         box.ToTable("outbox_message", t =>
         {
-            t.HasCheckConstraint("outbox_type", "message_type = 'AnalysisRequested' AND schema_version = 1");
+            t.HasCheckConstraint("outbox_type", "schema_version = 1 AND ((message_type = 'AnalysisRequested' AND analysis_run_id IS NOT NULL AND task_handoff_id IS NULL) OR (message_type = 'HandoffRequested' AND task_handoff_id IS NOT NULL AND analysis_run_id IS NULL))");
             t.HasCheckConstraint("outbox_status", "status IN ('Pending','Processing','Published') AND version > 0 AND attempt_count >= 0");
             t.HasCheckConstraint("outbox_lease", "(status = 'Processing') = (lease_token IS NOT NULL AND lease_until IS NOT NULL)");
         });

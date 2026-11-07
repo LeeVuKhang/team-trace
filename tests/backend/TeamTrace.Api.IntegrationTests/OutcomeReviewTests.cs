@@ -227,8 +227,8 @@ public sealed class OutcomeReviewTests
     public async Task MigrationFromPopulated2AKeepsOutputsEvidenceActivityAndIdentity()
     {
         await using var f = await AnalysisFixture.CreateAsync();
-        await f.Db(db => db.GetService<IMigrator>().MigrateAsync("20261103073253_AddAnalysisPipeline"));
         var run = await f.RequestAsync(); await f.Tick(); var outcome = await f.ReadDb(db => db.Outcomes.SingleAsync()); var revision = await f.ReadDb(db => db.OutcomeRevisions.SingleAsync());
+        await f.Db(db => db.GetService<IMigrator>().MigrateAsync("20261103073253_AddAnalysisPipeline"));
         await f.Db(async db => { await db.Database.MigrateAsync(); await db.Database.MigrateAsync(); });
         Assert.Equal(outcome.Id, (await Detail(f, outcome.Id)).Id); Assert.Equal(revision.Id, (await Detail(f, outcome.Id)).LatestRevision.Id);
         Assert.Equal(run.Run.Id, await f.ReadDb(db => db.AnalysisRuns.Select(x => x.Id).SingleAsync())); Assert.Equal(1, await f.ReadDb(db => db.Evidence.CountAsync()));

@@ -65,7 +65,7 @@ Use responses consistent with the API's existing ProblemDetails setup. Distingui
 
 Use structured logging with operation identifiers where available. Avoid raw transcripts, model prompts containing meeting content, passwords, and tokens in logs. Keep diagnostic logging distinct from the product's audit history.
 
-Analysis uses leased claims, publisher confirms, at-least-once delivery, durable exponential retry (default 3 total attempts) and recovery scans; see docs/architecture/analysis-development.md. Test cancellation, failure and duplicate-delivery behavior when changing this flow. Handoff delivery policy remains separate and pending.
+Analysis uses leased claims, publisher confirms, at-least-once delivery, durable exponential retry (default 3 total attempts) and recovery scans; see docs/architecture/analysis-development.md. Test cancellation, failure and duplicate-delivery behavior when changing this flow. Jira Cloud handoff uses a separate queue/worker, exact-preview hashes and bounded explicit retries for definite failures only. Sending lease expiry or ambiguous provider response becomes Unknown and requires verified reconciliation; never apply analysis retry to remote create. See [handoff contract/runbook](docs/architecture/task-handoff.md). Jira Cloud was selected by the user; real site/project/issue type/credentials and real-create verification remain pending. No synthetic destination belongs in production DI.
 
 ## Development and verification
 
@@ -105,3 +105,5 @@ There is no dedicated lint script. Build/analyzers and formatting checks are sep
 Update `context.md` when confirmed scope, assumptions, or implementation status change; update this guide when commands or working conventions change. Reference requirement IDs where relevant and distinguish intended behavior from verified implementation.
 
 A change is done when its requested behavior is complete, applicable checks pass, dependency/configuration changes are explained, and documentation matches the result. Report remaining failures and unverified behavior explicitly. Passing scaffold tests does not establish AI quality, production readiness, or completed external integrations.
+
+Phase 3 status: Jira Cloud connection/handoff persistence, preview/API/worker/retry/reconciliation and real outcome UI are implemented. Use docs/architecture/task-handoff.md for current contract and configuration; earlier statements that handoff has no code are superseded. Real Jira creation remains pending supplied test site/project/type/credentials. Do not register the browser fixture destination in a production host.

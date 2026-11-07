@@ -5,7 +5,8 @@ public sealed class OutboxMessage
 {
     public Guid Id { get; init; } = Guid.NewGuid();
     public Guid WorkspaceId { get; init; }
-    public Guid AnalysisRunId { get; init; }
+    public Guid? AnalysisRunId { get; init; }
+    public Guid? TaskHandoffId { get; init; }
     public string MessageType { get; init; } = "AnalysisRequested";
     public int SchemaVersion { get; init; } = 1;
     public OutboxStatus Status { get; set; }

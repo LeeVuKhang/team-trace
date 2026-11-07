@@ -29,7 +29,7 @@ public sealed record OutcomeView(Guid Id, Guid WorkspaceId, Guid MeetingId, Guid
     ReviewActions PermittedActions, IReadOnlyList<Guid> PossibleDuplicateOutcomeIds, string DuplicateCriterion, bool DuplicateMatchesTruncated);
 public sealed record ActivityView(Guid Id, Guid WorkspaceId, Guid? MeetingId, string ActorKind, Guid? ActorUserId,
     string? ActorDisplayName, string? ActorRole, string Action, Guid? MemberId, Guid? TranscriptRevisionId,
-    Guid? AnalysisRunId, Guid? OutcomeId, Guid? OutcomeRevisionId, string? Reason, string? CorrelationId, DateTimeOffset OccurredAt);
+    Guid? AnalysisRunId, Guid? OutcomeId, Guid? OutcomeRevisionId, string? Reason, string? CorrelationId, DateTimeOffset OccurredAt, Guid? TaskHandoffId = null, Guid? ConnectionId = null);
 public sealed record ReviewPage<T>(IReadOnlyList<T> Items, string? NextCursor);
 public sealed record OutcomeFilter(Guid? AnalysisRunId = null, string? Origin = null, Guid? TranscriptRevisionId = null,
     string? Kind = null, string? ReviewStatus = null, Guid? OwnerMemberId = null, DateOnly? DueFrom = null,

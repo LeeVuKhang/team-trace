@@ -113,7 +113,7 @@ public sealed class AnalysisStore(TeamTraceDbContext db, IWorkspaceAuthorization
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var now = Now;
-        var box = await db.Outbox.FromSqlInterpolated($"SELECT * FROM outbox_message WHERE (status = 'Pending' AND available_at <= {now}) OR (status = 'Processing' AND lease_until <= {now}) ORDER BY available_at, id LIMIT 1 FOR UPDATE SKIP LOCKED").SingleOrDefaultAsync(ct);
+        var box = await db.Outbox.FromSqlInterpolated($"SELECT * FROM outbox_message WHERE message_type = 'AnalysisRequested' AND ((status = 'Pending' AND available_at <= {now}) OR (status = 'Processing' AND lease_until <= {now})) ORDER BY available_at, id LIMIT 1 FOR UPDATE SKIP LOCKED").SingleOrDefaultAsync(ct);
         if (box is null) return null;
         box.Status = OutboxStatus.Processing; box.LeaseToken = Guid.NewGuid(); box.LeaseUntil = now + Lease; box.AttemptCount++; box.Version++;
         var run = await db.AnalysisRuns.AsNoTracking().SingleAsync(x => x.Id == box.AnalysisRunId, ct);

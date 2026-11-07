@@ -1,10 +1,10 @@
 # Phase 3 — Bàn giao task tới một hệ thống thực tế
 
-Trạng thái: **chưa triển khai**. Đọc [context chung](README.md), UC-06 và ERD/transaction handoff. Nhánh `feat/task-handoff`, phụ thuộc 2A–2C và Task Confirmed có exact revision. Đáp ứng FR-09 và history FR-10. Chỉ **một** provider/đích demo, một chiều; không sync trạng thái execution hay quản lý project trong TeamTrace.
+Trạng thái 03/11/2026: **đã triển khai code/schema/API/worker/UI cho Jira Cloud; kiểm chứng tạo issue thật còn pending**. Người dùng đã chọn Jira Cloud nhưng chưa có site/project/type/credentials. Xem [contract/runbook thực tế](../architecture/task-handoff.md). Nội dung kế hoạch dưới đây giữ để đối chiếu; adapter/fixture synthetic không hoàn tất FR-09. Nhánh `feat/task-handoff`, phụ thuộc 2A–2C và Task Confirmed có exact revision. Chỉ một provider, một chiều.
 
 ## Đầu vào cần xác định
 
-Jira mới là ứng viên, chưa được chọn. Trước khi hoàn thiện adapter thật cần: provider và phiên bản/API, base URL tin cậy, project/type cho phép tạo task, phương thức credential được cấp, capability idempotency/search, quy tắc assignee và tài khoản test có quyền. Đọc cấu hình đã có trước khi hỏi lại; không tự cài thêm provider hay chọn Jira chỉ vì có sample screen.
+Đã chọn Jira Cloud REST v3. Còn thiếu base URL tin cậy, project/type cho phép tạo task, credential được cấp, quy tắc assignee và tài khoản test có quyền. Không giả định site thực tế có idempotency hoặc search đủ để chứng minh chưa tạo; Unknown chỉ được đối soát bằng bằng chứng server kiểm tra.
 
 Trong lúc thiếu đầu vào, có thể làm state machine/schema/ports/contract tests/UI states bằng fake adapter. Adapter giả chứng minh contract, **không hoàn tất FR-09**. Việc kiểm chứng tạo task bên ngoài cần nằm trong phạm vi được giao và một project test được chỉ định; không tự gửi dữ liệu meeting thật để demo.
 

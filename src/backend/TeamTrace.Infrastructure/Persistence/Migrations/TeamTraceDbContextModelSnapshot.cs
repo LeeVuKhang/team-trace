@@ -143,7 +143,7 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("AnalysisRunId")
+                    b.Property<Guid?>("AnalysisRunId")
                         .HasColumnType("uuid")
                         .HasColumnName("analysis_run_id");
 
@@ -185,6 +185,10 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("status");
 
+                    b.Property<Guid?>("TaskHandoffId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_handoff_id");
+
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("integer")
@@ -204,13 +208,204 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("WorkspaceId", "AnalysisRunId");
 
+                    b.HasIndex("WorkspaceId", "TaskHandoffId");
+
                     b.ToTable("outbox_message", null, t =>
                         {
                             t.HasCheckConstraint("outbox_lease", "(status = 'Processing') = (lease_token IS NOT NULL AND lease_until IS NOT NULL)");
 
                             t.HasCheckConstraint("outbox_status", "status IN ('Pending','Processing','Published') AND version > 0 AND attempt_count >= 0");
 
-                            t.HasCheckConstraint("outbox_type", "message_type = 'AnalysisRequested' AND schema_version = 1");
+                            t.HasCheckConstraint("outbox_type", "schema_version = 1 AND ((message_type = 'AnalysisRequested' AND analysis_run_id IS NOT NULL AND task_handoff_id IS NULL) OR (message_type = 'HandoffRequested' AND task_handoff_id IS NOT NULL AND analysis_run_id IS NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("TeamTrace.Domain.Handoff.IntegrationConnection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BaseUrl")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("base_url");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<string>("IssueTypeId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("issue_type_id");
+
+                    b.Property<string>("ProjectId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("TargetReference")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("target_reference");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("WorkspaceId", "TargetReference")
+                        .IsUnique();
+
+                    b.ToTable("integration_connection", null, t =>
+                        {
+                            t.HasCheckConstraint("connection_provider", "provider = 'jira-cloud'");
+
+                            t.HasCheckConstraint("connection_version", "version > 0");
+                        });
+                });
+
+            modelBuilder.Entity("TeamTrace.Domain.Handoff.TaskHandoff", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_count");
+
+                    b.Property<DateTimeOffset?>("CheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_at");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<Guid>("ConnectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("connection_id");
+
+                    b.Property<string>("ErrorCode")
+                        .HasColumnType("text")
+                        .HasColumnName("error_code");
+
+                    b.Property<string>("ExternalId")
+                        .HasColumnType("text")
+                        .HasColumnName("external_id");
+
+                    b.Property<string>("ExternalUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("external_url");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<Guid?>("LeaseToken")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lease_token");
+
+                    b.Property<DateTimeOffset?>("LeaseUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_until");
+
+                    b.Property<Guid>("MeetingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("meeting_id");
+
+                    b.Property<Guid>("OutcomeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("outcome_id");
+
+                    b.Property<Guid>("OutcomeRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("outcome_revision_id");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by_user_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("WorkspaceId", "MeetingId", "OutcomeId", "OutcomeRevisionId", "Id");
+
+                    b.HasAlternateKey("WorkspaceId", "MeetingId", "OutcomeId", "OutcomeRevisionId", "ConnectionId", "Id")
+                        .HasName("AK_task_handoff_workspace_id_meeting_id_outcome_id_outcome_re~1");
+
+                    b.HasIndex("LeaseUntil")
+                        .HasFilter("status = 'Sending'");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("OutcomeId", "ConnectionId")
+                        .IsUnique();
+
+                    b.HasIndex("WorkspaceId", "ConnectionId");
+
+                    b.HasIndex("WorkspaceId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.ToTable("task_handoff", null, t =>
+                        {
+                            t.HasCheckConstraint("handoff_lease", "(status = 'Sending') = (lease_token IS NOT NULL AND lease_until IS NOT NULL)");
+
+                            t.HasCheckConstraint("handoff_positive", "version > 0 AND attempt_count >= 0");
+
+                            t.HasCheckConstraint("handoff_status", "status IN ('Pending','Sending','Succeeded','Failed','Unknown')");
+
+                            t.HasCheckConstraint("handoff_success", "status <> 'Succeeded' OR (external_id IS NOT NULL AND length(trim(external_id)) > 0 AND external_url IS NOT NULL AND completed_at IS NOT NULL)");
                         });
                 });
 
@@ -245,6 +440,10 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("analysis_run_id");
 
+                    b.Property<Guid?>("ConnectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("connection_id");
+
                     b.Property<string>("CorrelationId")
                         .HasColumnType("text")
                         .HasColumnName("correlation_id");
@@ -273,6 +472,10 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("reason");
 
+                    b.Property<Guid?>("TaskHandoffId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_handoff_id");
+
                     b.Property<Guid?>("TranscriptRevisionId")
                         .HasColumnType("uuid")
                         .HasColumnName("transcript_revision_id");
@@ -289,6 +492,8 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("action IN ('OutcomeConfirmed','OutcomeRejected')");
 
+                    b.HasIndex("WorkspaceId", "ConnectionId");
+
                     b.HasIndex("WorkspaceId", "MemberId");
 
                     b.HasIndex("MeetingId", "OccurredAt", "Id");
@@ -299,11 +504,17 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("WorkspaceId", "OccurredAt", "Id");
 
-                    b.HasIndex("WorkspaceId", "MeetingId", "OutcomeId", "OutcomeRevisionId");
+                    b.HasIndex("WorkspaceId", "MeetingId", "OutcomeId", "OutcomeRevisionId", "ConnectionId", "TaskHandoffId");
 
                     b.ToTable("activity_event", null, t =>
                         {
                             t.HasCheckConstraint("activity_actor", "(actor_kind = 'Human' AND actor_user_id IS NOT NULL) OR (actor_kind = 'System' AND actor_user_id IS NULL)");
+
+                            t.HasCheckConstraint("activity_handoff", "(task_handoff_id IS NULL OR (connection_id IS NOT NULL AND outcome_id IS NOT NULL AND outcome_revision_id IS NOT NULL AND meeting_id IS NOT NULL)) AND (action NOT LIKE 'Handoff%' OR task_handoff_id IS NOT NULL) AND (action NOT LIKE 'Connection%' OR connection_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("activity_handoff_actor", "action NOT IN ('ConnectionCreated','ConnectionEnabled','ConnectionDisabled','HandoffRequested','HandoffRetryRequested','HandoffReconciled','HandoffReconciliationUnresolved') OR actor_kind = 'Human'");
+
+                            t.HasCheckConstraint("activity_handoff_reason", "action <> 'HandoffRetryRequested' OR (reason IS NOT NULL AND length(trim(reason)) > 0 AND length(reason) <= 1000)");
 
                             t.HasCheckConstraint("activity_outcome", "(outcome_id IS NULL AND outcome_revision_id IS NULL) OR (outcome_id IS NOT NULL AND outcome_revision_id IS NOT NULL AND meeting_id IS NOT NULL)");
 
@@ -836,6 +1047,49 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("WorkspaceId", "AnalysisRunId")
                         .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TeamTrace.Domain.Handoff.TaskHandoff", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "TaskHandoffId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("TeamTrace.Domain.Handoff.IntegrationConnection", b =>
+                {
+                    b.HasOne("TeamTrace.Domain.Intake.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TeamTrace.Domain.Intake.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TeamTrace.Domain.Handoff.TaskHandoff", b =>
+                {
+                    b.HasOne("TeamTrace.Domain.Intake.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TeamTrace.Domain.Handoff.IntegrationConnection", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "ConnectionId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TeamTrace.Domain.Outcomes.OutcomeRevision", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "MeetingId", "OutcomeId", "OutcomeRevisionId")
+                        .HasPrincipalKey("WorkspaceId", "MeetingId", "OutcomeId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -852,6 +1106,12 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         .HasForeignKey("WorkspaceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("TeamTrace.Domain.Handoff.IntegrationConnection", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "ConnectionId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("TeamTrace.Domain.Intake.Meeting", null)
                         .WithMany()
@@ -881,6 +1141,12 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("WorkspaceId", "MeetingId", "OutcomeId", "OutcomeRevisionId")
                         .HasPrincipalKey("WorkspaceId", "MeetingId", "OutcomeId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TeamTrace.Domain.Handoff.TaskHandoff", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "MeetingId", "OutcomeId", "OutcomeRevisionId", "ConnectionId", "TaskHandoffId")
+                        .HasPrincipalKey("WorkspaceId", "MeetingId", "OutcomeId", "OutcomeRevisionId", "ConnectionId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
