@@ -248,7 +248,12 @@ public sealed class AnalysisTests
     public async Task ApiAcceptsAndPollsRunAndTerminalReplayWithInjectedReplacementAdapter()
     {
         await using var f = await AnalysisFixture.CreateAsync(); using var oidc = new OidcApiFactory(f.Settings);
-        using var factory = oidc.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton<IAnalysisModelAdapter>(f.Adapter)));
+        using var factory = oidc.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            // The API schedules work that the fixture worker claims using this same clock.
+            services.AddSingleton<TimeProvider>(f.Clock);
+            services.AddSingleton<IAnalysisModelAdapter>(f.Adapter);
+        }));
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(OidcApiFactory.ApiOrigin), AllowAutoRedirect = false, HandleCookies = true });
         using var login = await client.GetAsync("/api/auth/login/google"); using var callback = await client.GetAsync(oidc.CreateCallback(login.Headers.Location!, "google")); Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
         var user = (await client.GetFromJsonAsync<JsonElement>("/api/auth/me")).GetProperty("userId").GetGuid();
@@ -257,7 +262,7 @@ public sealed class AnalysisTests
         var path = $"/api/workspaces/{f.Workspace}/meetings/{f.Meeting}/analysis-runs"; var request = f.Request();
         using var accepted = await client.PostAsJsonAsync(path, request); Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode); Assert.NotNull(accepted.Headers.Location);
         using var replay = await client.PostAsJsonAsync(path, request); Assert.Equal(HttpStatusCode.Accepted, replay.StatusCode);
-        f.Clock.Advance(2); await f.Tick();
+        await f.Tick();
         var completed = await client.GetFromJsonAsync<JsonElement>(accepted.Headers.Location); Assert.Equal("Succeeded", completed.GetProperty("status").GetString()); Assert.Equal(1, completed.GetProperty("taskCount").GetInt32());
         using var terminal = await client.PostAsJsonAsync(path, request); Assert.Equal(HttpStatusCode.OK, terminal.StatusCode);
         Assert.Equal(1, f.Adapter.Calls); Assert.Equal(1, await f.ReadDb(db => db.AnalysisRuns.CountAsync()));
