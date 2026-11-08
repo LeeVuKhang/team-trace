@@ -54,6 +54,26 @@ export interface Snapshot extends DraftContent {
   owner: Member | null;
   evidence: EvidenceView[];
 }
+export interface DecisionLink {
+  outcomeId: string;
+  meetingId: string;
+}
+export interface DecisionLedgerItem {
+  id: string;
+  meetingId: string;
+  meetingTitle: string;
+  version: number;
+  transcriptRevisionId: string;
+  isOutdated: boolean;
+  revisionId: string;
+  revisionNo: number;
+  title: string;
+  confirmedAt: string | null;
+  confirmedByUserId: string | null;
+  confirmedByDisplayName: string | null;
+  supersedes: DecisionLink | null;
+  supersededBy: DecisionLink | null;
+}
 export interface Outcome {
   id: string;
   workspaceId: string;
@@ -70,6 +90,8 @@ export interface Outcome {
   possibleDuplicateOutcomeIds: string[];
   duplicateCriterion: string;
   duplicateMatchesTruncated: boolean;
+  supersedes?: DecisionLink | null;
+  supersededBy?: DecisionLink | null;
 }
 export interface Run {
   id: string;

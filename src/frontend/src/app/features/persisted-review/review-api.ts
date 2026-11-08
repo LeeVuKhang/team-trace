@@ -93,6 +93,10 @@ export function reviewError(error: unknown): string {
     if (error.status === 403)
       return 'Your workspace permissions changed. Refresh access before continuing.';
     if (error.status === 404) return 'This record is unavailable in this workspace.';
+    if (error.status === 409 && code === 'DecisionAlreadySuperseded')
+      return 'This decision already has a confirmed replacement. Review the ledger before choosing a target.';
+    if (error.status === 409 && code === 'DecisionTargetChanged')
+      return 'The selected decision changed. Reload the record and review the target again.';
     if (error.status === 409)
       return 'This record or source changed. Review the current record before submitting again.';
     if (error.status === 503)
@@ -105,6 +109,7 @@ export function reviewError(error: unknown): string {
           {
             TaskOwnerRequired: 'Assign an active workspace member before confirming.',
             OwnerUnavailable: 'The assigned member is no longer available.',
+            InvalidDecisionTarget: 'Choose an effective confirmed decision from this workspace.',
             InvalidEvidence: 'Choose Content evidence from this exact source revision.',
             ReasonRequired: 'Provide a reason of at most 1000 characters.',
             AssigneeMappingRequired:

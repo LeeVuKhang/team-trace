@@ -29,6 +29,7 @@ import { ReviewContext } from '../review-context';
 import { part } from '../review-api';
 import {
   Activity,
+  DecisionLedgerItem,
   DraftContent,
   Outcome,
   Page,
@@ -54,6 +55,7 @@ export class PersistedOutcomePage {
   private readonly destroy = inject(DestroyRef);
   private readonly reset = new Subject<void>();
   private evidenceRequest?: Subscription;
+  private targetRequest?: Subscription;
   readonly outcome = signal<Outcome | null>(null);
   readonly snapshot = signal<Snapshot | null>(null);
   readonly historical = signal(false);
@@ -68,6 +70,12 @@ export class PersistedOutcomePage {
   readonly comparison = signal<Outcome | null>(null);
   readonly needsReload = signal(false);
   readonly preview = signal(false);
+  readonly targets = signal<DecisionLedgerItem[]>([]);
+  readonly targetCursor = signal<string | null>(null);
+  readonly targetsLoading = signal(false);
+  readonly targetError = signal('');
+  readonly targetId = signal('');
+  readonly target = computed(() => this.targets().find((row) => row.id === this.targetId()));
   readonly evidence = signal<Segment | null>(null);
   readonly evidenceLoading = signal(false);
   readonly revisions = signal<Snapshot[]>([]);
@@ -191,6 +199,7 @@ export class PersistedOutcomePage {
     this.conflict.set(false);
     this.comparison.set(null);
     this.preview.set(false);
+    this.clearTargets();
     this.needsReload.set(false);
     this.evidence.set(null);
     this.evidenceLoading.set(false);
@@ -204,6 +213,7 @@ export class PersistedOutcomePage {
   edit() {
     this.editing.set(true);
     this.preview.set(false);
+    this.clearTargets();
   }
   changed(draft: DraftContent) {
     this.draft.set(draft);
@@ -238,20 +248,58 @@ export class PersistedOutcomePage {
     });
   }
   openPreview() {
-    if (this.canConfirm()) this.preview.set(true);
+    if (!this.canConfirm() || this.preview()) return;
+    this.clearTargets();
+    this.preview.set(true);
+    if (this.outcome()?.kind === 'Decision') this.loadTargets();
   }
   cancelPreview() {
     this.preview.set(false);
+    this.clearTargets();
     this.previewButton()?.nativeElement.focus();
+  }
+  private clearTargets() {
+    this.targetRequest?.unsubscribe();
+    this.targets.set([]);
+    this.targetCursor.set(null);
+    this.targetsLoading.set(false);
+    this.targetError.set('');
+    this.targetId.set('');
+  }
+  loadTargets() {
+    const scope = this.context.scope();
+    if (!scope || !this.preview() || this.outcome()?.kind !== 'Decision' || this.targetsLoading())
+      return;
+    this.targetsLoading.set(true);
+    this.targetError.set('');
+    this.targetRequest = this.guarded(
+      this.context.api.get<Page<DecisionLedgerItem>>(`/${part(scope.workspaceId)}/decisions`, {
+        status: 'effective',
+        cursor: this.targetCursor(),
+      }),
+    ).subscribe({
+      next: (page) => {
+        this.targets.update((rows) => uniqueRecords([...rows, ...page.items]));
+        this.targetCursor.set(page.nextCursor);
+        this.targetsLoading.set(false);
+      },
+      error: (error) => {
+        this.targetsLoading.set(false);
+        this.targetError.set(this.context.fail(error));
+      },
+    });
   }
   confirm() {
     const o = this.outcome(),
       s = this.context.scope();
     if (!o || !s || this.busy() || !this.canConfirm()) return;
+    const target = this.target();
+    if (this.targetId() && !target) return;
     this.mutate(`${s.path}/outcomes/${part(o.id)}/confirm`, {
       expectedVersion: o.version,
       expectedRevisionId: o.latestRevision.id,
       expectedTranscriptRevisionId: o.transcriptRevisionId,
+      ...(target ? { supersedesOutcomeId: target.id, expectedTargetVersion: target.version } : {}),
     });
   }
   reject() {
@@ -271,6 +319,7 @@ export class PersistedOutcomePage {
       next: () => {
         this.busy.set(false);
         this.preview.set(false);
+        this.clearTargets();
         this.notice.set('Change saved. Reloading the committed record…');
         this.needsReload.set(true);
         this.reloadCurrent();
@@ -299,6 +348,7 @@ export class PersistedOutcomePage {
         this.loading.set(false);
         this.conflict.set(false);
         this.error.set('');
+        this.clearTargets();
         this.notice.set('Record refreshed from the server.');
         this.reason = '';
         this.rejectionReason = '';
