@@ -501,32 +501,85 @@ async function fixtureReady() {
     await page
       .getByText("Reviewed outcome · read-only.", { exact: false })
       .waitFor();
-    await page.goto(meetingUrl);
-    await page.getByText("Add a manual draft", { exact: true }).click();
-    await page
-      .getByRole("combobox", { name: "Proposal kind", exact: true })
-      .selectOption("Decision");
-    await page
-      .getByLabel("Title", { exact: true })
-      .fill("Archive browser draft");
-    await page
-      .getByLabel("Body", { exact: true })
-      .fill("Read-only after archive.");
-    await page
-      .getByRole("checkbox", {
-        name: "Content evidence segment 1",
-        exact: true,
-      })
-      .check();
-    await page
-      .getByLabel("Reason for manual proposal", { exact: true })
-      .fill("Archive guard fixture.");
-    await page
-      .getByRole("button", { name: "Create manual draft", exact: true })
-      .click();
-    await page
-      .getByRole("heading", { name: "Archive browser draft", exact: true })
-      .waitFor();
+    const createDecision = async (title, body) => {
+      await page.goto(meetingUrl);
+      await page.getByText("Add a manual draft", { exact: true }).click();
+      await page.getByRole("combobox", { name: "Proposal kind", exact: true }).selectOption("Decision");
+      await page.getByLabel("Title", { exact: true }).fill(title);
+      await page.getByLabel("Body", { exact: true }).fill(body);
+      await page.getByRole("checkbox", { name: "Content evidence segment 1", exact: true }).check();
+      await page.getByLabel("Reason for manual proposal", { exact: true }).fill("Decision browser fixture.");
+      await page.getByRole("button", { name: "Create manual draft", exact: true }).click();
+      await page.getByRole("heading", { name: title, exact: true }).waitFor();
+      await page.waitForURL(/\/outcomes\/[0-9a-f-]+$/);
+      return page.url();
+    };
+    const earlierTitle = "Original browser decision";
+    const earlierUrl = await createDecision(earlierTitle, "Keep this original decision and source.");
+    await page.getByRole("button", { name: "Preview confirmation", exact: true }).click();
+    await page.getByRole("button", { name: "Confirm revision 1", exact: true }).click();
+    await page.getByText("Decision · Outcome Confirmed", { exact: true }).waitFor();
+
+    const competingUrl = await createDecision("Competing browser decision", "A competing proposal.");
+    const contender = await context.newPage();
+    contender.on("console", consoleError);
+    contender.on("pageerror", (e) => errors.push(e.message));
+    await contender.goto(competingUrl);
+    await contender.getByRole("button", { name: "Preview confirmation", exact: true }).click();
+    const earlierId = new URL(earlierUrl).pathname.split("/").at(-1);
+    await contender.getByRole("combobox", { name: "Effective decision to replace" }).selectOption(earlierId);
+
+    const replacementTitle = "Replacement browser decision";
+    const replacementUrl = await createDecision(replacementTitle, "Replace the earlier decision.");
+    await page.getByRole("button", { name: "Preview confirmation", exact: true }).click();
+    const target = page.getByRole("combobox", { name: "Effective decision to replace" });
+    await target.selectOption(earlierId);
+    await page.getByText("Confirmation will replace", { exact: false }).waitFor();
+    const reviewTarget = page.getByRole("link", { name: "Review selected decision in a new tab" });
+    assert.equal(new URL(await reviewTarget.getAttribute("href"), base).href, earlierUrl);
+    await page.getByRole("button", { name: "Confirm replacement", exact: true }).click();
+    const earlierLink = page.getByRole("link", { name: "Earlier decision", exact: true });
+    await earlierLink.click();
+    await page.waitForURL(earlierUrl);
+    await contender.getByRole("button", { name: "Confirm replacement", exact: true }).click();
+    await contender.getByText("This decision already has a confirmed replacement.", { exact: false }).waitFor();
+    await contender.getByText("Selected replacement target:", { exact: false }).waitFor();
+    await contender.getByText("Decision · Outcome Draft", { exact: true }).waitFor();
+    await contender.close();
+    await page.getByText("Superseded", { exact: true }).waitFor();
+    await page.getByText("Keep this original decision and source.", { exact: true }).waitFor();
+    await page.getByRole("button", { name: /Content · segment 1/ }).click();
+    await page.getByRole("heading", { name: "Exact evidence · segment 1", exact: true }).waitFor();
+    await page.getByRole("link", { name: "Replacement decision", exact: true }).click();
+    await page.waitForURL(replacementUrl);
+    await page.getByRole("heading", { name: replacementTitle, exact: true }).waitFor();
+    await page.getByRole("link", { name: "Decision Ledger for this meeting", exact: true }).click();
+    await page.waitForURL(/\/decisions\?meetingId=/);
+    await page.getByRole("link", { name: replacementTitle, exact: true }).waitFor();
+    assert.equal(await page.getByRole("link", { name: earlierTitle, exact: true }).count(), 0);
+
+    await control({ role: "Viewer" });
+    await page.reload();
+    const status = page.getByRole("combobox", { name: "Decision status" });
+    await status.selectOption("superseded");
+    await page.getByRole("link", { name: earlierTitle, exact: true }).waitFor();
+    assert.equal(await page.getByRole("link", { name: replacementTitle, exact: true }).count(), 0);
+    await status.selectOption("all");
+    await page.getByRole("link", { name: replacementTitle, exact: true }).waitFor();
+    await page.getByRole("link", { name: earlierTitle, exact: true }).waitFor();
+    for (const width of [320, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await page.screenshot({ path: `${artifacts}/decision-ledger-${width}.png`, fullPage: true });
+    }
+    await page.getByRole("link", { name: earlierTitle, exact: true }).click();
+    await page.waitForURL(earlierUrl);
+    await page.getByRole("heading", { name: "Outcome history", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Open event snapshot", exact: true }).first().click();
+    await page.getByText("Historical snapshot, read-only.", { exact: false }).waitFor();
+    await control({ role: "Owner" });
+
+    await createDecision("Archive browser draft", "Read-only after archive.");
     await control({ archive: meetingId });
     await page.reload();
     await page
@@ -596,7 +649,7 @@ async function fixtureReady() {
     );
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: production UI, synthetic OIDC/model/Jira with real API/PostgreSQL/RabbitMQ/analysis and handoff workers; exact handoff preview; Failed/retry; Unknown/reconcile/reload; three deliberate creates without duplicate delivery; lost-response requestKey retry; segment 201; member page 2; two-tab conflict; exact confirmation/rejection/history/reload; manual draft; 503/Failed/empty; role/source changes; archive/isolation/logout; safe text; keyboard focus; 320/768/1440px.",
+      "PASS: production UI, synthetic OIDC/model/Jira with real API/PostgreSQL/RabbitMQ/analysis and handoff workers; exact handoff preview; Failed/retry; Unknown/reconcile/reload; three deliberate creates without duplicate delivery; lost-response requestKey retry; segment 201; member page 2; two-tab conflict; exact confirmation/rejection/history/reload; manual draft; Decision Ledger filters/replacement conflict/reload/evidence/history/Viewer; 503/Failed/empty; role/source changes; archive/isolation/logout; safe text; keyboard focus; 320/768/1440px.",
     );
   } catch (e) {
     for (const [index, failedPage] of context.pages().entries()) {
