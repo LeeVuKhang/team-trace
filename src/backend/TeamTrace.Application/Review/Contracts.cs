@@ -13,7 +13,8 @@ public sealed record DraftContent(string Title, string Body, string? ProposedOwn
     Guid? OwnerMemberId, DateOnly? DueDate, EvidenceInput[] Evidence);
 public sealed record ManualDraft(Guid TranscriptRevisionId, int ExpectedMeetingVersion, string Kind, DraftContent Content, string Reason);
 public sealed record CorrectDraft(int ExpectedVersion, Guid ExpectedRevisionId, DraftContent Content, string Reason);
-public sealed record ConfirmDraft(int ExpectedVersion, Guid ExpectedRevisionId, Guid ExpectedTranscriptRevisionId);
+public sealed record ConfirmDraft(int ExpectedVersion, Guid ExpectedRevisionId, Guid ExpectedTranscriptRevisionId,
+    Guid? SupersedesOutcomeId = null, int? ExpectedTargetVersion = null);
 public sealed record RejectDraft(int ExpectedVersion, Guid ExpectedRevisionId, string Reason);
 public sealed record ReviewResult(Guid Id, int Version, Guid RevisionId, string ReviewStatus, Guid TranscriptRevisionId);
 public sealed record EvidenceKey(Guid SegmentId, EvidencePurpose Purpose);
@@ -26,10 +27,17 @@ public sealed record RevisionView(Guid Id, int RevisionNo, Guid TranscriptRevisi
 public sealed record ReviewActions(bool Correct, bool Confirm, bool Reject);
 public sealed record OutcomeView(Guid Id, Guid WorkspaceId, Guid MeetingId, Guid TranscriptRevisionId, Guid? AnalysisRunId,
     string Origin, string Kind, string ReviewStatus, int Version, bool IsOutdated, RevisionView LatestRevision,
-    ReviewActions PermittedActions, IReadOnlyList<Guid> PossibleDuplicateOutcomeIds, string DuplicateCriterion, bool DuplicateMatchesTruncated);
+    ReviewActions PermittedActions, IReadOnlyList<Guid> PossibleDuplicateOutcomeIds, string DuplicateCriterion, bool DuplicateMatchesTruncated,
+    DecisionLink? Supersedes = null, DecisionLink? SupersededBy = null);
+public sealed record DecisionLink(Guid OutcomeId, Guid MeetingId);
+public sealed record DecisionLedgerItem(Guid Id, Guid MeetingId, string MeetingTitle, int Version, Guid TranscriptRevisionId,
+    bool IsOutdated, Guid RevisionId, int RevisionNo, string Title, DateTimeOffset? ConfirmedAt,
+    Guid? ConfirmedByUserId, string? ConfirmedByDisplayName, DecisionLink? Supersedes, DecisionLink? SupersededBy);
+public sealed record DecisionFilter(string Status = "effective", Guid? MeetingId = null, string? Cursor = null, int Limit = 50);
 public sealed record ActivityView(Guid Id, Guid WorkspaceId, Guid? MeetingId, string ActorKind, Guid? ActorUserId,
     string? ActorDisplayName, string? ActorRole, string Action, Guid? MemberId, Guid? TranscriptRevisionId,
-    Guid? AnalysisRunId, Guid? OutcomeId, Guid? OutcomeRevisionId, string? Reason, string? CorrelationId, DateTimeOffset OccurredAt, Guid? TaskHandoffId = null, Guid? ConnectionId = null);
+    Guid? AnalysisRunId, Guid? OutcomeId, Guid? OutcomeRevisionId, string? Reason, string? CorrelationId, DateTimeOffset OccurredAt, Guid? TaskHandoffId = null, Guid? ConnectionId = null,
+    Guid? SupersedesOutcomeId = null);
 public sealed record ReviewPage<T>(IReadOnlyList<T> Items, string? NextCursor);
 public sealed record OutcomeFilter(Guid? AnalysisRunId = null, string? Origin = null, Guid? TranscriptRevisionId = null,
     string? Kind = null, string? ReviewStatus = null, Guid? OwnerMemberId = null, DateOnly? DueFrom = null,
@@ -42,6 +50,8 @@ public interface IReviewTransaction
     Task<bool> IsActiveOwnerAsync(Guid member, CancellationToken ct);
     Task<bool> EvidenceExistsAsync(Guid source, IReadOnlyList<EvidenceKey> evidence, CancellationToken ct);
     Task<IReadOnlyList<EvidenceKey>> ReadEvidenceAsync(Guid revision, CancellationToken ct);
+    Task<Outcome?> FindDecisionTargetAsync(Guid id, CancellationToken ct);
+    Task<bool> HasConfirmedReplacementAsync(Guid id, CancellationToken ct);
     void AddOutcome(Outcome outcome);
     void AppendRevision(OutcomeRevision revision, IReadOnlyList<EvidenceKey> evidence);
     void Record(Outcome outcome, Guid revision, string action, string? reason);
@@ -55,6 +65,7 @@ public interface IReviewReads
 {
     Task<ReviewAccess> AccessAsync(Guid user, Guid workspace, CancellationToken ct);
     Task<ReviewPage<MemberView>> MembersAsync(Guid user, Guid workspace, string? search, string? cursor, CancellationToken ct);
+    Task<ReviewPage<DecisionLedgerItem>> DecisionsAsync(Guid user, Guid workspace, DecisionFilter filter, CancellationToken ct);
     Task<OutcomeView> GetAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, CancellationToken ct);
     Task<ReviewPage<OutcomeView>> ListAsync(Guid user, Guid workspace, Guid meeting, OutcomeFilter filter, CancellationToken ct);
     Task<ReviewPage<RevisionView>> RevisionsAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, string? cursor, int limit, CancellationToken ct);

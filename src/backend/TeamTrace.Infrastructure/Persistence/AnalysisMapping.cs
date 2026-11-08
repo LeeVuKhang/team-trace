@@ -36,11 +36,17 @@ internal static class AnalysisMapping
             t.HasCheckConstraint("outcome_origin", "(origin = 'Ai' AND analysis_run_id IS NOT NULL) OR (origin = 'Manual' AND analysis_run_id IS NULL)");
             t.HasCheckConstraint("outcome_kind", "kind IN ('Summary','Task','Decision')");
             t.HasCheckConstraint("outcome_review", "review_status IN ('Draft','Confirmed','Rejected') AND version > 0");
+            t.HasCheckConstraint("outcome_supersedes_decision", "supersedes_outcome_id IS NULL OR (supersedes_outcome_id <> id AND kind = 'Decision')");
         });
         outcome.Property(x => x.Origin).HasConversion<string>();
         outcome.Property(x => x.Kind).HasConversion<string>();
         outcome.Property(x => x.ReviewStatus).HasConversion<string>();
         outcome.HasAlternateKey(x => new { x.WorkspaceId, x.MeetingId, x.TranscriptRevisionId, x.Id });
+        outcome.HasOne<Outcome>().WithMany()
+            .HasForeignKey(x => new { x.WorkspaceId, x.SupersedesOutcomeId })
+            .HasPrincipalKey(x => new { x.WorkspaceId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        outcome.HasIndex(x => new { x.WorkspaceId, x.SupersedesOutcomeId }, "UX_outcome_confirmed_replacement")
+            .IsUnique().HasFilter("review_status = 'Confirmed' AND supersedes_outcome_id IS NOT NULL");
         outcome.HasIndex(x => new { x.WorkspaceId, x.Kind, x.ReviewStatus, x.MeetingId, x.Id });
         outcome.HasOne<TranscriptRevision>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MeetingId, x.TranscriptRevisionId }).HasPrincipalKey(x => new { x.WorkspaceId, x.MeetingId, x.Id });
         outcome.HasOne<AnalysisRun>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MeetingId, x.TranscriptRevisionId, x.AnalysisRunId }).HasPrincipalKey(x => new { x.WorkspaceId, x.MeetingId, x.TranscriptRevisionId, x.Id });

@@ -16,17 +16,21 @@ public sealed class Outcome
     public OutcomeKind Kind { get; init; }
     public ReviewStatus ReviewStatus { get; private set; } = ReviewStatus.Draft;
     public int Version { get; private set; } = 1;
+    public Guid? SupersedesOutcomeId { get; private set; }
     public void EnsureDraft()
     {
         if (ReviewStatus != ReviewStatus.Draft) throw new OutcomeRuleException("OutcomeTerminal");
     }
     public void Correct() { EnsureDraft(); Version++; }
-    public void Confirm(bool currentSource, bool hasContentEvidence, bool hasActiveOwner)
+    public void Confirm(bool currentSource, bool hasContentEvidence, bool hasActiveOwner, Guid? supersedesOutcomeId = null)
     {
         EnsureDraft();
         if (!currentSource) throw new OutcomeRuleException("SourceOutdated");
         if (!hasContentEvidence) throw new OutcomeRuleException("ContentEvidenceRequired");
         if (Kind == OutcomeKind.Task && !hasActiveOwner) throw new OutcomeRuleException("TaskOwnerRequired");
+        if (supersedesOutcomeId.HasValue && (Kind != OutcomeKind.Decision || supersedesOutcomeId == Id || supersedesOutcomeId == Guid.Empty))
+            throw new OutcomeRuleException("InvalidDecisionReplacement");
+        SupersedesOutcomeId = supersedesOutcomeId;
         ReviewStatus = ReviewStatus.Confirmed; Version++;
     }
     public void Reject(string reason)

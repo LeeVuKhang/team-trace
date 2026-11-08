@@ -34,6 +34,45 @@ public sealed class ReviewReads(TeamTraceDbContext db, IWorkspaceAuthorization a
         var rows = await query.OrderBy(x => x.Member.Id).Take(51).Select(x => new MemberView(x.Member.Id, x.User.Id, x.User.DisplayName, x.Member.Status.ToString(), true)).ToListAsync(ct);
         return new(rows.Take(50).ToArray(), rows.Count > 50 ? Encode(rows[49].Id.ToString()) : null);
     }
+    private IQueryable<Outcome> ConfirmedDecisions(Guid workspace) => db.Outcomes.AsNoTracking()
+        .Where(x => x.WorkspaceId == workspace && x.Kind == OutcomeKind.Decision && x.ReviewStatus == ReviewStatus.Confirmed);
+
+    public async Task<ReviewPage<DecisionLedgerItem>> DecisionsAsync(Guid user, Guid workspace, DecisionFilter filter, CancellationToken ct)
+    {
+        await ReviewStore.AuthorizeAsync(authorization, user, workspace, false, ct);
+        Limit(filter.Limit);
+        if (filter.Status is not ("effective" or "superseded" or "all"))
+            throw new ReviewException(422, "InvalidDecisionFilter");
+        if (filter.MeetingId.HasValue && !await db.Meetings.AnyAsync(x => x.WorkspaceId == workspace && x.Id == filter.MeetingId, ct))
+            throw new ReviewException(404, "MeetingUnavailable");
+
+        var confirmed = ConfirmedDecisions(workspace);
+        var outcomes = confirmed.Where(x => filter.MeetingId == null || x.MeetingId == filter.MeetingId);
+        if (filter.Cursor is not null)
+        {
+            var id = CursorId(filter.Cursor);
+            outcomes = outcomes.Where(x => x.Id.CompareTo(id) > 0);
+        }
+
+        var query = from outcome in outcomes
+                    join successor in confirmed on (Guid?)outcome.Id equals successor.SupersedesOutcomeId into replacements
+                    from replacement in replacements.DefaultIfEmpty()
+                    where filter.Status == "all" || (filter.Status == "effective" ? replacement == null : replacement != null)
+                    join meeting in db.Meetings on new { outcome.WorkspaceId, Id = outcome.MeetingId } equals new { meeting.WorkspaceId, meeting.Id }
+                    orderby outcome.Id
+                    let revision = db.OutcomeRevisions.Where(x => x.OutcomeId == outcome.Id).OrderByDescending(x => x.RevisionNo).First()
+                    let review = db.Activities.Where(x => x.WorkspaceId == workspace && x.OutcomeId == outcome.Id && x.Action == "OutcomeConfirmed").FirstOrDefault()
+                    select new DecisionLedgerItem(outcome.Id, meeting.Id, meeting.Title, outcome.Version, outcome.TranscriptRevisionId,
+                        outcome.TranscriptRevisionId != db.Revisions.Where(x => x.WorkspaceId == workspace && x.MeetingId == meeting.Id)
+                            .OrderByDescending(x => x.RevisionNo).Select(x => (Guid?)x.Id).FirstOrDefault(),
+                        revision.Id, revision.RevisionNo, revision.Title, (DateTimeOffset?)review!.OccurredAt, review!.ActorUserId,
+                        db.Users.Where(x => x.Id == review!.ActorUserId).Select(x => x.DisplayName).FirstOrDefault(),
+                        confirmed.Where(x => x.Id == outcome.SupersedesOutcomeId).Select(x => new DecisionLink(x.Id, x.MeetingId)).FirstOrDefault(),
+                        replacement == null ? null : new DecisionLink(replacement.Id, replacement.MeetingId));
+        var rows = await query.Take(filter.Limit + 1).ToListAsync(ct);
+        return new(rows.Take(filter.Limit).ToArray(), rows.Count > filter.Limit ? Encode(rows[filter.Limit - 1].Id.ToString()) : null);
+    }
+
     private const string DuplicateCriterion = "Same meeting, Confirmed Task, latest title: PostgreSQL whitespace collapsed and case folded; warning only, not semantic deduplication.";
     private async Task<(WorkspaceMember Member, Meeting Meeting, Guid? Source, bool Archived)> Scope(Guid user, Guid workspace, Guid meeting, CancellationToken ct)
     {
@@ -48,7 +87,17 @@ public sealed class ReviewReads(TeamTraceDbContext db, IWorkspaceAuthorization a
     {
         var scope = await Scope(user, workspace, meeting, ct); var pair = await db.Outcomes.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.MeetingId == meeting && x.Id == outcome)
             .Select(x => new { Outcome = x, Revision = db.OutcomeRevisions.Where(r => r.OutcomeId == x.Id).OrderByDescending(r => r.RevisionNo).First() }).SingleOrDefaultAsync(ct) ?? throw new ReviewException(404, "OutcomeUnavailable");
-        return await View(pair.Outcome, pair.Revision, scope.Member, scope.Source, scope.Archived, ct);
+        var view = await View(pair.Outcome, pair.Revision, scope.Member, scope.Source, scope.Archived, ct);
+        if (pair.Outcome.Kind != OutcomeKind.Decision || pair.Outcome.ReviewStatus != ReviewStatus.Confirmed) return view;
+
+        var links = await ConfirmedDecisions(workspace)
+            .Where(x => x.Id == pair.Outcome.SupersedesOutcomeId || x.SupersedesOutcomeId == outcome)
+            .Select(x => new { Link = new DecisionLink(x.Id, x.MeetingId), x.SupersedesOutcomeId }).ToListAsync(ct);
+        return view with
+        {
+            Supersedes = links.SingleOrDefault(x => x.Link.OutcomeId == pair.Outcome.SupersedesOutcomeId)?.Link,
+            SupersededBy = links.SingleOrDefault(x => x.SupersedesOutcomeId == outcome)?.Link
+        };
     }
     public async Task<ReviewPage<OutcomeView>> ListAsync(Guid user, Guid workspace, Guid meeting, OutcomeFilter filter, CancellationToken ct)
     {
@@ -129,7 +178,9 @@ public sealed class ReviewReads(TeamTraceDbContext db, IWorkspaceAuthorization a
     }
     private IQueryable<ActivityEvent> Activities(Guid workspace, Guid? meeting) => db.Activities.AsNoTracking().Where(x => x.WorkspaceId == workspace && (meeting == null || x.MeetingId == meeting));
     private IQueryable<ActivityView> ProjectActivities(IQueryable<ActivityEvent> query) => query.Select(x => new ActivityView(x.Id, x.WorkspaceId, x.MeetingId, x.ActorKind, x.ActorUserId, db.Users.Where(u => u.Id == x.ActorUserId).Select(u => u.DisplayName).FirstOrDefault(), x.ActorRole,
-            x.Action, x.MemberId, x.TranscriptRevisionId, x.AnalysisRunId, x.OutcomeId, x.OutcomeRevisionId, x.Reason, x.CorrelationId, x.OccurredAt, x.TaskHandoffId, x.ConnectionId));
+            x.Action, x.MemberId, x.TranscriptRevisionId, x.AnalysisRunId, x.OutcomeId, x.OutcomeRevisionId, x.Reason, x.CorrelationId, x.OccurredAt, x.TaskHandoffId, x.ConnectionId,
+            x.Action == "OutcomeConfirmed" ? db.Outcomes.Where(o => o.WorkspaceId == x.WorkspaceId && o.Id == x.OutcomeId)
+                .Select(o => o.SupersedesOutcomeId).FirstOrDefault() : null));
     public async Task<ReviewPage<ActivityView>> ActivityAsync(Guid user, Guid workspace, Guid meeting, Guid? outcome, string? cursor, int limit, CancellationToken ct)
     {
         await Scope(user, workspace, meeting, ct); Limit(limit);
