@@ -33,6 +33,7 @@ import {
     </nav>
     @if (workspace(); as w) {
       <h2>{{ w.name }}</h2>
+      <a [routerLink]="['/app/workspaces', w.id, 'decisions']">Decision Ledger</a>
       <form (ngSubmit)="create()">
         <label
           >Meeting title <input name="title" [(ngModel)]="title" required maxlength="300"

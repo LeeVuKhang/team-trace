@@ -1,0 +1,65 @@
+<main class="review-shell" id="main" tabindex="-1">
+  <nav aria-label="Decision Ledger navigation">
+    <a routerLink="/app/workspaces">Workspace transcripts</a>
+    @if (meeting(); as id) {
+      · <a [routerLink]="['/app/workspaces', workspace(), 'meetings', id]">Back to meeting</a>
+    }
+  </nav>
+  <h1>Decision Ledger</h1>
+  <p>Confirmed decisions, their evidence, and their replacement history.</p>
+  @if (meeting()) {
+    <p>
+      Showing decisions from this meeting.
+      <a [routerLink]="['/app/workspaces', workspace(), 'decisions']">Show all meetings</a>
+    </p>
+  }
+  <label>
+    Decision status
+    <select #statusFilter [value]="status()" (change)="filter(statusFilter.value)">
+      <option value="effective">Effective</option>
+      <option value="superseded">Superseded</option>
+      <option value="all">All confirmed</option>
+    </select>
+  </label>
+  @if (busy()) {
+    <p role="status">Loading decisions…</p>
+  }
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+    <button (click)="load(cursor())">Retry</button>
+  }
+  @if (!busy() && !error() && !rows().length) {
+    <p>No confirmed decisions match this filter.</p>
+  }
+  @for (row of rows(); track row.id) {
+    <article class="card">
+      <p>
+        <span class="badge">{{ row.supersededBy ? 'Superseded' : 'Effective' }}</span>
+        @if (row.isOutdated) {
+          · Earlier transcript source
+        }
+      </p>
+      <h2>
+        <a [routerLink]="outcomeRoute(row.meetingId, row.id)">{{ row.title }}</a>
+      </h2>
+      <p>{{ row.meetingTitle }} · Confirmed revision {{ row.revisionNo }}</p>
+      @if (row.confirmedAt) {
+        <p>
+          Confirmed {{ row.confirmedAt | date: 'medium' }} by
+          {{ row.confirmedByDisplayName || row.confirmedByUserId }}
+        </p>
+      }
+      @if (row.supersedes; as link) {
+        <p><a [routerLink]="outcomeRoute(link.meetingId, link.outcomeId)">Earlier decision</a></p>
+      }
+      @if (row.supersededBy; as link) {
+        <p>
+          <a [routerLink]="outcomeRoute(link.meetingId, link.outcomeId)">Replacement decision</a>
+        </p>
+      }
+    </article>
+  }
+  @if (cursor() && !error()) {
+    <button [disabled]="busy()" (click)="load(cursor())">Load more decisions</button>
+  }
+</main>

@@ -1,6 +1,7 @@
 using TeamTrace.Application.Analysis;
 using TeamTrace.Domain.Intake;
 using TeamTrace.Domain.Outcomes;
+using TeamTrace.Domain.Review;
 
 namespace TeamTrace.Application.Review;
 
@@ -38,12 +39,13 @@ public sealed class OutcomeReviewService(IReviewStore store, TimeProvider clock)
             if (request.ExpectedTranscriptRevisionId == Guid.Empty) throw new ReviewException(422, "InvalidRequest");
             var row = state.Outcome!; var revision = state.LatestRevision!;
             if (request.ExpectedTranscriptRevisionId != row.TranscriptRevisionId) throw new ReviewException(409, "SourceChanged");
+            await ValidateReplacementAsync(row, request, tx, token);
             var keys = await tx.ReadEvidenceAsync(revision.Id, token);
             var content = new DraftContent(revision.Title, revision.Body, revision.ProposedOwnerText, revision.ProposedDueText,
                 revision.OwnerMemberId, revision.DueDate, keys.Select(x => new EvidenceInput(x.SegmentId, x.Purpose.ToString())).ToArray());
             await ValidateAsync(row.Kind, content, row.TranscriptRevisionId, tx, token);
             var activeOwner = revision.OwnerMemberId.HasValue && await tx.IsActiveOwnerAsync(revision.OwnerMemberId.Value, token);
-            row.Confirm(state.CurrentSourceId == row.TranscriptRevisionId, keys.Any(x => x.Purpose == EvidencePurpose.Content), activeOwner);
+            row.Confirm(state.CurrentSourceId == row.TranscriptRevisionId, keys.Any(x => x.Purpose == EvidencePurpose.Content), activeOwner, request.SupersedesOutcomeId);
             tx.Record(row, revision.Id, "OutcomeConfirmed", null);
             return Result(row, revision);
         }, ct);
@@ -55,6 +57,33 @@ public sealed class OutcomeReviewService(IReviewStore store, TimeProvider clock)
             tx.Record(state.Outcome, state.LatestRevision!.Id, "OutcomeRejected", request.Reason);
             return Task.FromResult(Result(state.Outcome, state.LatestRevision));
         }, ct);
+    private static async Task ValidateReplacementAsync(Outcome replacement, ConfirmDraft request, IReviewTransaction tx, CancellationToken ct)
+    {
+        if (request.SupersedesOutcomeId.HasValue != request.ExpectedTargetVersion.HasValue || request.ExpectedTargetVersion is < 1)
+            throw new ReviewException(422, "InvalidDecisionReplacement");
+        if (request.SupersedesOutcomeId is not Guid id) return;
+        if (replacement.Kind != OutcomeKind.Decision || id == Guid.Empty || id == replacement.Id)
+            throw new ReviewException(422, "InvalidDecisionReplacement");
+
+        var target = await tx.FindDecisionTargetAsync(id, ct) ?? throw new ReviewException(404, "DecisionTargetUnavailable");
+        if (target.Kind != OutcomeKind.Decision || target.ReviewStatus != ReviewStatus.Confirmed)
+            throw new ReviewException(422, "InvalidDecisionTarget");
+        if (await tx.HasConfirmedReplacementAsync(id, ct))
+            throw new ReviewException(409, "DecisionAlreadySuperseded");
+        if (target.Version != request.ExpectedTargetVersion)
+            throw new ReviewException(409, "DecisionTargetChanged");
+
+        var visited = new HashSet<Guid> { replacement.Id, target.Id };
+        while (target.SupersedesOutcomeId is Guid predecessor)
+        {
+            if (!visited.Add(predecessor))
+                throw new ReviewException(409, "InvalidDecisionChain");
+            target = await tx.FindDecisionTargetAsync(predecessor, ct) ?? throw new ReviewException(409, "InvalidDecisionChain");
+            if (target.Kind != OutcomeKind.Decision || target.ReviewStatus != ReviewStatus.Confirmed)
+                throw new ReviewException(409, "InvalidDecisionChain");
+        }
+    }
+
     private OutcomeRevision Append(ReviewState state, IReviewTransaction tx, Outcome outcome, int number, DraftContent content, IReadOnlyList<EvidenceKey> evidence)
     {
         var revision = new OutcomeRevision

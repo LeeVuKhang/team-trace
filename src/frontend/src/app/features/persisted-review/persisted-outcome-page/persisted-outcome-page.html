@@ -65,6 +65,42 @@
         @if (row.kind === 'Task' && row.reviewStatus === 'Confirmed' && !historical()) {
           <app-handoff-panel [row]="row" (changed)="loadHistory(true)" />
         }
+        @if (row.kind === 'Decision' && row.reviewStatus === 'Confirmed') {
+          <h3>Decision history</h3>
+          <p>{{ row.supersededBy ? 'Superseded' : 'Effective' }}</p>
+          @if (row.supersedes; as earlier) {
+            <p>
+              <a
+                [routerLink]="[
+                  '/app/workspaces',
+                  scope.workspaceId,
+                  'meetings',
+                  earlier.meetingId,
+                  'outcomes',
+                  earlier.outcomeId,
+                ]"
+              >
+                Earlier decision
+              </a>
+            </p>
+          }
+          @if (row.supersededBy; as replacement) {
+            <p>
+              <a
+                [routerLink]="[
+                  '/app/workspaces',
+                  scope.workspaceId,
+                  'meetings',
+                  replacement.meetingId,
+                  'outcomes',
+                  replacement.outcomeId,
+                ]"
+              >
+                Replacement decision
+              </a>
+            </p>
+          }
+        }
         <h3>Evidence</h3>
         <ul>
           @for (item of snap.evidence; track item.segmentId + item.purpose) {
@@ -189,8 +225,59 @@
                 Review possible duplicates above before confirming this separate proposal.
               </p>
             }
+            @if (row.kind === 'Decision') {
+              <label>
+                Effective decision to replace
+                <select
+                  #targetSelect
+                  [value]="targetId()"
+                  (change)="targetId.set(targetSelect.value)"
+                  [disabled]="busy()"
+                >
+                  <option value="">Confirm as a separate decision</option>
+                  @for (item of targets(); track item.id) {
+                    <option [value]="item.id">{{ item.title }} · {{ item.meetingTitle }}</option>
+                  }
+                </select>
+              </label>
+              @if (targetsLoading()) {
+                <p role="status">Loading effective decisions…</p>
+              }
+              @if (targetError()) {
+                <p class="error" role="alert">{{ targetError() }}</p>
+              }
+              @if (targetCursor() || targetError()) {
+                <button (click)="loadTargets()" [disabled]="busy() || targetsLoading()">
+                  {{ targetError() ? 'Retry loading decisions' : 'Load more effective decisions' }}
+                </button>
+              }
+              @if (target(); as selected) {
+                <p class="notice">
+                  Confirmation will replace <strong>{{ selected.title }}</strong> from
+                  {{ selected.meetingTitle }} (confirmed revision {{ selected.revisionNo }}). Its
+                  evidence and history stay available.
+                  <a
+                    [routerLink]="[
+                      '/app/workspaces',
+                      scope.workspaceId,
+                      'meetings',
+                      selected.meetingId,
+                      'outcomes',
+                      selected.id,
+                    ]"
+                    target="_blank"
+                    rel="noopener"
+                    >Review selected decision in a new tab</a
+                  >
+                </p>
+              }
+            }
             <button class="primary" (click)="confirm()" [disabled]="busy() || !canConfirm()">
-              Confirm revision {{ row.latestRevision.revisionNo }}</button
+              {{
+                target()
+                  ? 'Confirm replacement'
+                  : 'Confirm revision ' + row.latestRevision.revisionNo
+              }}</button
             ><button (click)="cancelPreview()" [disabled]="busy()">Cancel confirmation</button>
           </section>
         }
@@ -218,6 +305,9 @@
             Your input is retained. Load the current record for comparison; no edit or review will
             be replayed automatically.
           </p>
+          @if (target(); as selected) {
+            <p>Selected replacement target: {{ selected.title }} · {{ selected.meetingTitle }}</p>
+          }
           <button (click)="compare()" [disabled]="busy()">
             Load current record for comparison
           </button>

@@ -1,6 +1,6 @@
 # Outcome review API v1 (phase 2B)
 
-FR-05–08/10 backend slice. This contract supplies persisted draft editing, authorized review, exact evidence/history and task filtering to phase 2C. The [persisted review UI](../ui/persisted-review.md) now supplies phase 2C; handoff and Decision Ledger are separate phases. Real-model inference remains unverified; review can be exercised with the synthetic analysis fixture or manual drafts.
+FR-05–08/10 backend slice. This contract supplies persisted draft editing, authorized review, exact evidence/history and task filtering to phase 2C. The [persisted review UI](../ui/persisted-review.md) supplies Phase 2C. See the [Decision Ledger contract](../implementation/phase-4-decision-ledger.md) for Phase 4 replacement behavior. Real-model inference remains unverified; review can be exercised with the synthetic analysis fixture or manual drafts.
 
 ## Routes and protection
 
@@ -45,7 +45,7 @@ Manual creation:
 
 Correction uses `{ expectedVersion, expectedRevisionId, content, reason }`, with the same complete `content` structure; it is not a partial PATCH. Kind/origin/run/source cannot change. To clear owner/date/suggestions, send null. Owner/date changes are human decisions supported by reason, not inferred member IDs or parsed natural-language deadlines.
 
-Confirm: `{ expectedVersion, expectedRevisionId, expectedTranscriptRevisionId }`.
+Confirm takes `{ expectedVersion, expectedRevisionId, expectedTranscriptRevisionId }`. For a replacement Decision, include both `supersedesOutcomeId` and `expectedTargetVersion`. See the [Phase 4 contract](../implementation/phase-4-decision-ledger.md).
 
 Reject: `{ expectedVersion, expectedRevisionId, reason }`.
 

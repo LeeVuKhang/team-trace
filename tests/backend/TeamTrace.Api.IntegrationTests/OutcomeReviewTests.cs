@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using TeamTrace.Application.Intake;
 using TeamTrace.Application.Review;
 using TeamTrace.Domain.Intake;
@@ -25,7 +26,7 @@ public sealed class OutcomeReviewTests
         var segment = await f.ReadDb(db => db.Segments.Where(x => x.TranscriptRevisionId == f.Source).Select(x => x.Id).FirstAsync());
         return new(title, "Review synthetic data; human confirmation required.", null, null, owner, due, [new(segment, "Content")]);
     }
-    private static async Task<Guid> Owner(AnalysisFixture f) => await f.ReadDb(db => db.Members.Where(x => x.UserId == f.User).Select(x => x.Id).SingleAsync());
+    private static async Task<Guid> Owner(AnalysisFixture f) => await f.ReadDb(db => db.Members.Where(x => x.WorkspaceId == f.Workspace && x.UserId == f.User).Select(x => x.Id).SingleAsync());
     private static async Task<ReviewResult> Create(AnalysisFixture f, DraftContent content, string kind = "Task") => await Review(f, s => s.CreateAsync(f.User, f.Workspace, f.Meeting, new(f.Source, 2, kind, content, "Manual addition"), default));
     private static Task<ReviewResult> Correct(AnalysisFixture f, ReviewResult row, DraftContent content) => Review(f, s => s.CorrectAsync(f.User, f.Workspace, f.Meeting, row.Id, new(row.Version, row.RevisionId, content, "Reviewer decision"), default));
     private static Task<ReviewResult> Confirm(AnalysisFixture f, ReviewResult row) => Review(f, s => s.ConfirmAsync(f.User, f.Workspace, f.Meeting, row.Id, new(row.Version, row.RevisionId, row.TranscriptRevisionId), default));
@@ -235,6 +236,161 @@ public sealed class OutcomeReviewTests
         Assert.Equal(f.User, await f.ReadDb(db => db.Identities.Select(x => x.UserId).SingleAsync()));
         Assert.Equal(1, await f.ReadDb(db => db.Activities.CountAsync(x => x.Action == "OutcomeProposed" && x.ActorKind == "System")));
     }
+    private static Task<ReviewResult> Replace(AnalysisFixture f, ReviewResult draft, Guid target, int targetVersion, Guid? meeting = null) =>
+        Review(f, s => s.ConfirmAsync(f.User, f.Workspace, meeting ?? f.Meeting, draft.Id,
+            new(draft.Version, draft.RevisionId, draft.TranscriptRevisionId, target, targetVersion), default));
+
+    [Fact]
+    public async Task DecisionLedgerKeepsCrossMeetingChainAndOriginalSourceWhileFilteringAndPaging()
+    {
+        await using var f = await AnalysisFixture.CreateAsync();
+        var content = await Content(f);
+        var first = await Confirm(f, await Create(f, content with { Title = "First decision" }, "Decision"));
+        var original = await Detail(f, first.Id);
+        await f.Db(db => db.GetService<IMigrator>().MigrateAsync("20261103142228_AddTaskHandoff"));
+        await f.Db(db => db.Database.MigrateAsync());
+        Assert.Equal(original.LatestRevision.Id, (await Detail(f, first.Id)).LatestRevision.Id);
+
+        var secondMeeting = Guid.Empty;
+        await f.WithServices(async sp =>
+        {
+            var intake = sp.GetRequiredService<IIntakeService>();
+            var row = (Meeting)await intake.CreateMeetingAsync(f.User, f.Workspace, new("Follow-up meeting", null, "UTC"), default);
+            secondMeeting = row.Id;
+            await intake.ImportAsync(f.User, f.Workspace, secondMeeting, 1, "WEBVTT\n\n00:00.000 --> 00:01.000\nRevised decision evidence\n", null, default);
+            await intake.ImportAsync(f.User, f.Workspace, f.Meeting, 2, "WEBVTT\n\n00:00.000 --> 00:01.000\nLater transcript\n", "Updated transcript", default);
+        });
+        var segment = await f.ReadDb(db => db.Segments.SingleAsync(x => x.MeetingId == secondMeeting));
+        Task<ReviewResult> Propose(string title, string kind = "Decision", Guid? owner = null) =>
+            Review(f, s => s.CreateAsync(f.User, f.Workspace, secondMeeting, new(segment.TranscriptRevisionId, 2, kind,
+                content with { Title = title, OwnerMemberId = owner, Evidence = [new(segment.Id, "Content")] }, "New proposal"), default));
+        Task<ReviewPage<DecisionLedgerItem>> Ledger(DecisionFilter filter) => Read(f, s => s.DecisionsAsync(f.User, f.Workspace, filter, default));
+
+        var stillEffective = Assert.Single((await Ledger(new())).Items);
+        Assert.Equal(first.Id, stillEffective.Id);
+        Assert.True(stillEffective.IsOutdated);
+        var second = await Replace(f, await Propose("Second decision"), first.Id, first.Version, secondMeeting);
+        var third = await Replace(f, await Propose("Third decision"), second.Id, second.Version, secondMeeting);
+        await Propose("Still a draft");
+        var rejected = await Propose("Rejected decision");
+        await Review(f, s => s.RejectAsync(f.User, f.Workspace, secondMeeting, rejected.Id, new(1, rejected.RevisionId, "Unsupported"), default));
+        var task = await Propose("Confirmed task", "Task", await Owner(f));
+        await Review(f, s => s.ConfirmAsync(f.User, f.Workspace, secondMeeting, task.Id, new(1, task.RevisionId, task.TranscriptRevisionId), default));
+
+        var effective = Assert.Single((await Ledger(new())).Items);
+        Assert.Equal(third.Id, effective.Id);
+        Assert.Equal(second.Id, effective.Supersedes?.OutcomeId);
+        Assert.Equal(third.RevisionId, effective.RevisionId);
+        Assert.Equal(f.User, effective.ConfirmedByUserId);
+        Assert.NotNull(effective.ConfirmedAt);
+        var middle = Assert.Single((await Ledger(new("superseded", secondMeeting))).Items);
+        Assert.Equal(second.Id, middle.Id);
+        Assert.Equal(new DecisionLink(first.Id, f.Meeting), middle.Supersedes);
+        Assert.Equal(new DecisionLink(third.Id, secondMeeting), middle.SupersededBy);
+        var earlier = await Detail(f, first.Id);
+        Assert.Equal("Confirmed", earlier.ReviewStatus);
+        Assert.Equal(first.Version, earlier.Version);
+        Assert.Equal(original.LatestRevision.Id, earlier.LatestRevision.Id);
+        Assert.Equal(original.LatestRevision.Title, earlier.LatestRevision.Title);
+        Assert.Equal(original.LatestRevision.Body, earlier.LatestRevision.Body);
+        Assert.Equal(original.LatestRevision.Evidence.ToArray(), earlier.LatestRevision.Evidence.ToArray());
+        Assert.Equal(f.Source, earlier.TranscriptRevisionId);
+        Assert.Equal(new DecisionLink(second.Id, secondMeeting), earlier.SupersededBy);
+        var history = await Read(f, s => s.ActivityAsync(f.User, f.Workspace, secondMeeting, second.Id, null, 50, default));
+        var confirmation = Assert.Single(history.Items.Where(x => x.Action == "OutcomeConfirmed"));
+        Assert.Equal(second.RevisionId, confirmation.OutcomeRevisionId);
+        Assert.Equal(first.Id, confirmation.SupersedesOutcomeId);
+
+        var ids = new HashSet<Guid>();
+        string? cursor = null;
+        do
+        {
+            var page = await Ledger(new("all", Cursor: cursor, Limit: 1));
+            Assert.True(ids.Add(Assert.Single(page.Items).Id));
+            cursor = page.NextCursor;
+        } while (cursor is not null);
+        Assert.True(ids.SetEquals([first.Id, second.Id, third.Id]));
+        Assert.Equal(422, (await Assert.ThrowsAsync<ReviewException>(() => Ledger(new("invalid")))).Status);
+        Assert.Equal(422, (await Assert.ThrowsAsync<ReviewException>(() => Ledger(new(Cursor: "invalid")))).Status);
+        Assert.Equal(404, (await Assert.ThrowsAsync<ReviewException>(() => Ledger(new(MeetingId: Guid.NewGuid())))).Status);
+    }
+
+    [Fact]
+    public async Task DecisionReplacementValidatesTargetScopeTypeVersionsAndChain()
+    {
+        await using var f = await AnalysisFixture.CreateAsync();
+        var content = await Content(f);
+        var draft = await Create(f, content, "Decision");
+        var target = await Confirm(f, await Create(f, content, "Decision"));
+        var summary = await Confirm(f, await Create(f, content, "Summary"));
+        var task = await Confirm(f, await Create(f, content with { OwnerMemberId = await Owner(f) }));
+        var foreignTarget = Guid.Empty;
+        await f.WithServices(async sp =>
+        {
+            var intake = sp.GetRequiredService<IIntakeService>();
+            var workspace = await intake.BootstrapAsync(f.User, "Foreign workspace", default);
+            var meeting = (Meeting)await intake.CreateMeetingAsync(f.User, workspace, new("Foreign meeting", null, "UTC"), default);
+            await intake.ImportAsync(f.User, workspace, meeting.Id, 1, "WEBVTT\n\n00:00.000 --> 00:01.000\nForeign cue\n", null, default);
+            var segment = await f.ReadDb(db => db.Segments.SingleAsync(x => x.WorkspaceId == workspace));
+            var service = sp.GetRequiredService<IOutcomeReviewService>();
+            var candidate = await service.CreateAsync(f.User, workspace, meeting.Id, new(segment.TranscriptRevisionId, 2,
+                "Decision", content with { Evidence = [new(segment.Id, "Content")] }, "Foreign decision"), default);
+            foreignTarget = (await service.ConfirmAsync(f.User, workspace, meeting.Id, candidate.Id,
+                new(candidate.Version, candidate.RevisionId, candidate.TranscriptRevisionId), default)).Id;
+        });
+
+        var nonDecision = await Create(f, content, "Summary");
+        var nonDecisionTask = await Create(f, content with { OwnerMemberId = await Owner(f) });
+        var wrongState = await Create(f, content, "Decision");
+        async Task Fails(string code, Func<Task<ReviewResult>> action) =>
+            Assert.Equal(code, (await Assert.ThrowsAsync<ReviewException>(action)).Code);
+        await Fails("InvalidDecisionReplacement", () => Replace(f, draft, draft.Id, draft.Version));
+        await Fails("InvalidDecisionReplacement", () => Replace(f, nonDecision, target.Id, target.Version));
+        await Fails("InvalidDecisionReplacement", () => Replace(f, nonDecisionTask, target.Id, target.Version));
+        await Fails("InvalidDecisionTarget", () => Replace(f, draft, summary.Id, summary.Version));
+        await Fails("InvalidDecisionTarget", () => Replace(f, draft, task.Id, task.Version));
+        await Fails("InvalidDecisionTarget", () => Replace(f, draft, wrongState.Id, wrongState.Version));
+        await Fails("DecisionTargetUnavailable", () => Replace(f, draft, foreignTarget, 2));
+        await Fails("DecisionTargetChanged", () => Replace(f, draft, target.Id, target.Version + 1));
+        await Fails("VersionOrRevisionChanged", () => Replace(f, draft with { Version = draft.Version + 1 }, target.Id, target.Version));
+        await Fails("InvalidDecisionReplacement", () => Review(f, s => s.ConfirmAsync(f.User, f.Workspace, f.Meeting,
+            draft.Id, new(draft.Version, draft.RevisionId, draft.TranscriptRevisionId, target.Id), default)));
+
+        // Simulate bad historical data in which accepting the candidate would close a cycle.
+        await f.Db(db => db.Database.ExecuteSqlInterpolatedAsync($"UPDATE outcome SET supersedes_outcome_id = {draft.Id} WHERE id = {target.Id}"));
+        await Fails("InvalidDecisionChain", () => Replace(f, draft, target.Id, target.Version));
+        Assert.Equal("Draft", (await Detail(f, draft.Id)).ReviewStatus);
+        Assert.Null(await f.ReadDb(db => db.Outcomes.Where(x => x.Id == draft.Id).Select(x => x.SupersedesOutcomeId).SingleAsync()));
+    }
+
+    [Fact]
+    public async Task ConcurrentDecisionReplacementsCommitOneTerminalEventAndDatabaseEnforcesUniqueness()
+    {
+        await using var f = await AnalysisFixture.CreateAsync();
+        var content = await Content(f);
+        var target = await Confirm(f, await Create(f, content, "Decision"));
+        var first = await Create(f, content, "Decision");
+        var second = await Create(f, content, "Decision");
+        var codes = await Task.WhenAll(
+            Race(() => Replace(f, first, target.Id, target.Version)),
+            Race(() => Replace(f, second, target.Id, target.Version)));
+        Assert.Equal([200, 409], codes.Order().ToArray());
+        var loser = codes[0] == 409 ? first : second;
+        var winner = codes[0] == 200 ? first : second;
+        var error = await Assert.ThrowsAsync<ReviewException>(() => Replace(f, loser, target.Id, target.Version));
+        Assert.Equal("DecisionAlreadySuperseded", error.Code);
+        var draft = await Detail(f, loser.Id);
+        Assert.Equal("Draft", draft.ReviewStatus);
+        Assert.Equal(loser.Version, draft.Version);
+        Assert.Equal(1, await f.ReadDb(db => db.Activities.CountAsync(x => x.OutcomeId == winner.Id && x.Action == "OutcomeConfirmed")));
+        Assert.Equal(0, await f.ReadDb(db => db.Activities.CountAsync(x => x.OutcomeId == loser.Id && x.Action == "OutcomeConfirmed")));
+
+        var violation = await Assert.ThrowsAsync<PostgresException>(() => f.Db(db => db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE outcome SET supersedes_outcome_id = {target.Id}, review_status = 'Confirmed' WHERE id = {loser.Id}")));
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, violation.SqlState);
+        Assert.Equal("UX_outcome_confirmed_replacement", violation.ConstraintName);
+    }
+
     [Theory]
     [InlineData(MemberRole.Owner, true, true)]
     [InlineData(MemberRole.Manager, true, true)]
@@ -251,7 +407,16 @@ public sealed class OutcomeReviewTests
         using var read = await client.GetAsync($"{path}/outcomes/{draft.Id}"); read.EnsureSuccessStatusCode(); Assert.Equal("no-store", read.Headers.CacheControl!.ToString());
         var detail = (await read.Content.ReadFromJsonAsync<OutcomeView>())!; Assert.Equal(canWrite, detail.PermittedActions.Correct); Assert.Equal(canReview, detail.PermittedActions.Confirm);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"{path}/outcomes/{draft.Id}/confirm", new ConfirmDraft(1, draft.RevisionId, f.Source))).StatusCode);
+        var decision = await Confirm(f, await Create(f, await Content(f), "Decision"));
+        var decisionDraft = await Create(f, await Content(f), "Decision");
+        var replacement = new ConfirmDraft(1, decisionDraft.RevisionId, f.Source, decision.Id, decision.Version);
+        using var ledger = await client.GetAsync($"/api/workspaces/{f.Workspace}/decisions?status=effective&limit=1");
+        ledger.EnsureSuccessStatusCode();
+        Assert.Equal("no-store", ledger.Headers.CacheControl!.ToString());
+        Assert.Equal(decision.Id, Assert.Single((await ledger.Content.ReadFromJsonAsync<ReviewPage<DecisionLedgerItem>>())!.Items).Id);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"{path}/outcomes/{decisionDraft.Id}/confirm", replacement)).StatusCode);
         var csrf = await client.GetFromJsonAsync<JsonElement>("/api/auth/csrf"); client.DefaultRequestHeaders.Add("X-CSRF-Token", csrf.GetProperty("token").GetString());
+        Assert.Equal(canReview ? HttpStatusCode.OK : HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"{path}/outcomes/{decisionDraft.Id}/confirm", replacement)).StatusCode);
         using var manual = await client.PostAsJsonAsync($"{path}/outcomes", new ManualDraft(f.Source, 2, "Task", content, "Manual API addition")); Assert.Equal(canWrite ? HttpStatusCode.Created : HttpStatusCode.Forbidden, manual.StatusCode);
         using var correction = await client.PostAsJsonAsync($"{path}/outcomes/{draft.Id}/revisions", new CorrectDraft(1, draft.RevisionId, content with { Title = "API correction" }, "Review change")); Assert.Equal(canWrite ? HttpStatusCode.OK : HttpStatusCode.Forbidden, correction.StatusCode);
         var current = canWrite ? (await correction.Content.ReadFromJsonAsync<ReviewResult>())! : draft;

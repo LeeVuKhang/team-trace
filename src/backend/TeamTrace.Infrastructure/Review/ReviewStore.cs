@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TeamTrace.Application.Intake;
 using TeamTrace.Application.Review;
 using TeamTrace.Domain.Intake;
 using TeamTrace.Domain.Outcomes;
+using TeamTrace.Domain.Review;
 using TeamTrace.Infrastructure.Persistence;
 
 namespace TeamTrace.Infrastructure.Review;
@@ -31,6 +33,11 @@ public sealed class ReviewStore(TeamTraceDbContext db, IWorkspaceAuthorization a
             var response = await action(state, new Writer(db, state, clock), ct);
             await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return response;
         }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException
+        { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "UX_outcome_confirmed_replacement" })
+        {
+            throw new ReviewException(409, "DecisionAlreadySuperseded");
+        }
         catch (OutcomeRuleException e) { throw new ReviewException(e.Code is "TaskOwnerRequired" or "ContentEvidenceRequired" or "ReasonRequired" ? 422 : 409, e.Code); }
     }
     internal static async Task<WorkspaceMember> AuthorizeAsync(IWorkspaceAuthorization authorization, Guid user, Guid workspace, bool write, CancellationToken ct)
@@ -49,6 +56,14 @@ public sealed class ReviewStore(TeamTraceDbContext db, IWorkspaceAuthorization a
         }
         public async Task<IReadOnlyList<EvidenceKey>> ReadEvidenceAsync(Guid revision, CancellationToken ct) => await db.Evidence.AsNoTracking()
             .Where(x => x.OutcomeRevisionId == revision && x.WorkspaceId == state.Meeting.WorkspaceId && x.MeetingId == state.Meeting.Id).Select(x => new EvidenceKey(x.SegmentId, x.Purpose)).ToListAsync(ct);
+        // Review mutations share the workspace lock. The target and ancestors are read in that
+        // transaction without locking additional meeting rows or changing terminal outcomes.
+        public Task<Outcome?> FindDecisionTargetAsync(Guid id, CancellationToken ct) => db.Outcomes.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.WorkspaceId == state.Meeting.WorkspaceId && x.Id == id, ct);
+
+        public Task<bool> HasConfirmedReplacementAsync(Guid id, CancellationToken ct) => db.Outcomes.AsNoTracking()
+            .AnyAsync(x => x.WorkspaceId == state.Meeting.WorkspaceId && x.SupersedesOutcomeId == id && x.ReviewStatus == ReviewStatus.Confirmed, ct);
+
         public void AddOutcome(Outcome outcome) => db.Outcomes.Add(outcome);
         public void AppendRevision(OutcomeRevision revision, IReadOnlyList<EvidenceKey> evidence)
         {

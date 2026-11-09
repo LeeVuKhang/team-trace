@@ -176,6 +176,16 @@ const workspaceRoutes: Routes = [
 
 export const routes: Routes = [
   {
+    path: 'app/workspaces/:workspaceId/decisions',
+    canActivate: [authGuard],
+    runGuardsAndResolvers: 'paramsChange',
+    title: 'Decision Ledger | TeamTrace',
+    loadComponent: () =>
+      import('./features/persisted-review/decision-ledger-page/decision-ledger-page').then(
+        (m) => m.DecisionLedgerPage,
+      ),
+  },
+  {
     path: 'app/workspaces/:workspaceId/meetings/:meetingId',
     canActivate: [authGuard],
     runGuardsAndResolvers: 'paramsChange',

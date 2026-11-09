@@ -26,6 +26,7 @@ public static class ReviewEndpoints
             catch (NpgsqlException e) when (e.IsTransient) { return Problem(503, "DatabaseUnavailable"); }
             catch (DbUpdateException e) when (e.InnerException is NpgsqlException { IsTransient: true }) { return Problem(503, "DatabaseUnavailable"); }
         });
+        workspace.MapGet("/decisions", (Guid workspaceId, HttpContext h, IReviewReads reads, [AsParameters] DecisionFilter filter) => reads.DecisionsAsync(User(h), workspaceId, filter, h.RequestAborted));
         workspace.MapGet("/review-access", (Guid workspaceId, HttpContext h, IReviewReads reads) => reads.AccessAsync(User(h), workspaceId, h.RequestAborted));
         workspace.MapGet("/review-members", (Guid workspaceId, HttpContext h, IReviewReads reads, string? search = null, string? cursor = null) => reads.MembersAsync(User(h), workspaceId, search, cursor, h.RequestAborted));
         // Preserve the existing workspace activity array/page contract using the same projection as meeting history.

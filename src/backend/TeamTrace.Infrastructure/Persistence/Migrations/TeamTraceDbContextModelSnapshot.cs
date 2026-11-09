@@ -872,6 +872,10 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("review_status");
 
+                    b.Property<Guid?>("SupersedesOutcomeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supersedes_outcome_id");
+
                     b.Property<Guid>("TranscriptRevisionId")
                         .HasColumnType("uuid")
                         .HasColumnName("transcript_revision_id");
@@ -891,6 +895,10 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("WorkspaceId", "Kind", "ReviewStatus", "MeetingId", "Id");
 
+                    b.HasIndex(new[] { "WorkspaceId", "SupersedesOutcomeId" }, "UX_outcome_confirmed_replacement")
+                        .IsUnique()
+                        .HasFilter("review_status = 'Confirmed' AND supersedes_outcome_id IS NOT NULL");
+
                     b.ToTable("outcome", null, t =>
                         {
                             t.HasCheckConstraint("outcome_kind", "kind IN ('Summary','Task','Decision')");
@@ -898,6 +906,8 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("outcome_origin", "(origin = 'Ai' AND analysis_run_id IS NOT NULL) OR (origin = 'Manual' AND analysis_run_id IS NULL)");
 
                             t.HasCheckConstraint("outcome_review", "review_status IN ('Draft','Confirmed','Rejected') AND version > 0");
+
+                            t.HasCheckConstraint("outcome_supersedes_decision", "supersedes_outcome_id IS NULL OR (supersedes_outcome_id <> id AND kind = 'Decision')");
                         });
                 });
 
@@ -1226,6 +1236,12 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("TeamTrace.Domain.Outcomes.Outcome", b =>
                 {
+                    b.HasOne("TeamTrace.Domain.Outcomes.Outcome", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "SupersedesOutcomeId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("TeamTrace.Domain.Intake.TranscriptRevision", null)
                         .WithMany()
                         .HasForeignKey("WorkspaceId", "MeetingId", "TranscriptRevisionId")

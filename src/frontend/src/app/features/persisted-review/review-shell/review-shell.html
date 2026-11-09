@@ -8,7 +8,12 @@
       <p class="muted">{{ workspace.name }} · {{ context.access()?.role }}</p>
       <h1>{{ context.meeting()?.title }}</h1>
       @if (context.scope(); as scope) {
-        <a [routerLink]="scope.base">Analysis and results</a>
+        <a [routerLink]="scope.base">Analysis and results</a> ·
+        <a
+          [routerLink]="['/app/workspaces', scope.workspaceId, 'decisions']"
+          [queryParams]="{ meetingId: scope.meetingId }"
+          >Decision Ledger for this meeting</a
+        >
       }
       @if (context.meeting()?.archivedAt || context.access()?.archivedAt) {
         <p class="notice">Archived · history is read-only.</p>
