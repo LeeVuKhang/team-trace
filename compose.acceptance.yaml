@@ -1,0 +1,28 @@
+name: teamtrace-phase5
+services:
+  postgres:
+    image: postgres:16
+    container_name: teamtrace-phase5-postgres
+    environment:
+      POSTGRES_DB: teamtrace_acceptance_test
+      POSTGRES_PASSWORD: acceptance-test-only
+    ports: ["127.0.0.1:55435:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "teamtrace_acceptance_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine
+    container_name: teamtrace-phase5-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: analysis
+      RABBITMQ_DEFAULT_PASS: analysis-test-only
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2"
+    ports: ["127.0.0.1:5675:5672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+# Disposable synthetic test services only. These public test credentials are never production credentials.

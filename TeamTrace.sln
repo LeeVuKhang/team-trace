@@ -27,6 +27,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TeamTrace.Application.Tests
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TeamTrace.Api.IntegrationTests", "tests\backend\TeamTrace.Api.IntegrationTests\TeamTrace.Api.IntegrationTests.csproj", "{0FDF80D6-D38C-4DE8-815E-849D562DE5A7}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "scripts", "scripts", "{7689D977-821B-4DC7-99D4-7E1121D47404}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnalysisEvaluation", "scripts\AnalysisEvaluation\AnalysisEvaluation.csproj", "{FC38A14B-C653-42B9-92A5-8DF59620ACE4}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -68,6 +72,10 @@ Global
 		{0FDF80D6-D38C-4DE8-815E-849D562DE5A7}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{0FDF80D6-D38C-4DE8-815E-849D562DE5A7}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{0FDF80D6-D38C-4DE8-815E-849D562DE5A7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FC38A14B-C653-42B9-92A5-8DF59620ACE4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FC38A14B-C653-42B9-92A5-8DF59620ACE4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FC38A14B-C653-42B9-92A5-8DF59620ACE4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FC38A14B-C653-42B9-92A5-8DF59620ACE4}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{D730B86E-B03D-4C93-830F-06249BA6F430} = {8359D5CD-6519-48CD-B00B-B75904CD9EE6}
@@ -80,5 +88,6 @@ Global
 		{F3ABD9C6-96E7-4771-930C-4BC86B88C52E} = {C276B0D6-D75A-4991-969E-AB3F52982528}
 		{8561A72F-9C22-45C6-959D-7EF6A31454E2} = {C276B0D6-D75A-4991-969E-AB3F52982528}
 		{0FDF80D6-D38C-4DE8-815E-849D562DE5A7} = {C276B0D6-D75A-4991-969E-AB3F52982528}
+		{FC38A14B-C653-42B9-92A5-8DF59620ACE4} = {7689D977-821B-4DC7-99D4-7E1121D47404}
 	EndGlobalSection
 EndGlobal

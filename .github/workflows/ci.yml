@@ -40,8 +40,13 @@ jobs:
           dotnet-version: 8.0.424
       - run: dotnet restore TeamTrace.sln
       - run: dotnet build TeamTrace.sln --configuration Release --no-restore
-      - run: dotnet test TeamTrace.sln --configuration Release --no-build
+      - run: dotnet test TeamTrace.sln --configuration Release --no-build --blame-hang-timeout 120s --blame-hang-dump-type none --logger trx --results-directory TestResults
       - run: dotnet format TeamTrace.sln --no-restore --verify-no-changes
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-acceptance-evidence
+          path: TestResults
 
   frontend:
     runs-on: ubuntu-latest
@@ -108,11 +113,18 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/browser-tools/node_modules
           REVIEW_BROWSER_ARTIFACTS: ${{ runner.temp }}/review-browser-artifacts
+          REVIEW_BROWSER_KEEP_HARNESS: "1"
+          POSTGRES_TEST_CONTAINER: ${{ job.services.postgres.id }}
+          RECOVERY_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          RECOVERY_RABBIT_CONTAINER: ${{ job.services.rabbitmq.id }}
         run: |
           dotnet run --project scripts/ReviewBrowserHarness --configuration Release --no-build > "$RUNNER_TEMP/review-harness.log" 2>&1 &
           review_harness_pid=$!
-          trap 'kill "$review_harness_pid" 2>/dev/null || true' EXIT
+          trap 'curl -fsS -X POST http://localhost:18899/__stop >/dev/null 2>&1 || true; kill "$review_harness_pid" 2>/dev/null || true' EXIT
           node scripts/verify-review-ui.cjs
+          node scripts/verify-broker-recovery.cjs --accept-disposable-test-restart > "$RUNNER_TEMP/broker-recovery.log"
+          source_database=$(docker exec "$POSTGRES_TEST_CONTAINER" psql -U postgres -d postgres -At -c "SELECT datname FROM pg_database WHERE datname LIKE 'review_browser_%'")
+          pwsh -File scripts/verify-backup-restore.ps1 -Container "$POSTGRES_TEST_CONTAINER" -SourceDatabase "$source_database" > "$RUNNER_TEMP/backup-restore.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -120,3 +132,5 @@ jobs:
           path: |
             ${{ runner.temp }}/review-browser-artifacts
             ${{ runner.temp }}/review-harness.log
+            ${{ runner.temp }}/backup-restore.log
+            ${{ runner.temp }}/broker-recovery.log

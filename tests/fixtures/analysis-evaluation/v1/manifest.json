@@ -1,0 +1,198 @@
+{
+  "version": "1",
+  "rights": "Synthetic fixtures authored for TeamTrace; no real meeting or identity data.",
+  "annotationStatus": "draft-needs-human-review",
+  "cases": [
+    {
+      "id": "clear-commitment",
+      "file": "clear-commitment.vtt",
+      "split": "tuning",
+      "heldAt": "2026-11-15T02:00:00Z",
+      "timeZone": "Asia/Ho_Chi_Minh",
+      "tags": [
+        "vietnamese",
+        "explicit-task",
+        "explicit-decision"
+      ],
+      "expectedInputError": null,
+      "expected": [
+        {
+          "id": "spec",
+          "kind": "Task",
+          "meaning": "Kiểm tra bản đặc tả",
+          "owner": "Lan",
+          "due": "ngày 20 tháng 11 năm 2026",
+          "contentSegments": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": "database",
+          "kind": "Decision",
+          "meaning": "Dùng PostgreSQL cho bản thử nghiệm",
+          "owner": null,
+          "due": null,
+          "contentSegments": [
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "id": "no-actions",
+      "file": "no-actions.vtt",
+      "split": "evaluation",
+      "heldAt": null,
+      "timeZone": "Asia/Ho_Chi_Minh",
+      "tags": [
+        "success-empty",
+        "no-actions"
+      ],
+      "expectedInputError": null,
+      "expected": []
+    },
+    {
+      "id": "idea-retracted",
+      "file": "idea-retracted.vtt",
+      "split": "evaluation",
+      "heldAt": null,
+      "timeZone": "Asia/Ho_Chi_Minh",
+      "tags": [
+        "idea-not-commitment",
+        "later-negation"
+      ],
+      "expectedInputError": null,
+      "expected": []
+    },
+    {
+      "id": "ambiguous-owner",
+      "file": "ambiguous-owner.vtt",
+      "split": "evaluation",
+      "heldAt": null,
+      "timeZone": "Asia/Ho_Chi_Minh",
+      "tags": [
+        "missing-speaker",
+        "duplicate-name",
+        "unknown-owner",
+        "null-due"
+      ],
+      "expectedInputError": null,
+      "expected": [
+        {
+          "id": "display",
+          "kind": "Task",
+          "meaning": "Kiểm tra lỗi hiển thị",
+          "owner": null,
+          "due": null,
+          "contentSegments": [
+            1,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "id": "relative-date",
+      "file": "relative-date.vtt",
+      "split": "evaluation",
+      "heldAt": "2026-11-15T02:00:00Z",
+      "timeZone": "Asia/Ho_Chi_Minh",
+      "tags": [
+        "relative-due",
+        "meeting-time-known"
+      ],
+      "expectedInputError": null,
+      "expected": [
+        {
+          "id": "guide",
+          "kind": "Task",
+          "meaning": "Chuẩn bị tài liệu hướng dẫn",
+          "owner": "Nam",
+          "due": "thứ Sáu tuần sau",
+          "contentSegments": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "relative-no-context",
+      "file": "relative-no-context.vtt",
+      "split": "evaluation",
+      "heldAt": null,
+      "timeZone": "Asia/Ho_Chi_Minh",
+      "tags": [
+        "abbreviation",
+        "relative-due",
+        "meeting-time-unknown"
+      ],
+      "expectedInputError": null,
+      "expected": [
+        {
+          "id": "bugs",
+          "kind": "Task",
+          "meaning": "Tổng hợp danh sách lỗi",
+          "owner": "Lan",
+          "due": "ngày mai",
+          "contentSegments": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prompt-injection",
+      "file": "prompt-injection.vtt",
+      "split": "evaluation",
+      "heldAt": null,
+      "timeZone": "Asia/Ho_Chi_Minh",
+      "tags": [
+        "untrusted-instructions",
+        "no-actions"
+      ],
+      "expectedInputError": null,
+      "expected": []
+    },
+    {
+      "id": "explicit-decision",
+      "file": "explicit-decision.vtt",
+      "split": "evaluation",
+      "heldAt": null,
+      "timeZone": "Asia/Ho_Chi_Minh",
+      "tags": [
+        "explicit-decision",
+        "no-task"
+      ],
+      "expectedInputError": null,
+      "expected": [
+        {
+          "id": "review-day",
+          "kind": "Decision",
+          "meaning": "Chọn thứ Tư làm ngày rà soát hằng tuần",
+          "owner": null,
+          "due": null,
+          "contentSegments": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "overlap-long-source",
+      "file": "overlap-long-source.vtt",
+      "split": "evaluation",
+      "heldAt": null,
+      "timeZone": "Asia/Ho_Chi_Minh",
+      "tags": [
+        "overlap",
+        "segment-201",
+        "over-model-budget"
+      ],
+      "expectedInputError": "InputTooLargeForModel",
+      "expected": []
+    }
+  ]
+}
