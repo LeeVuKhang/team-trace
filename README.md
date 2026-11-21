@@ -10,7 +10,7 @@ This repository starts as a modular monolith with a separate background worker. 
 - Angular 22 (within the proposal's Angular 17+ constraint) for the web application
 - PostgreSQL 16 with pgvector for relational data and future semantic retrieval
 - RabbitMQ for asynchronous transcript-processing jobs
-- SignalR for real-time processing notifications
+- Authenticated SignalR hub scaffold; current processing status uses API polling
 - Ollama for explicitly configured local AI processing
 - Docker Compose for the on-premise development baseline
 
@@ -63,7 +63,7 @@ docker compose --profile ai up -d ollama
 
 ## Verification
 
-Set `TEAMTRACE_TEST_DATABASE` to a dedicated PostgreSQL test database before backend tests; CI supplies its own PostgreSQL service. See the intake runbook for setup and browser verification.
+Set `TEAMTRACE_TEST_DATABASE` to a dedicated PostgreSQL test database and `TEAMTRACE_TEST_RABBITMQ_HOST` (optional port) before backend tests; CI provisions both services. The [Phase 5 demo/operations runbook](docs/verification/demo-runbook.md) includes an isolated local acceptance Compose stack, full checks, browser workflow, runtime-role grants, actual broker restart and backup/restore commands.
 
 ```powershell
 dotnet restore TeamTrace.sln
@@ -76,4 +76,4 @@ docker compose --env-file .env.example config --quiet
 
 Microsoft/Google browser sign-in, session display and CSRF-protected logout are connected to the backend when providers are configured. Start at `/login`; sample workspaces remain available at `/workspaces` without signing in. See [authentication setup](docs/architecture/authentication.md) for HTTPS development and provider registration. Real provider browser sign-in still requires verification with credentials.
 
-Internal OIDC accounts, workspace authorization, VTT intake, analysis/outbox/worker, persisted outcome review and Jira handoff code are implemented across 15 tables; the authenticated UI starts at `/app/workspaces`. Analysis/browser validation uses synthetic model/provider fixtures. Real-model inference, Microsoft/Google consent and a real Jira create remain unverified. See [handoff configuration and open verification gate](docs/architecture/task-handoff.md) and [the phase plans](docs/implementation/README.md).
+Internal OIDC accounts, workspace authorization, VTT intake, analysis/outbox/worker, persisted outcome review, Jira handoff and Decision Ledger are implemented across 15 tables. The authenticated UI starts at `/app/workspaces`. The [Phase 5 evidence ledger](docs/verification/core-workflow.md) records synthetic browser/operational checks and a [real Ollama model evaluation and draft persistence smoke](docs/verification/real-model.md). The synthetic evaluation labels await human review. Microsoft/Google consent, a real Jira create and target deployment/TLS/session-key persistence also remain open. See [handoff configuration](docs/architecture/task-handoff.md) and [phase status](docs/implementation/README.md).
