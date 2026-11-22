@@ -1,6 +1,6 @@
 # Phase 4 — Decision Ledger, tùy chọn sau core
 
-Trạng thái: **đã triển khai trên nhánh `feat/decision-ledger`**. Đọc [context chung](README.md), UC-07, ERD self-reference và review transaction 2B. Đây là bước 4 thứ yếu FR-11 trong lộ trình gốc; chỉ thực hiện khi được giao, core 2A–3 đã chạy được và còn thời gian. Không trì hoãn nghiệm thu core chỉ vì chưa có ledger.
+Trạng thái: **đã merge qua PR #12, `main` tại `15bf311`; nghiệm thu synthetic lại ở phase 5**. Đọc [context chung](README.md), UC-07, ERD self-reference và review transaction 2B. Đây là bước 4 thứ yếu FR-11 trong lộ trình gốc; chỉ thực hiện khi được giao, core 2A–3 đã chạy được và còn thời gian. Không trì hoãn nghiệm thu core chỉ vì chưa có ledger.
 
 ## Hợp đồng đã triển khai
 

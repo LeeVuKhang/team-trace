@@ -22,7 +22,13 @@ using TeamTrace.Application.Handoff;
 using TeamTrace.Domain.Handoff;
 using TeamTrace.Infrastructure.Handoff;
 
-// Test-only bridge. Synthetic OIDC, fixture controls and model never enter the production API.
+// Test-only bridge. The optional smoke uses Ollama while identity and Jira remain fixtures.
+var ollamaModel = args switch
+{
+    [] => null,
+    ["--ollama-model", var tag] when !string.IsNullOrWhiteSpace(tag) => tag,
+    _ => throw new ArgumentException("Usage: ReviewBrowserHarness [--ollama-model <installed-tag>]."),
+};
 var connection = Environment.GetEnvironmentVariable("TEAMTRACE_TEST_DATABASE") ?? throw new InvalidOperationException("Set TEAMTRACE_TEST_DATABASE to a dedicated browser test database.");
 var baseConnection = connection;
 var browserDatabase = "review_browser_" + Guid.NewGuid().ToString("N");
@@ -34,18 +40,30 @@ var destination = new BrowserDestination();
 var settings = new Dictionary<string, string?>
 {
     ["ConnectionStrings:Database"] = connection,
-    ["Analysis:Provider"] = "browser-synthetic",
+    ["Analysis:Provider"] = ollamaModel is null ? "browser-synthetic" : "ollama",
     ["Analysis:PollMilliseconds"] = "50",
     ["RabbitMq:Host"] = Environment.GetEnvironmentVariable("TEAMTRACE_TEST_RABBITMQ_HOST") ?? throw new InvalidOperationException("Set TEAMTRACE_TEST_RABBITMQ_HOST."),
     ["RabbitMq:Port"] = Environment.GetEnvironmentVariable("TEAMTRACE_TEST_RABBITMQ_PORT") ?? "5672",
     ["RabbitMq:Username"] = "analysis",
     ["RabbitMq:Password"] = "analysis-test-only"
 };
+if (ollamaModel is not null)
+{
+    settings["Ollama:Model"] = ollamaModel;
+    settings["Ollama:BaseUrl"] = "http://127.0.0.1:11434";
+}
 settings["Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command"] = "Warning";
 settings["Logging:LogLevel:Microsoft.AspNetCore"] = "Warning";
 var topology = "browser-" + Guid.NewGuid().ToString("N"); settings["RabbitMq:Queue"] = topology; settings["RabbitMq:Exchange"] = topology; settings["RabbitMq:DeadLetterQueue"] = topology + ".dead"; settings["RabbitMq:DeadLetterExchange"] = topology + ".dead";
 using var oidc = new OidcApiFactory(settings);
-using var factory = oidc.WithWebHostBuilder(b => b.ConfigureServices(s => { s.AddSingleton<IAnalysisModelAdapter>(model); s.AddHostedService<TranscriptProcessingWorker>(); s.RemoveAll<ITaskDestinationAdapter>(); s.AddSingleton<ITaskDestinationAdapter>(destination); s.AddHostedService<TaskHandoffWorker>(); }));
+using var factory = oidc.WithWebHostBuilder(b => b.ConfigureServices(s =>
+{
+    if (ollamaModel is null) s.AddSingleton<IAnalysisModelAdapter>(model);
+    s.AddHostedService<TranscriptProcessingWorker>();
+    s.RemoveAll<ITaskDestinationAdapter>();
+    s.AddSingleton<ITaskDestinationAdapter>(destination);
+    s.AddHostedService<TaskHandoffWorker>();
+}));
 
 using var client = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { BaseAddress = new Uri(OidcApiFactory.ApiOrigin), AllowAutoRedirect = false, HandleCookies = true });
 async Task Login() { using var login = await client.GetAsync("/api/auth/login/google"); using var callback = await client.GetAsync(oidc.CreateCallback(login.Headers.Location!, "google")); if (callback.StatusCode != HttpStatusCode.Redirect) throw new InvalidOperationException("Synthetic OIDC failed."); }
@@ -79,7 +97,7 @@ while (true)
     {
         if (path == "/__fixture")
         {
-            incoming.Response.ContentType = "application/json"; await JsonSerializer.SerializeAsync(incoming.Response.OutputStream, new { workspace, user, forbidden, forbiddenMeeting, connectionId, handoffCreates = destination.Creates, lateMember = "00000000-0000-0000-0000-000000000055" });
+            incoming.Response.ContentType = "application/json"; await JsonSerializer.SerializeAsync(incoming.Response.OutputStream, new { workspace, user, forbidden, forbiddenMeeting, connectionId, ollamaModel, handoffCreates = destination.Creates, lateMember = "00000000-0000-0000-0000-000000000055" });
         }
         else if (path == "/__control")
         {

@@ -128,15 +128,15 @@ Khi được yêu cầu thực hiện phase và mở PR: chia commit theo behavi
 
 Mỗi PR phải bàn giao: vấn đề và behavior sau thay đổi; FR/UC đã đáp ứng; migration/config/run commands; API/schema version thực tế; tests đã chạy/kết quả và giới hạn; quyết định còn mở; file phase/context/runbook cập nhật. Ghi commit/PR và chứng cứ vào bảng dưới, không đánh dấu theo việc chỉ tạo file hoặc có scaffold.
 
-| Phase | Trạng thái ở mốc lập kế hoạch | Bằng chứng / phần còn thiếu |
+| Phase | Trạng thái / cập nhật thực tế | Bằng chứng / phần còn thiếu |
 | --- | --- | --- |
 | 1 | Đã merge | PR #5; runbook intake |
 | 2A | Đã triển khai pipeline, kiểm chứng synthetic; chưa đóng gate model thật | Implementation `a80f9a5` trên nhánh `feat/analysis-pipeline`; 126 backend tests đạt với PostgreSQL/RabbitMQ thật và synthetic model; migration `20261103073253_AddAnalysisPipeline`, [contract](../architecture/analysis-contract.md), [runbook](../architecture/analysis-development.md); model thật còn mở |
 | 2B | Backend review/history/filter đã triển khai; UI chờ 2C | Implementation `2cf2732` trên nhánh `feat/outcome-review`; 150 backend tests đạt; migration `20261103080746_AddOutcomeReviewGuards`, [contract/bàn giao](../architecture/outcome-review-contract.md) |
 | 2C | UI persisted đã triển khai, browser pipeline synthetic đã kiểm chứng | Implementation `1107fc9` trên nhánh `feat/persisted-review-ui`; 100 frontend/156 backend tests và browser pipeline đạt; [routes/runbook/bàn giao phase 3](../ui/persisted-review.md); model thật còn mở |
 | 3 | Đã triển khai code Jira Cloud; gate provider thật pending | 15 bảng, exact preview, API/worker/UI, dedup/Unknown/reconcile; [contract/runbook](../architecture/task-handoff.md). Chưa có site/project/type/credentials nên chưa hoàn tất FR-09 |
-| 4 | Đã triển khai Decision Ledger trên `feat/decision-ledger` | Backend `7215807`, UI `c56748e`, kiểm thử `14b2b9f`. Migration `20261107175848_AddDecisionLedger`. [Hợp đồng và bàn giao Phase 5](phase-4-decision-ledger.md) |
-| 5 | Chưa thực hiện | Dataset/threshold còn mở |
+| 4 | Đã merge Decision Ledger qua PR #12 (`15bf311`) | Backend `7215807`, UI `c56748e`, kiểm thử `14b2b9f`. Migration `20261107175848_AddDecisionLedger`. [Hợp đồng và bàn giao Phase 5](phase-4-decision-ledger.md) |
+| 5 | Gói nghiệm thu synthetic và inference Ollama local đã kiểm chứng; chất lượng có người chấm, OIDC/Jira/deployment thật còn mở | Nhánh `test/core-workflow-acceptance` từ `15bf311`. [Báo cáo chứng cứ](../verification/core-workflow.md), [kết quả model](../verification/real-model.md), [demo/vận hành](../verification/demo-runbook.md) |
 
 Prompt bàn giao có thể dùng: “Đọc `AGENTS.md`, `docs/implementation/README.md` và kế hoạch phase X; đối chiếu HEAD, thực hiện phần chưa có của phase X trên nhánh riêng; giữ baseline nghiệp vụ, chỉ commit các file thuộc phạm vi phase; hoàn tất kiểm thử và mở PR về main, báo rõ kiểm chứng còn thiếu.” Chỉ thực hiện phase được giao, không tự mở rộng sang phase tùy chọn.
 

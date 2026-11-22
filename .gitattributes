@@ -9,6 +9,9 @@
 *.yml text eol=lf
 *.yaml text eol=lf
 *.ps1 text eol=crlf
+
+# Preserve the measured VTT fixture bytes for portable evaluation capture hashes.
+tests/fixtures/analysis-evaluation/v1/*.vtt text eol=lf whitespace=-blank-at-eof
 *.png binary
 *.jpg binary
 *.jpeg binary

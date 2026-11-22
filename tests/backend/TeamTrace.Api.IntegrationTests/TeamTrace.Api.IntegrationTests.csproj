@@ -24,6 +24,12 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\backend\TeamTrace.Api\TeamTrace.Api.csproj" />
     <ProjectReference Include="../../../src/backend/TeamTrace.Worker/TeamTrace.Worker.csproj" />
+    <ProjectReference Include="../../../scripts/AnalysisEvaluation/AnalysisEvaluation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="../../fixtures/analysis-evaluation/v1/*" Link="EvaluationFixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../../deploy/postgres/runtime-grants.sql" Link="runtime-grants.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

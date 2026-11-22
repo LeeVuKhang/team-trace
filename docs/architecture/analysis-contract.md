@@ -14,7 +14,7 @@ The Ollama adapter resolves an explicitly configured installed **exact tag** usi
 
 ## Input and output
 
-Prompt version `1` is in `AnalysisContract.SystemPrompt`. Transcript content is untrusted data. Input contains meeting `heldAt` (nullable, never import time), IANA `timeZone`, and **all** segments of the fixed source revision, including `id`, `sequenceNo`, nullable `speakerLabel`, `startMs`, `endMs`, `content`. HTTP pagination never limits worker input.
+`AnalysisContract.GetSystemPrompt` and `SerializeInput` use the run's captured prompt version. New Ollama runs use prompt `2` with Unicode transcript text and an Ollama JSON Schema whose evidence IDs are limited to the supplied segments. Captured prompt `1` runs continue to use the original prompt, encoding and Ollama JSON mode. Both use output schema `1` and the same strict application validator. Transcript content is untrusted data. Input contains meeting `heldAt` (nullable, never import time), IANA `timeZone`, and **all** segments of the fixed source revision, including `id`, `sequenceNo`, nullable `speakerLabel`, `startMs`, `endMs`, `content`. HTTP pagination never limits worker input.
 
 One request covers the complete source. The conservative UTF-8 budget counts serialized input plus the system prompt; it must fit `MaxInputBytes`, and with reserved `MaxResponseBytes` must fit the configured `ContextWindow`. This intentionally treats each byte as at least one reserved token, rather than claiming tokenizer precision. Operators must set limits from the selected model's measured capacity. Oversize input fails `InputTooLargeForModel`; no silent truncation or chunking.
 

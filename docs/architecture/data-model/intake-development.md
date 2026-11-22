@@ -20,7 +20,7 @@ Apply migrations explicitly (do not run competing migration commands):
 dotnet run --project src/backend/TeamTrace.Api --configuration Release --no-build --no-launch-profile -- --migrate
 ```
 
-Alternatively use `dotnet ef database update --project src/backend/TeamTrace.Infrastructure` with the same connection configuration. Two migrations create the eight tables and harden version constraints. Reapplying migrations is safe. API/worker startup does not mutate the schema automatically. `/health` is liveness; `/health/ready` requires a reachable configured database and no pending migrations.
+Alternatively use `dotnet ef database update --project src/backend/TeamTrace.Infrastructure` with the same connection configuration. The two original intake migrations create eight tables and harden versions; later analysis/review/handoff/ledger migrations bring the current schema to 15 tables. Reapplying migrations is safe. API/worker startup does not mutate the schema automatically. `/health` is liveness; `/health/ready` requires a reachable configured database and no pending migrations.
 
 Follow [authentication setup](../authentication.md) for Microsoft/Google and trusted HTTPS. On first successful login with persistence configured, issuer+subject maps to one internal user. `/api/auth/me` adds `userId`; it grants no workspace membership. Cookies issued before persistence was enabled need one new sign-in. A disabled internal user cannot access an existing session.
 
@@ -48,7 +48,7 @@ Upload `file`, `expectedVersion` (the meeting version), and `reason` as multipar
 
 The parser accepts a WEBVTT header followed by a blank line, optional cue IDs, `mm:ss.mmm` / `hh:mm:ss.mmm` ranges, multiline cue content, overlapping cues and voice labels. Missing speaker remains unknown. NOTE, STYLE and REGION blocks are retained in raw source but ignored for speech extraction; cue layout settings are ignored. Cue markup is removed and entities decoded for plain-text display, with raw source retained. This is an intake subset, not a complete WebVTT renderer. Empty speech, invalid ranges/header/encoding and numeric overflow are rejected. Unsupported/malformed input is not logged with its source content.
 
-Meeting creation and upload are separate: a failed upload can leave a valid meeting with no transcript. Import commits revision, segments, meeting version and activity together. Source revisions are append-only through application operations. Archive preserves history and blocks new imports. There are no hard-delete APIs. DB-level table privileges for a dedicated runtime role and retention/purge are deployment follow-ups; the migrations' scoped FKs/Restrict prevent accidental cross-workspace links and cascade deletion but do not turn a database superuser into an append-only user.
+Meeting creation and upload are separate: a failed upload can leave a valid meeting with no transcript. Import commits revision, segments, meeting version and activity together. Source revisions are append-only through application operations. Archive preserves history and blocks new imports. There are no hard-delete APIs. Phase 5 supplies [tested runtime-role grants and deployment instructions](../../verification/demo-runbook.md) that deny mutation of immutable snapshots/history; provisioning an appropriately restricted login and retention/purge remain deployment decisions. Scoped FKs/Restrict do not turn a database owner/superuser into an append-only user.
 
 ## Verification
 

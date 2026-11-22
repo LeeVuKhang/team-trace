@@ -668,7 +668,8 @@ async function fixtureReady() {
     throw e;
   } finally {
     await browser.close();
-    await fetch(base + "/__stop", { method: "POST" }).catch(() => {});
+    if (process.env.REVIEW_BROWSER_KEEP_HARNESS !== "1")
+      await fetch(base + "/__stop", { method: "POST" }).catch(() => {});
   }
 })().catch((e) => {
   console.error(e);

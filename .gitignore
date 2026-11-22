@@ -28,6 +28,8 @@ secrets/
 
 # Logs and temporary files
 *.log
+artifacts/phase5/
+artifacts/browser-tools/
 ~$*.docx
 .DS_Store
 Thumbs.db

@@ -1,6 +1,10 @@
 # Phase 5 — Nghiệm thu, đánh giá và bàn giao tiểu luận
 
-Trạng thái: **chưa thực hiện**. Đọc [context chung](README.md) và runbooks/contracts đã được cập nhật bởi 2A–3. Nhánh `test/core-workflow-acceptance`. Đây là bước kiểm chứng kết quả lộ trình, không thêm sản phẩm mới. Phase 4 chỉ đưa vào nếu đã được giao và hoàn tất; core vẫn nghiệm thu khi FR-11 chưa làm.
+Trạng thái 21/11/2026: **đã kiểm chứng gói nghiệm thu synthetic và luồng lưu draft với Ollama thật trên máy local**. Nhánh `test/core-workflow-acceptance`, nền `origin/main` `15bf311` đã merge phase 4 qua PR #12. [Báo cáo model](../verification/real-model.md) ghi tag/digest, thiết bị, kết quả và bước chấm cần người rà. Nghiệm thu toàn bộ core còn phụ thuộc vào đánh giá chất lượng có người duyệt, OIDC consent, Jira create và môi trường triển khai thật.
+
+Nghiệm thu local ghi nhận **205/205 test backend** sau thay đổi adapter và **105/105 test frontend** ở lượt nghiệm thu ban đầu. Build Release, production frontend, browser 320/768/1440 px, runtime DB grants, backup/restore 15 bảng và migration history, cùng broker stop/start recovery đều đạt. Qwen3 với prompt v2 trả 7/7 đầu ra evaluation hợp lệ trong giới hạn, từ chối đúng mẫu vượt ngân sách và lưu Task/Decision có bằng chứng qua API, broker, worker, PostgreSQL. Nhãn và số liệu chất lượng chính thức cần người rà soát. Xem [bảng chứng cứ FR/NFR](../verification/core-workflow.md), [runbook demo/vận hành](../verification/demo-runbook.md) và [quy trình đánh giá](../../tests/fixtures/analysis-evaluation/v1/README.md). Kết quả CI remote được theo dõi trên PR Phase 5.
+
+Đọc [context chung](README.md) và runbooks/contracts đã được cập nhật bởi 2A–4. Đây là bước kiểm chứng kết quả lộ trình, không thêm sản phẩm mới. Gate triển khai thật, Data Protection keys/TLS/session qua restart và ngưỡng chất lượng/hiệu năng vẫn còn mở.
 
 ## 1. Khóa phạm vi nghiệm thu và lập bảng chứng cứ
 

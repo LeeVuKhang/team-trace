@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Options;
 using TeamTrace.Application.Analysis;
 using TeamTrace.Infrastructure.Analysis;
@@ -9,6 +10,38 @@ namespace TeamTrace.Infrastructure.Ai.Ollama;
 
 public sealed class OllamaAnalysisAdapter(HttpClient http, IOptions<OllamaOptions> ollama, IOptions<AnalysisOptions> analysis) : IAnalysisModelAdapter
 {
+    // The grammar constrains shape. AnalysisContract still validates limits, IDs, and cross-field rules.
+    private static readonly JsonNode OutcomeSchema = JsonNode.Parse("""
+        {
+          "type": "object", "additionalProperties": false,
+          "$defs": {"segmentId": {"type": "string", "format": "uuid"}},
+          "required": ["schemaVersion", "outcomes"],
+          "properties": {
+            "schemaVersion": {"const": "1"},
+            "outcomes": {"type": "array", "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["kind", "title", "body", "proposedOwnerText", "proposedDueText", "evidence"],
+              "properties": {
+                "kind": {"enum": ["Summary", "Task", "Decision"]},
+                "title": {"type": "string"},
+                "body": {"type": "string"},
+                "proposedOwnerText": {"type": ["string", "null"]},
+                "proposedDueText": {"type": ["string", "null"]},
+                "evidence": {
+                  "type": "object", "additionalProperties": false,
+                  "required": ["contentSegmentIds", "ownerSegmentIds", "dueDateSegmentIds"],
+                  "properties": {
+                    "contentSegmentIds": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/segmentId"}},
+                    "ownerSegmentIds": {"type": "array", "items": {"$ref": "#/$defs/segmentId"}},
+                    "dueDateSegmentIds": {"type": "array", "items": {"$ref": "#/$defs/segmentId"}}
+                  }
+                }
+              }
+            }}
+          }
+        }
+        """)!;
+
     public string Provider => "ollama";
     public async Task<ModelReference> ResolveAsync(CancellationToken ct)
     {
@@ -17,11 +50,13 @@ public sealed class OllamaAnalysisAdapter(HttpClient http, IOptions<OllamaOption
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(o.TimeoutSeconds));
         var digest = await DigestAsync(ollama.Value.Model, timeout.Token);
-        return new(Provider, ollama.Value.Model, digest, o.MaxInputBytes, o.MaxResponseBytes, o.ContextWindow, o.TimeoutSeconds);
+        return new(Provider, ollama.Value.Model, digest, o.MaxInputBytes, o.MaxResponseBytes, o.ContextWindow, o.TimeoutSeconds,
+            AnalysisContract.StructuredPromptVersion);
     }
     public async Task<string> AnalyzeAsync(ModelReference model, AnalysisInput input, CancellationToken ct)
     {
-        if (model.Provider != Provider || model.SchemaVersion != "1" || model.PromptVersion != "1") throw new ModelException("ConfigurationUnavailable");
+        if (model.Provider != Provider || model.SchemaVersion != "1") throw new ModelException("ConfigurationUnavailable");
+        var prompt = AnalysisContract.GetSystemPrompt(model.PromptVersion);
         AnalysisContract.CheckInput(model, input);
         if (await DigestAsync(model.Model, ct) != model.Digest) throw new ModelException("ModelVersionChanged");
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(ollama.Value.BaseUrl, "/api/chat"));
@@ -29,9 +64,9 @@ public sealed class OllamaAnalysisAdapter(HttpClient http, IOptions<OllamaOption
         {
             model = model.Model,
             stream = false,
-            format = "json",
+            format = model.PromptVersion == AnalysisContract.StructuredPromptVersion ? (object)SchemaFor(input) : "json",
             options = new { temperature = 0, num_ctx = model.ContextWindow, num_predict = model.MaxResponseBytes },
-            messages = new[] { new { role = "system", content = AnalysisContract.SystemPrompt }, new { role = "user", content = AnalysisContract.SerializeInput(input) } }
+            messages = new[] { new { role = "system", content = prompt }, new { role = "user", content = AnalysisContract.SerializeInput(input, model.PromptVersion) } }
         });
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         CheckStatus(response);
@@ -45,6 +80,16 @@ public sealed class OllamaAnalysisAdapter(HttpClient http, IOptions<OllamaOption
             return result;
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { throw new ModelException("InvalidModelOutput"); }
+    }
+    private static JsonNode SchemaFor(AnalysisInput input)
+    {
+        var schema = OutcomeSchema.DeepClone();
+        if (input.Segments.Count > 0)
+        {
+            var ids = input.Segments.Select(segment => segment.Id);
+            schema["$defs"]!["segmentId"] = JsonSerializer.SerializeToNode(new { @enum = ids });
+        }
+        return schema;
     }
     private async Task<string> DigestAsync(string model, CancellationToken ct)
     {
