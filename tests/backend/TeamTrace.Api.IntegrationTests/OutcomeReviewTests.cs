@@ -44,6 +44,32 @@ public sealed class OutcomeReviewTests
         await f.Db(async db => { db.Users.Add(user); db.Members.Add(member); await db.SaveChangesAsync(); }); return member;
     }
     [Fact]
+    public async Task WorkspaceInboxCountsOnlyCurrentDraftsAndOpensARemainingOutcome()
+    {
+        await using var f = await AnalysisFixture.CreateAsync();
+        Task<InboxPage> Inbox() => Read(f, reads => reads.InboxAsync(f.User, f.Workspace, 0, default));
+        var content = await Content(f);
+        var task = await Create(f, content);
+        var decision = await Create(f, content, "Decision");
+        var initial = await Inbox();
+        Assert.Equal(1, initial.TotalMeetings);
+        Assert.Equal(2, Assert.Single(initial.Items).DraftCount);
+        Assert.False(initial.HasMore);
+
+        await Confirm(f, decision);
+        Assert.Equal(task.Id, Assert.Single((await Inbox()).Items).NextOutcomeId);
+        await Reject(f, task);
+        Assert.Empty((await Inbox()).Items);
+
+        await Create(f, content);
+        await f.WithServices(sp => sp.GetRequiredService<IIntakeService>().ImportAsync(f.User,
+            f.Workspace, f.Meeting, 2, "WEBVTT\n\n00:00.000 --> 00:02.000\nUpdated transcript\n", "Replace source", default));
+        var updated = await Inbox();
+        Assert.Equal(0, updated.TotalMeetings);
+        Assert.Empty(updated.Items);
+    }
+
+    [Fact]
     public async Task CorrectAndConfirmPreserveExactHistoryEvidenceAndAudit()
     {
         await using var f = await AnalysisFixture.CreateAsync(); await f.RequestAsync(); await f.Tick();

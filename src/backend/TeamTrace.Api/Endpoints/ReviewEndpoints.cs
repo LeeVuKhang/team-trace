@@ -27,10 +27,13 @@ public static class ReviewEndpoints
             catch (DbUpdateException e) when (e.InnerException is NpgsqlException { IsTransient: true }) { return Problem(503, "DatabaseUnavailable"); }
         });
         workspace.MapGet("/decisions", (Guid workspaceId, HttpContext h, IReviewReads reads, [AsParameters] DecisionFilter filter) => reads.DecisionsAsync(User(h), workspaceId, filter, h.RequestAborted));
+        workspace.MapGet("/review-inbox", (Guid workspaceId, HttpContext h, IReviewReads reads, int page = 0) =>
+            reads.InboxAsync(User(h), workspaceId, page, h.RequestAborted));
         workspace.MapGet("/review-access", (Guid workspaceId, HttpContext h, IReviewReads reads) => reads.AccessAsync(User(h), workspaceId, h.RequestAborted));
         workspace.MapGet("/review-members", (Guid workspaceId, HttpContext h, IReviewReads reads, string? search = null, string? cursor = null) => reads.MembersAsync(User(h), workspaceId, search, cursor, h.RequestAborted));
         // Preserve the existing workspace activity array/page contract using the same projection as meeting history.
-        workspace.MapGet("/activity", (Guid workspaceId, HttpContext h, IReviewReads reads, int page = 0) => reads.LegacyActivityAsync(User(h), workspaceId, page, h.RequestAborted));
+        workspace.MapGet("/activity", (Guid workspaceId, HttpContext h, IReviewReads reads, int page = 0, string? category = null) =>
+            reads.LegacyActivityAsync(User(h), workspaceId, page, h.RequestAborted, category));
         var meeting = workspace.MapGroup("/meetings/{meetingId:guid}");
         meeting.MapGet("/outcomes", (Guid workspaceId, Guid meetingId, HttpContext h, IReviewReads reads, [AsParameters] OutcomeFilter filter) => reads.ListAsync(User(h), workspaceId, meetingId, filter, h.RequestAborted));
         meeting.MapGet("/outcomes/{outcomeId:guid}", (Guid workspaceId, Guid meetingId, Guid outcomeId, HttpContext h, IReviewReads reads) => reads.GetAsync(User(h), workspaceId, meetingId, outcomeId, h.RequestAborted));

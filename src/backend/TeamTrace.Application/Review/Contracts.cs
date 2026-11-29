@@ -33,11 +33,11 @@ public sealed record DecisionLink(Guid OutcomeId, Guid MeetingId);
 public sealed record DecisionLedgerItem(Guid Id, Guid MeetingId, string MeetingTitle, int Version, Guid TranscriptRevisionId,
     bool IsOutdated, Guid RevisionId, int RevisionNo, string Title, DateTimeOffset? ConfirmedAt,
     Guid? ConfirmedByUserId, string? ConfirmedByDisplayName, DecisionLink? Supersedes, DecisionLink? SupersededBy);
-public sealed record DecisionFilter(string Status = "effective", Guid? MeetingId = null, string? Cursor = null, int Limit = 50);
+public sealed record DecisionFilter(string Status = "effective", Guid? MeetingId = null, string? Cursor = null, int Limit = 50, string? Search = null);
 public sealed record ActivityView(Guid Id, Guid WorkspaceId, Guid? MeetingId, string ActorKind, Guid? ActorUserId,
     string? ActorDisplayName, string? ActorRole, string Action, Guid? MemberId, Guid? TranscriptRevisionId,
     Guid? AnalysisRunId, Guid? OutcomeId, Guid? OutcomeRevisionId, string? Reason, string? CorrelationId, DateTimeOffset OccurredAt, Guid? TaskHandoffId = null, Guid? ConnectionId = null,
-    Guid? SupersedesOutcomeId = null);
+    Guid? SupersedesOutcomeId = null, string? MeetingTitle = null);
 public sealed record ReviewPage<T>(IReadOnlyList<T> Items, string? NextCursor);
 public sealed record OutcomeFilter(Guid? AnalysisRunId = null, string? Origin = null, Guid? TranscriptRevisionId = null,
     string? Kind = null, string? ReviewStatus = null, Guid? OwnerMemberId = null, DateOnly? DueFrom = null,
@@ -61,8 +61,12 @@ public interface IReviewStore
     Task<T> MutateAsync<T>(Guid user, Guid workspace, Guid meeting, Guid? outcome,
         Func<ReviewState, IReviewTransaction, CancellationToken, Task<T>> action, CancellationToken ct);
 }
+public sealed record InboxMeeting(Guid MeetingId, string Title, DateTimeOffset Date, int DraftCount, Guid NextOutcomeId);
+public sealed record InboxPage(int TotalMeetings, IReadOnlyList<InboxMeeting> Items, bool HasMore);
+
 public interface IReviewReads
 {
+    Task<InboxPage> InboxAsync(Guid user, Guid workspace, int page, CancellationToken ct);
     Task<ReviewAccess> AccessAsync(Guid user, Guid workspace, CancellationToken ct);
     Task<ReviewPage<MemberView>> MembersAsync(Guid user, Guid workspace, string? search, string? cursor, CancellationToken ct);
     Task<ReviewPage<DecisionLedgerItem>> DecisionsAsync(Guid user, Guid workspace, DecisionFilter filter, CancellationToken ct);
@@ -72,7 +76,7 @@ public interface IReviewReads
     Task<RevisionView> RevisionAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, Guid revision, CancellationToken ct);
     Task<SegmentView> SegmentAsync(Guid user, Guid workspace, Guid meeting, Guid source, Guid segment, CancellationToken ct);
     Task<ReviewPage<ActivityView>> ActivityAsync(Guid user, Guid workspace, Guid meeting, Guid? outcome, string? cursor, int limit, CancellationToken ct);
-    Task<IReadOnlyList<ActivityView>> LegacyActivityAsync(Guid user, Guid workspace, int page, CancellationToken ct);
+    Task<IReadOnlyList<ActivityView>> LegacyActivityAsync(Guid user, Guid workspace, int page, CancellationToken ct, string? category = null);
 }
 public interface IOutcomeReviewService
 {

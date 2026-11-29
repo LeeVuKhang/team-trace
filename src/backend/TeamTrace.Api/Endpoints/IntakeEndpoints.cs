@@ -27,11 +27,11 @@ public static class IntakeEndpoints
         });
         group.MapGet("", (HttpContext h, IIntakeService service, int page = 0) => service.ReadAsync(User(h), null, null, null, "workspaces", page, h.RequestAborted));
         group.MapGet("/{workspaceId:guid}", (Guid workspaceId, HttpContext h, IIntakeService s) => s.ReadAsync(User(h), workspaceId, null, null, "workspace", 0, h.RequestAborted));
-        foreach (var resource in new[] { "members", "meetings" })
-        {
-            var selected = resource;
-            group.MapGet("/{workspaceId:guid}/" + resource, (Guid workspaceId, HttpContext h, IIntakeService s, int page = 0) => s.ReadAsync(User(h), workspaceId, null, null, selected, page, h.RequestAborted));
-        }
+        group.MapGet("/{workspaceId:guid}/members", (Guid workspaceId, HttpContext h, IIntakeService s, int page = 0) =>
+            s.ReadAsync(User(h), workspaceId, null, null, "members", page, h.RequestAborted));
+        group.MapGet("/{workspaceId:guid}/meetings", (Guid workspaceId, HttpContext h, IIntakeService s,
+            int page = 0, string? search = null, string? state = null) =>
+            s.ListMeetingsAsync(User(h), workspaceId, page, search, state, h.RequestAborted));
         group.MapPost("/{workspaceId:guid}/members", (Guid workspaceId, ChangeMember request, HttpContext h, IIntakeService s) => s.ChangeMemberAsync(User(h), workspaceId, null, request, h.RequestAborted));
         group.MapPatch("/{workspaceId:guid}/members/{memberId:guid}", (Guid workspaceId, Guid memberId, ChangeMember request, HttpContext h, IIntakeService s) => s.ChangeMemberAsync(User(h), workspaceId, memberId, request, h.RequestAborted));
         group.MapPost("/{workspaceId:guid}/meetings", (Guid workspaceId, CreateMeeting request, HttpContext h, IIntakeService s) => s.CreateMeetingAsync(User(h), workspaceId, request, h.RequestAborted));

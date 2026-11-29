@@ -6,12 +6,15 @@ public sealed class IntakeException(int status, string code) : Exception(code) {
 public sealed record CreateMeeting(string Title, DateTimeOffset? HeldAt, string TimeZone);
 public sealed record ChangeMember(Guid UserId, MemberRole Role, MemberStatus Status, int? ExpectedVersion);
 public sealed record ParsedCue(int SequenceNo, string? SpeakerLabel, long StartMs, long EndMs, string Content);
+public sealed record MeetingListItem(Guid Id, Guid WorkspaceId, string Title, DateTimeOffset? HeldAt,
+    string TimeZone, Guid CreatedByUserId, DateTimeOffset CreatedAt, DateTimeOffset? ArchivedAt, int Version, bool HasTranscript);
 public interface IIntakeService
 {
     bool Enabled { get; }
     Task<Guid> ResolveIdentityAsync(string provider, string issuer, string subject, string? name, string? email, CancellationToken ct);
     Task<bool> IsUserActiveAsync(Guid user, CancellationToken ct);
     Task<object> ReadAsync(Guid user, Guid? workspace, Guid? meeting, Guid? revision, string resource, int page, CancellationToken ct);
+    Task<IReadOnlyList<MeetingListItem>> ListMeetingsAsync(Guid user, Guid workspace, int page, string? search, string? state, CancellationToken ct);
     Task<Guid> BootstrapAsync(Guid owner, string name, CancellationToken ct);
     Task<object> ChangeMemberAsync(Guid user, Guid workspace, Guid? member, ChangeMember request, CancellationToken ct);
     Task<object> CreateMeetingAsync(Guid user, Guid workspace, CreateMeeting request, CancellationToken ct);
