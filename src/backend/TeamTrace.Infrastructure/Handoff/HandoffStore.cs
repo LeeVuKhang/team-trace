@@ -79,11 +79,24 @@ public sealed class HandoffStore(TeamTraceDbContext db, IWorkspaceAuthorization 
     private static Guid? Cursor(string? value) => value is null ? null : value.Length <= 36 && Guid.TryParseExact(value, "D", out var id) ? id : throw Error(422, "InvalidCursor");
     public async Task<IReadOnlyList<TargetView>> TargetsAsync(Guid user, Guid workspace, CancellationToken ct)
     { await Access(user, workspace, false, true, ct); return targets.List(workspace); }
-    public async Task<HandoffPage<ConnectionView>> ConnectionsAsync(Guid user, Guid workspace, string? cursor, CancellationToken ct)
+    public async Task<HandoffPage<ConnectionView>> ConnectionsAsync(Guid user, Guid workspace, string? cursor, CancellationToken ct,
+        string? provider = null, bool enabledOnly = false)
     {
-        await Access(user, workspace, false, false, ct); var after = Cursor(cursor);
-        var rows = await db.Connections.AsNoTracking().Where(x => x.WorkspaceId == workspace && (after == null || x.Id.CompareTo(after.Value) > 0)).OrderBy(x => x.Id).Take(51).ToListAsync(ct);
+        await Access(user, workspace, false, false, ct);
+        if (provider is { Length: > 80 }) throw Error(422, "InvalidProvider");
+        var after = Cursor(cursor);
+        var rows = await db.Connections.AsNoTracking()
+            .Where(x => x.WorkspaceId == workspace && (provider == null || x.Provider == provider)
+                && (!enabledOnly || x.Enabled) && (after == null || x.Id.CompareTo(after.Value) > 0))
+            .OrderBy(x => x.Id).Take(51).ToListAsync(ct);
         return new(rows.Take(50).Select(View).ToArray(), rows.Count > 50 ? rows[49].Id.ToString() : null);
+    }
+    private async Task EnsureJiraProjectSlot(IntegrationConnection connection, CancellationToken ct)
+    {
+        if (connection.Provider == "jira-cloud" && await db.Connections.AnyAsync(
+                x => x.WorkspaceId == connection.WorkspaceId && x.Provider == connection.Provider
+                    && x.Enabled && x.Id != connection.Id, ct))
+            throw Error(409, "JiraProjectAlreadyConnected");
     }
     public async Task<ConnectionView> CreateConnectionAsync(Guid user, Guid workspace, CreateConnection request, CancellationToken ct)
     {
@@ -97,6 +110,7 @@ public sealed class HandoffStore(TeamTraceDbContext db, IWorkspaceAuthorization 
             if (existing.BaseUrl != connection.BaseUrl || existing.ProjectId != connection.ProjectId || existing.IssueTypeId != connection.IssueTypeId) throw Error(409, "TargetReferenceChanged");
             return View(existing);
         }
+        await EnsureJiraProjectSlot(connection, ct);
         db.Connections.Add(connection); ConnectionEvent(connection, user, member, "ConnectionCreated");
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return View(connection);
     }
@@ -106,6 +120,7 @@ public sealed class HandoffStore(TeamTraceDbContext db, IWorkspaceAuthorization 
         var member = await Access(user, workspace, true, true, ct);
         var c = await db.Connections.SingleOrDefaultAsync(x => x.Id == id && x.WorkspaceId == workspace, ct) ?? throw Error(404, "ConnectionUnavailable");
         if (request.ExpectedVersion != c.Version) throw Error(409, "VersionConflict");
+        if (request.Enabled && !c.Enabled) await EnsureJiraProjectSlot(c, ct);
         c.Enabled = request.Enabled; c.Version++; ConnectionEvent(c, user, member, request.Enabled ? "ConnectionEnabled" : "ConnectionDisabled");
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return View(c);
     }
@@ -117,6 +132,7 @@ public sealed class HandoffStore(TeamTraceDbContext db, IWorkspaceAuthorization 
         if (row.Version != request.ExpectedOutcomeVersion) throw Error(409, "VersionConflict");
         var c = await db.Connections.SingleOrDefaultAsync(x => x.Id == request.ConnectionId && x.WorkspaceId == workspace, ct) ?? throw Error(404, "ConnectionUnavailable");
         var revision = await Eligible(row, request.OutcomeRevisionId, c, ct);
+        await EnsureJiraProjectSlot(c, ct);
         var payload = targets.Snapshot(c, revision.OwnerMemberId!.Value, revision.Title, revision.Body, revision.DueDate, revision.Id);
         return new(payload, Hash(payload), c.BaseUrl);
     }
@@ -140,6 +156,7 @@ public sealed class HandoffStore(TeamTraceDbContext db, IWorkspaceAuthorization 
         var c = await db.Connections.SingleOrDefaultAsync(x => x.Id == request.ConnectionId && x.WorkspaceId == workspace, ct) ?? throw Error(404, "ConnectionUnavailable");
         if (row.Version != request.ExpectedOutcomeVersion) throw Error(409, "VersionConflict");
         var revision = await Eligible(row, request.OutcomeRevisionId, c, ct);
+        await EnsureJiraProjectSlot(c, ct);
         var payload = targets.Snapshot(c, revision.OwnerMemberId!.Value, revision.Title, revision.Body, revision.DueDate, revision.Id);
         if (request.ExpectedPayloadHash != Hash(payload)) throw Error(409, "PreviewChanged");
         var h = new TaskHandoff { WorkspaceId = workspace, MeetingId = meeting, OutcomeId = outcome, OutcomeRevisionId = revision.Id, ConnectionId = c.Id, RequestedByUserId = user, IdempotencyKey = request.IdempotencyKey, Payload = JsonSerializer.Serialize(payload, Json), RequestedAt = Now };

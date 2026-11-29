@@ -29,7 +29,8 @@ public static class HandoffEndpoints
             catch (DbUpdateException e) when (e.InnerException is NpgsqlException { IsTransient: true }) { return Problem(503, "DatabaseUnavailable"); }
         });
         workspace.MapGet("/integration-targets", (Guid workspaceId, HttpContext h, IHandoffStore store) => store.TargetsAsync(User(h), workspaceId, h.RequestAborted));
-        workspace.MapGet("/integration-connections", (Guid workspaceId, HttpContext h, IHandoffStore store, string? cursor = null) => store.ConnectionsAsync(User(h), workspaceId, cursor, h.RequestAborted));
+        workspace.MapGet("/integration-connections", (Guid workspaceId, HttpContext h, IHandoffStore store, string? cursor = null,
+            string? provider = null, bool enabledOnly = false) => store.ConnectionsAsync(User(h), workspaceId, cursor, h.RequestAborted, provider, enabledOnly));
         workspace.MapPost("/integration-connections", async (Guid workspaceId, CreateConnection request, HttpContext h, IHandoffStore store) =>
         {
             var result = await store.CreateConnectionAsync(User(h), workspaceId, request, h.RequestAborted);

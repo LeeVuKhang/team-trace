@@ -11,9 +11,11 @@ Workspace prefix: `/api/workspaces/{workspaceId}`.
 | Method/path | Contract |
 | --- | --- |
 | GET `/integration-targets` | Owner only. Deployment-approved target projections, without credentials/reference-to-secret details. |
-| GET `/integration-connections?cursor=...` | Active members. `{ items, nextCursor }`, 50 per page. |
+| GET `/integration-connections?cursor=...` | Active members. `{ items, nextCursor }`, 50 per page. Optional `provider` and `enabledOnly` filters apply before paging. |
 | POST `/integration-connections` | Owner; `{ targetReference }` selects a target assigned to this workspace by deployment configuration. Returns connection projection. |
 | PATCH `/integration-connections/{id}` | Owner; `{ expectedVersion, enabled }`. Host/project/type cannot be changed. |
+
+Each workspace has at most one enabled Jira project. Connecting or re-enabling a second project returns `409 JiraProjectAlreadyConnected` under the workspace write lock. Disconnect the current project before connecting another. Connections retained for history can be re-enabled using their stored version. Existing workspaces with multiple enabled Jira projects can disconnect the extra projects in Jira settings. New preview and send requests require one project. Delivery records retain their original connection.
 
 Outcome prefix: `.../meetings/{meetingId}/outcomes/{outcomeId}/handoffs`.
 
@@ -69,9 +71,11 @@ Example shape, with synthetic placeholders only:
 }
 ```
 
-`Handoff__Targets__0__Email` and `Handoff__Targets__0__ApiToken` belong in a secret store/process environment, never committed JSON, DB, UI or logs. References are workspace-scoped allowlisted target names, not user-supplied environment variable names or file paths. Basic auth uses email/API token for the single explicitly configured destination. This adapter supports the direct site API with an appropriate token; credentials that require Atlassian's gateway/scoped-token URL are not silently redirected or treated as compatible.
+`Handoff__Targets__0__Email` and `Handoff__Targets__0__ApiToken` belong in a secret store or process environment. Set `WorkspaceId` to the workspace that may use the project and keep its reference unique within that workspace. Apply the configuration to both API and worker, then open **Integrations → Jira Cloud** as a workspace Owner and connect the project. If the deployment offers multiple approved projects, the Owner selects one during setup.
 
-Only HTTPS single-site `*.atlassian.net` origins on the default port are supported. URL credentials, arbitrary paths/hosts, queries/fragments and redirects are rejected. HttpClient cookies and redirects are disabled; HTTP client request logging is disabled for this adapter. External links are constructed from the trusted site and validated issue key, then validated again in the browser.
+The adapter uses the direct site API with the email and token configured for that destination. Tokens that require Atlassian's gateway URL need a compatible adapter. Jira authorization and credential provisioning are managed by the deployment administrator.
+
+Each destination uses one HTTPS `*.atlassian.net` origin on the default port. The public site origin identifies the tenant in UI responses and issue links. A future adapter can route credentials and requests through a separate API endpoint while keeping this public site origin stable. URL credentials, arbitrary paths/hosts, queries/fragments and redirects are rejected. HttpClient cookies and redirects are disabled. HTTP client request logging is disabled for this adapter. External links are constructed from the trusted site and validated issue key, then validated again in the browser.
 
 Before enabling a real target, an administrator must verify project/type permissions and supported fields/screens, unassigned policy and each TeamTrace member ID → Jira accountId mapping. No mapping is inferred from name/email. Setting AllowUnassigned explicitly permits a null Jira assignee, not Jira's default assignment. Mapping changes before send block the old snapshot; changing host/project/type requires a new target reference and connection. Credential rotation may keep a reference. Connection Save/Enabled does not claim connectivity was tested.
 
@@ -79,7 +83,9 @@ Apply migration `20261103142228_AddTaskHandoff` explicitly using the existing AP
 
 ## UI and verification
 
-The persisted latest Confirmed Task detail includes connection selection, exact server snapshot/remote assignee preview, request, statuses, safe external link, reasoned Failed retry and Unknown reconciliation. Owner connection controls use deployment-approved targets. History records carry exact outcome revision, transcript source, handoff/connection IDs, actor and correlation. Historical revision views do not display an action targeting the latest revision. Existing sample `/w/...` screens remain separate.
+The workspace sidebar opens the Integrations catalog. Jira Cloud has its own project setup page. On a Confirmed Task, the Jira panel displays the default project and offers an exact preview before **Send to Jira**. The preview carries the connection ID and snapshot hash. History records carry exact outcome revision, transcript source, handoff/connection IDs, actor and correlation. Historical revision views do not display an action targeting the latest revision.
+
+The frontend catalog and provider routes use `features/integrations/integration-registry.ts`. A supported tool adds a catalog entry with a purpose, a workspace-scoped status reader and a lazy setup page. Task destinations can use the existing `ITaskDestinationAdapter` dispatch by provider ID. Document export and chat publishing require their own authorization, payload rules and delivery implementation. Their setup pages can reuse the catalog and workspace shell.
 
 The browser retains an immutable key/hash after an ambiguous request response, refreshes stored status, disables double-submit and never automatically confirms a changed preview. Existing outcome/connection uniqueness protects reloads. Sensitive state is cleared/cancelled with the parent review scope/session; no payload is written to browser storage.
 

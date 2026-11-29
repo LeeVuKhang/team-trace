@@ -67,6 +67,9 @@ public sealed class HandoffTests
         settings[prefix + "Reference"] = "fixture"; settings[prefix + "WorkspaceId"] = f.Workspace.ToString();
         settings[prefix + "BaseUrl"] = "https://fixture.atlassian.net"; settings[prefix + "ProjectId"] = "10000"; settings[prefix + "IssueTypeId"] = "10001";
         settings[prefix + "AllowUnassigned"] = "true"; settings[prefix + "Email"] = "synthetic@example.test"; settings[prefix + "ApiToken"] = "synthetic-test-only";
+        var second = "Handoff:Targets:1:";
+        settings[second + "Reference"] = "other-project"; settings[second + "WorkspaceId"] = f.Workspace.ToString();
+        settings[second + "BaseUrl"] = "https://fixture.atlassian.net"; settings[second + "ProjectId"] = "20000"; settings[second + "IssueTypeId"] = "10001";
         settings["Handoff:LeaseSeconds"] = "6"; settings["Handoff:HeartbeatSeconds"] = "1";
         var config = new ConfigurationBuilder().AddInMemoryCollection(settings).Build(); var services = new ServiceCollection(); var adapter = new FakeDestination();
         services.AddSingleton<IConfiguration>(config); services.AddLogging(); services.AddInfrastructureConfiguration(config); services.AddIntake(config); services.AddTaskHandoff(config);
@@ -77,6 +80,27 @@ public sealed class HandoffTests
         fixture.Connection = (await fixture.Store(s => s.CreateConnectionAsync(f.User, f.Workspace, new("fixture"), default))).Id;
         return fixture;
     }
+    [Fact]
+    public async Task OnlyOneJiraProjectCanBeEnabledAndAChangeLeavesHistoryIntact()
+    {
+        await using var fixture = await Create();
+        var (user, workspace) = (fixture.Source.User, fixture.Source.Workspace);
+        var delivery = await fixture.Send(await fixture.Request());
+
+        var conflict = await Assert.ThrowsAsync<HandoffException>(
+            () => fixture.Store(store => store.CreateConnectionAsync(user, workspace, new("other-project"), default)));
+        Assert.Equal("JiraProjectAlreadyConnected", conflict.Code);
+        await fixture.Store(store => store.UpdateConnectionAsync(user, workspace, fixture.Connection, new(1, false), default));
+
+        var next = await fixture.Store(store => store.CreateConnectionAsync(user, workspace, new("other-project"), default));
+        var active = await fixture.Store(store => store.ConnectionsAsync(user, workspace, null, default, "jira-cloud", enabledOnly: true));
+        Assert.Equal(next.Id, Assert.Single(active.Items).Id);
+        conflict = await Assert.ThrowsAsync<HandoffException>(
+            () => fixture.Store(store => store.UpdateConnectionAsync(user, workspace, fixture.Connection, new(2, true), default)));
+        Assert.Equal("JiraProjectAlreadyConnected", conflict.Code);
+        Assert.Equal(fixture.Connection, (await fixture.Read(delivery.Id)).ConnectionId);
+    }
+
     [Fact]
     public async Task ProviderIoDoesNotHoldWorkspaceLocks()
     {

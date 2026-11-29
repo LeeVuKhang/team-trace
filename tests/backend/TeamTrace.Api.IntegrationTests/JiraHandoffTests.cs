@@ -55,6 +55,47 @@ public sealed class JiraHandoffTests
         if (expected == HandoffStatus.Succeeded) Assert.Equal("https://fixture.atlassian.net/browse/TEST-1", result.ExternalUrl);
     }
     [Fact]
+    public async Task SameProjectIdentifiersInDifferentSitesUseTheSelectedOriginAndCredentials()
+    {
+        var (_, claim, first) = Setup();
+        var second = new JiraTarget
+        {
+            Reference = "second-site",
+            WorkspaceId = first.WorkspaceId,
+            BaseUrl = "https://operations-fixture.atlassian.net",
+            ProjectId = first.ProjectId,
+            IssueTypeId = first.IssueTypeId,
+            AllowUnassigned = true,
+            Email = "operations@example.test",
+            ApiToken = "synthetic-operations-token"
+        };
+        var targets = new HandoffTargets(new Monitor(new() { Targets = [first, second] }));
+        var received = new List<(string Origin, string Credentials)>();
+        using var http = new HttpClient(new Handler((request, _) =>
+        {
+            var origin = request.RequestUri!.GetLeftPart(UriPartial.Authority);
+            var credentials = request.Headers.Authorization!.Parameter!;
+            received.Add((origin, credentials));
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created)
+            {
+                Content = JsonContent(new { id = "10001", key = "TEST-1" })
+            });
+        }));
+        var adapter = new JiraCloudAdapter(http, targets);
+        foreach (var entry in new[] { first, second })
+        {
+            var selected = targets.Create(claim.WorkspaceId, Guid.NewGuid(), entry.Reference, DateTimeOffset.UtcNow);
+            var result = await adapter.CreateAsync(claim with { Connection = selected }, default);
+            Assert.Equal(HandoffStatus.Succeeded, result.Status);
+            Assert.Equal(entry.BaseUrl + "/browse/TEST-1", result.ExternalUrl);
+        }
+        Assert.Equal(new[] { first.BaseUrl, second.BaseUrl }, received.Select(x => x.Origin));
+        Assert.Equal(new[] { first, second }.Select(x =>
+            Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(x.Email + ":" + x.ApiToken))),
+            received.Select(x => x.Credentials));
+    }
+
+    [Fact]
     public async Task TimeoutOrResetAfterCreateStaysUnknown()
     {
         var (targets, claim, _) = Setup();
