@@ -6,6 +6,26 @@ const base = process.env.REVIEW_BROWSER_ORIGIN || "http://localhost:18899";
 const artifacts =
   process.env.REVIEW_BROWSER_ARTIFACTS || "/tmp/teamtrace-review-ui";
 fs.mkdirSync(artifacts, { recursive: true });
+async function checkActionContrast(page) {
+  const failures = await page.locator(".tt-button:visible:not(:disabled)").evaluateAll(controls => {
+    const luminance = color => color.match(/\d+/g).slice(0, 3).map(Number)
+      .map(n => n / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+      .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    return controls.flatMap(control => {
+      if (!control.textContent.trim()) return [];
+      let background = "rgb(255, 255, 255)";
+      for (let node = control; node; node = node.parentElement) {
+        const color = getComputedStyle(node).backgroundColor;
+        if (color.startsWith("rgb(")) { background = color; break; }
+      }
+      const values = [luminance(background), luminance(getComputedStyle(control).color)].sort((a,b) => b-a);
+      const ratio = (values[0]+0.05)/(values[1]+0.05);
+      return ratio < 4.5 ? [{label:control.textContent.trim(), ratio}] : [];
+    });
+  });
+  assert.deepEqual(failures, [], "Action contrast at " + new URL(page.url()).pathname + ": " + JSON.stringify(failures));
+}
+
 async function fixtureReady() {
   for (let i = 0; i < 60; i++) {
     try {
@@ -49,14 +69,79 @@ async function fixtureReady() {
     assert.equal(r.status(), 204);
   };
   try {
-    await page.goto(base + "/app/workspaces");
+    await page.goto(base + "/login?returnUrl=%2Fapp%2Fworkspaces");
+    const continueLink = page.getByRole("link", {name: "Continue", exact: true});
+    for (const hover of [false, true]) {
+      if (hover) await continueLink.hover();
+      await continueLink.waitFor();
+      await checkActionContrast(page);
+    }
+    await page.screenshot({ path: `${artifacts}/signed-in-continue.png` });
+    await continueLink.click();
+    await page.getByRole("heading", { name: "Workspaces", exact: true }).waitFor();
+    await page.getByRole("link", { name: "Review integration", exact: true }).waitFor();
+    await checkActionContrast(page);
+    await page.screenshot({ path: `${artifacts}/production-workspaces.png` });
     await page
-      .getByRole("button", { name: "Review integration", exact: true })
-      .last()
+      .getByRole("link", { name: "Review integration", exact: true })
       .click();
+    await page.waitForURL(/\/workspaces\/[^/]+\/home$/);
+    await page.getByRole("heading", { name: "No meetings awaiting review" }).waitFor();
+    await page.getByRole("link", { name: "Review inbox", exact: true }).click();
+    await page.getByRole("heading", { name: "Review inbox", exact: true }).waitFor();
+    await page.getByRole("link", { name: "Meetings", exact: true }).click();
+    await page.waitForURL(/\/workspaces\/[^/]+\/meetings$/);
+    const meetingsUrl = page.url();
+    await page.getByRole("link", { name: "Workspace settings", exact: true }).click();
+    await page.getByRole("heading", { name: "General", exact: true }).waitFor();
+    await page.getByRole("link", { name: "People", exact: true }).click();
+    await page.getByRole("searchbox", { name: "Search by name" }).fill("Member 55");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByText("Member 55", { exact: true }).waitFor();
+    await page.getByRole("link", { name: "Integrations", exact: true }).click();
+    await page.getByRole("heading", { name: "Integrations", exact: true }).waitFor();
+    await page.getByText("Project 10000 · fixture.atlassian.net", { exact: true }).waitFor();
+    await page.getByRole("link", { name: "Manage Jira Cloud" }).click();
+    await page.getByRole("heading", { name: "Default project", exact: true }).waitFor();
+    await page.getByText("Connection details", { exact: true }).click();
+    await page.getByRole("button", { name: "Disconnect project", exact: true }).click();
+    await page.getByRole("dialog", { name: "Disconnect Jira project?" })
+      .getByRole("button", { name: "Disconnect project", exact: true }).click();
+    await page.getByRole("button", { name: "Set up Jira", exact: true }).click();
+    const setupJira = page.getByRole("dialog", { name: "Connect a Jira project" });
+    await setupJira.getByText("Project 10000", { exact: true }).waitFor();
+    assert.equal(await setupJira.getByRole("combobox").count(), 0);
+    await setupJira.getByRole("button", { name: "Connect project", exact: true }).click();
+    await page.getByRole("heading", { name: "Default project", exact: true }).waitFor();
+    await checkActionContrast(page);
+    await page.screenshot({ path: `${artifacts}/jira-project-1440.png` });
+    await page.getByRole("link", { name: "All integrations", exact: true }).click();
+    await page.getByRole("heading", { name: "Integrations", exact: true }).waitFor();
+    await page.getByText("Project 10000 · fixture.atlassian.net", { exact: true }).waitFor();
+    await page.goto(meetingsUrl.replace(/\/meetings$/, "/settings/integrations"));
+    await page.waitForURL(/\/workspaces\/[^/]+\/integrations$/);
+    await page.getByRole("link", { name: "Manage Jira Cloud" }).waitFor();
+    const hiddenTarget = await page.request.post(base + '/api/workspaces/' + fixture.workspace + '/integration-connections', {
+      headers: { 'X-CSRF-Token': (await (await page.request.get(base + '/api/auth/csrf')).json()).token },
+      data: { targetReference: 'private-fixture' },
+    });
+    assert.equal(hiddenTarget.status(), 503);
+    await page.setViewportSize({ width: 375, height: 812 });
+    const mobileNav = page.getByRole("button", { name: "Open navigation", exact: true });
+    await mobileNav.click();
+    await page.getByRole("button", { name: "Close navigation", exact: true }).first().waitFor();
+    await page.keyboard.press("Escape");
+    await mobileNav.waitFor();
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Open navigation");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.screenshot({ path: `${artifacts}/production-settings-375.png` });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(meetingsUrl);
     const meetingTitle = `Review browser ${Date.now()}`;
+    await page.getByRole("button", { name: "Create meeting", exact: true }).click();
     await page.getByLabel("Meeting title", { exact: true }).fill(meetingTitle);
     await page
+      .getByRole("dialog", { name: "Create meeting" })
       .getByRole("button", { name: "Create meeting", exact: true })
       .click();
     await page
@@ -69,6 +154,7 @@ async function fixtureReady() {
         (_, i) =>
           `00:00.000 --> 00:01.000\n<v Speaker>Segment ${i + 1}: check fixtures &lt;img src=x onerror=window.__fixtureInjection=true&gt;\n\n`,
       ).join("");
+    await page.getByRole("button", { name: "Add transcript", exact: true }).click();
     await page.getByLabel("VTT file").setInputFiles({
       name: "synthetic.vtt",
       mimeType: "text/vtt",
@@ -77,9 +163,52 @@ async function fixtureReady() {
     await page
       .getByRole("button", { name: "Save transcript revision", exact: true })
       .click();
-    await page
-      .getByRole("button", { name: "Revision 1", exact: true })
-      .waitFor();
+    const transcriptSegments = page.getByRole("list", { name: "Transcript segments" });
+    await transcriptSegments.getByText(/Segment 1: check fixtures/).waitFor();
+    await page.goto(meetingsUrl);
+    const meetingSearch = page.getByRole("searchbox", { name: "Search meetings" });
+    await meetingSearch.fill("%");
+    await page.getByRole("heading", { name: "No matching meetings" }).waitFor();
+    await meetingSearch.fill(meetingTitle.toLowerCase());
+    await page.getByRole("link", { name: meetingTitle, exact: true }).waitFor();
+    await page.setViewportSize({ width: 375, height: 812 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await mobileNav.click();
+    await page.getByRole("link", { name: /Account settings/ }).click();
+    const account = page.getByRole("dialog", { name: "Your account" });
+    await account.getByRole("button", { name: "Security", exact: true }).click();
+    await account.getByText("Active in this browser").waitFor();
+    await account.getByRole("button", { name: "Close dialog" }).click();
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Open navigation");
+    assert.equal(await meetingSearch.inputValue(), meetingTitle.toLowerCase());
+    await checkActionContrast(page);
+    await page.screenshot({ path: `${artifacts}/meetings-375.png` });
+    await page.getByRole("link", {name: meetingTitle, exact: true}).click();
+    await page.getByRole("navigation", {name:"Meeting navigation"}).getByRole("link", {name:"Meetings",exact:true}).click();
+    await meetingSearch.waitFor();
+    assert.equal(await meetingSearch.inputValue(), meetingTitle.toLowerCase());
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.getByRole("link", { name: "History", exact: true }).click();
+    await page.getByRole("button", { name: "Reviews", exact: true }).click();
+    await page.getByRole("heading", { name: "No matching activity", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Meetings", exact: true }).click();
+    await page.getByRole("heading", { name: "Transcript imported", exact: true }).waitFor();
+    const historyTranscript = page.getByRole("link", { name: "View transcript", exact: true }).first();
+    assert.match(await historyTranscript.getAttribute("href"), /\/transcript\?revision=[0-9a-f-]+$/);
+    await page.setViewportSize({ width: 375, height: 812 });
+    const mobileHistoryFilter = page.getByRole("combobox", { name: "Activity type" });
+    assert.equal(await mobileHistoryFilter.inputValue(), "meetings");
+    await mobileHistoryFilter.selectOption("review");
+    await page.getByRole("heading", { name: "No matching activity", exact: true }).waitFor();
+    await mobileHistoryFilter.selectOption("meetings");
+    await page.getByRole("heading", { name: "Transcript imported", exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await checkActionContrast(page);
+    await page.screenshot({ path: `${artifacts}/history-375.png` });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await historyTranscript.click();
+    await page.waitForURL(/\/transcript\?revision=[0-9a-f-]+$/);
+    await transcriptSegments.getByText(/Segment 1: check fixtures/).waitFor();
     await page
       .getByRole("link", { name: "Open analysis and review", exact: true })
       .click();
@@ -124,6 +253,31 @@ async function fixtureReady() {
       .waitFor();
     await page.waitForURL(/\/outcomes\/[0-9a-f-]+$/);
     const outcomeUrl = page.url();
+    const inboxUrl = meetingsUrl.replace(/\/meetings$/, "/review");
+    await page.goto(inboxUrl);
+    const queueRow = page.getByRole("link", { name: new RegExp(meetingTitle) });
+    await queueRow.waitFor();
+    await checkActionContrast(page);
+    await page.screenshot({path: `${artifacts}/review-inbox.png`});
+    await queueRow.click();
+    await page.waitForURL(/\/outcomes\/[0-9a-f-]+$/);
+    await page.goto(meetingsUrl.replace(/\/meetings$/, "/home"));
+    await page.getByRole("heading", { name: meetingTitle, exact: true }).waitFor();
+    await page.getByRole("complementary",{name:"Next draft"}).waitFor();
+    await checkActionContrast(page);
+    await page.screenshot({path: `${artifacts}/workspace-home.png`});
+    await page.setViewportSize({width: 375, height: 812});
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({path: `${artifacts}/workspace-home-375.png`});
+    await page.setViewportSize({width: 1440, height: 1000});
+    const profile = page.getByRole("link", { name: /Account settings/ });
+    await profile.click();
+    await account.waitFor();
+    await checkActionContrast(page);
+    await page.screenshot({path: `${artifacts}/account-panel.png`});
+    await page.keyboard.press("Escape");
+    assert.equal(await profile.evaluate(el => el === document.activeElement), true);
+    await page.goto(outcomeUrl);
     await page.getByRole("button", { name: /Content · segment 201/ }).click();
     await page
       .getByRole("heading", {
@@ -139,7 +293,15 @@ async function fixtureReady() {
       await page.evaluate(() => window.__fixtureInjection),
       undefined,
     );
+    await checkActionContrast(page);
+    await page.getByRole("link", { name: "View segment in transcript" }).click();
+    await page.waitForFunction(() => document.activeElement?.textContent?.trim() === "Selected evidence · segment 201");
+    await checkActionContrast(page);
+    await page.goBack();
     await page.getByRole("button", { name: "Edit draft", exact: true }).click();
+    const evidencePicker = page.getByRole("region", { name: "Transcript segments for evidence" });
+    await evidencePicker.getByRole("checkbox", { name: "Content evidence segment 200", exact: true }).waitFor();
+    assert.equal(await evidencePicker.evaluate((element) => element.scrollHeight > element.clientHeight), true);
     await page
       .getByRole("button", { name: "Load more members", exact: true })
       .click();
@@ -156,8 +318,8 @@ async function fixtureReady() {
       .getByText("Record refreshed from the server.", { exact: true })
       .waitFor();
     await page
-      .getByText(/Assigned member:/)
-      .filter({ hasText: "Member 55" })
+      .getByRole("region", { name: "Task details" })
+      .getByText("Member 55", { exact: true })
       .waitFor();
     const tab = await context.newPage();
     tab.on("console", consoleError);
@@ -246,13 +408,14 @@ async function fixtureReady() {
     await page
       .getByRole("heading", { name: "My retained browser edit", exact: true })
       .waitFor();
-    await page.getByText(/OutcomeConfirmed by/).waitFor();
+    await page.getByText(/Outcome confirmed by/).waitFor();
     // Real API/DB/broker/handoff worker; the provider is explicitly synthetic.
     const handoff = page.locator('app-handoff-panel');
-    await handoff.getByLabel('Destination', { exact: true }).selectOption(fixture.connectionId);
-    await handoff.getByRole('button', { name: 'Preview exact handoff', exact: true }).click();
-    await handoff.getByText('Unassigned in Jira (explicitly allowed)', { exact: false }).waitFor();
-    await handoff.getByRole('button', { name: 'Request Jira handoff', exact: true }).click();
+    await handoff.getByText("Project 10000", { exact: true }).waitFor();
+    assert.equal(await handoff.getByRole("combobox").count(), 0);
+    await handoff.getByRole('button', { name: 'Preview Jira issue', exact: true }).click();
+    await handoff.getByText('Jira assignee: Unassigned', { exact: true }).waitFor();
+    await handoff.getByRole('button', { name: 'Send to Jira', exact: true }).click();
     await handoff.getByText('Delivery Unknown', { exact: true }).waitFor();
     assert.equal(await handoff.getByRole('button', { name: 'Retry same delivery', exact: true }).count(), 0);
     await page.reload();
@@ -282,9 +445,8 @@ async function fixtureReady() {
     } })).status(), 200);
     await control({ handoff: 'failed' });
     await page.goto(base + apiMeetingPath.replace('/api/workspaces/', '/app/workspaces/') + '/outcomes/' + failureDraft.id);
-    await handoff.getByLabel('Destination', { exact: true }).selectOption(fixture.connectionId);
-    await handoff.getByRole('button', { name: 'Preview exact handoff', exact: true }).click();
-    await handoff.getByRole('button', { name: 'Request Jira handoff', exact: true }).click();
+    await handoff.getByRole('button', { name: 'Preview Jira issue', exact: true }).click();
+    await handoff.getByRole('button', { name: 'Send to Jira', exact: true }).click();
     await handoff.getByText('Delivery Failed', { exact: true }).waitFor();
     await handoff.getByLabel('Retry reason', { exact: true }).fill('Fixed synthetic provider configuration');
     await control({ handoff: 'unknown' });
@@ -298,7 +460,7 @@ async function fixtureReady() {
     await handoff.getByRole('button', { name: 'Verify with Jira', exact: true }).click();
     await handoff.getByText('Delivery Succeeded', { exact: true }).waitFor();
     assert.equal((await (await page.request.get(base + '/__fixture')).json()).handoffCreates, 3);
-    await page.goto(confirmedUrl); await page.getByText(/OutcomeConfirmed by/).waitFor();
+    await page.goto(confirmedUrl); await page.getByText(/Outcome confirmed by/).waitFor();
     await page
       .getByRole("button", { name: "View revision 1", exact: true })
       .click();
@@ -339,6 +501,7 @@ async function fixtureReady() {
     await page
       .getByRole("link", { name: "Synthetic decision", exact: true })
       .click();
+    await page.getByText("Reject draft", { exact: true }).click();
     await page
       .getByLabel("Reason for rejection", { exact: true })
       .fill("Decision is unsupported.");
@@ -352,12 +515,12 @@ async function fixtureReady() {
     await control({ model: "unconfigured" });
     await page
       .getByRole("button", {
-        name: "Regenerate as a new analysis",
+        name: "Run analysis again",
         exact: true,
       })
       .click();
     await page
-      .getByText("Analysis is unavailable until a model is configured.", {
+      .getByText("Analysis is temporarily unavailable.", {
         exact: false,
       })
       .waitFor();
@@ -367,7 +530,7 @@ async function fixtureReady() {
     await control({ model: "failed" });
     await page
       .getByRole("button", {
-        name: "Regenerate as a new analysis",
+        name: "Run analysis again",
         exact: true,
       })
       .click();
@@ -375,7 +538,7 @@ async function fixtureReady() {
     await control({ model: "empty" });
     await page
       .getByRole("button", {
-        name: "Regenerate as a new analysis",
+        name: "Run analysis again",
         exact: true,
       })
       .click();
@@ -492,6 +655,7 @@ async function fixtureReady() {
         .isEnabled(),
       false,
     );
+    await page.getByText("Reject draft", { exact: true }).click();
     await page
       .getByLabel("Reason for rejection", { exact: true })
       .fill("Older source proposal is closed.");
@@ -518,7 +682,7 @@ async function fixtureReady() {
     const earlierUrl = await createDecision(earlierTitle, "Keep this original decision and source.");
     await page.getByRole("button", { name: "Preview confirmation", exact: true }).click();
     await page.getByRole("button", { name: "Confirm revision 1", exact: true }).click();
-    await page.getByText("Decision · Outcome Confirmed", { exact: true }).waitFor();
+    await page.getByText("Effective", { exact: true }).waitFor();
 
     const competingUrl = await createDecision("Competing browser decision", "A competing proposal.");
     const contender = await context.newPage();
@@ -544,7 +708,7 @@ async function fixtureReady() {
     await contender.getByRole("button", { name: "Confirm replacement", exact: true }).click();
     await contender.getByText("This decision already has a confirmed replacement.", { exact: false }).waitFor();
     await contender.getByText("Selected replacement target:", { exact: false }).waitFor();
-    await contender.getByText("Decision · Outcome Draft", { exact: true }).waitFor();
+    await contender.getByText("Draft", { exact: true }).waitFor();
     await contender.close();
     await page.getByText("Superseded", { exact: true }).waitFor();
     await page.getByText("Keep this original decision and source.", { exact: true }).waitFor();
@@ -560,16 +724,22 @@ async function fixtureReady() {
 
     await control({ role: "Viewer" });
     await page.reload();
-    const status = page.getByRole("combobox", { name: "Decision status" });
-    await status.selectOption("superseded");
+    await page.getByRole("button", { name: "Replaced", exact: true }).click();
     await page.getByRole("link", { name: earlierTitle, exact: true }).waitFor();
     assert.equal(await page.getByRole("link", { name: replacementTitle, exact: true }).count(), 0);
-    await status.selectOption("all");
+    await page.getByRole("button", { name: "All", exact: true }).click();
     await page.getByRole("link", { name: replacementTitle, exact: true }).waitFor();
+    await page.getByRole("link", { name: earlierTitle, exact: true }).waitFor();
+    const decisionSearch = page.getByRole("searchbox", { name: "Search decisions or meetings" });
+    await decisionSearch.fill(replacementTitle.toLowerCase());
+    await page.getByRole("link", { name: replacementTitle, exact: true }).waitFor();
+    assert.equal(await page.getByRole("link", { name: earlierTitle, exact: true }).count(), 0);
+    await decisionSearch.fill("");
     await page.getByRole("link", { name: earlierTitle, exact: true }).waitFor();
     for (const width of [320, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await checkActionContrast(page);
       await page.screenshot({ path: `${artifacts}/decision-ledger-${width}.png`, fullPage: true });
     }
     await page.getByRole("link", { name: earlierTitle, exact: true }).click();
@@ -581,6 +751,11 @@ async function fixtureReady() {
 
     await createDecision("Archive browser draft", "Read-only after archive.");
     await control({ archive: meetingId });
+    const inboxApi = base + "/api/workspaces/" + fixture.workspace + "/review-inbox";
+    const archivedQueue = await (await page.request.get(inboxApi)).json();
+    assert.ok(!archivedQueue.items.some(item => item.meetingId === meetingId));
+    const deniedQueue = await page.request.get(base + "/api/workspaces/" + fixture.forbidden + "/review-inbox");
+    assert.ok([403, 404].includes(deniedQueue.status()));
     await page.reload();
     await page
       .getByText("Archived · history is read-only.", { exact: true })
@@ -608,7 +783,7 @@ async function fixtureReady() {
       `${base}/app/workspaces/${fixture.forbidden}/meetings/${fixture.forbiddenMeeting}`,
     );
     await page
-      .getByText("This record is unavailable in this workspace.", {
+      .getByText("Workspace unavailable", {
         exact: true,
       })
       .waitFor();
@@ -624,6 +799,40 @@ async function fixtureReady() {
         .count(),
       0,
     );
+    await page.goto(meetingsUrl);
+    await page.getByRole("button", { name: "Create meeting", exact: true }).click();
+    await page.getByLabel("Meeting title", { exact: true }).fill("Transcript revision fixture");
+    await page.getByRole("dialog", { name: "Create meeting" }).getByRole("button", { name: "Create meeting", exact: true }).click();
+    await page.getByRole("button", { name: "Add transcript", exact: true }).click();
+    const upload = (name, content) => page.getByLabel("VTT file", { exact: true }).setInputFiles({
+      name,
+      mimeType: "text/vtt",
+      buffer: Buffer.from(`WEBVTT\n\n00:00.000 --> 00:02.000\n${content}\n`),
+    });
+    await upload("original.vtt", "Original transcript");
+    await page.getByRole("button", { name: "Save transcript revision", exact: true }).click();
+    await page.getByRole("button", { name: "Replace transcript", exact: true }).click();
+    await upload("replacement.vtt", "Updated transcript");
+    const replace = page.getByRole("dialog", { name: "Replace transcript" }).getByRole("button", { name: "Replace transcript", exact: true });
+    assert.equal(await replace.isEnabled(), false);
+    await page.getByLabel("Reason for replacing the transcript").fill("Correct the meeting record");
+    await replace.click();
+    await transcriptSegments.getByText("Updated transcript", { exact: true }).waitFor();
+    await page.getByText("Transcript revisions", { exact: true }).click();
+    await page.getByRole("button", { name: "Revision 1", exact: true }).click();
+    await transcriptSegments.getByText("Original transcript", { exact: true }).waitFor();
+    await page.waitForURL(/\/transcript\?revision=[0-9a-f-]+$/);
+    await page.reload();
+    await transcriptSegments.getByText("Original transcript", { exact: true }).waitFor();
+    await page.getByText("Earlier revision", { exact: true }).waitFor();
+    await page.getByText("Meeting actions", { exact: true }).click();
+    await page.getByRole("button", { name: "Archive meeting", exact: true }).click();
+    await page.getByRole("dialog", { name: "Archive this meeting?" }).getByRole("button", { name: "Archive meeting", exact: true }).click();
+    await page.getByText("This meeting is archived.", { exact: false }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Replace transcript", exact: true }).count(), 0);
+    await page.goto(meetingsUrl);
+    await page.getByRole("button", { name: "Archived", exact: true }).click();
+    await page.getByRole("link", { name: "Transcript revision fixture", exact: true }).waitFor();
     const csrf = await (await page.request.get(base + "/api/auth/csrf")).json();
     assert.equal(
       (
@@ -635,7 +844,7 @@ async function fixtureReady() {
     );
     await page.goto(manualUrl);
     await page
-      .getByRole("heading", { name: "Welcome back.", exact: true })
+      .getByRole("heading", { name: "Sign in", exact: true })
       .waitFor();
     assert.equal(
       new URL(page.url()).searchParams.get("returnUrl"),
