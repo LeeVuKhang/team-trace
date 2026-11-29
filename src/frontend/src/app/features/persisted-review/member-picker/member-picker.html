@@ -35,10 +35,10 @@
 }
 @if (error()) {
   <p class="error" role="alert">{{ error() }}</p>
-  <button type="button" (click)="load()">Retry member search</button>
+  <button ttButton="secondary" type="button" (click)="load()">Retry member search</button>
 }
 @if (cursor()) {
-  <button type="button" (click)="next()" [disabled]="loading() || disabled()">
+  <button ttButton="secondary" type="button" (click)="next()" [disabled]="loading() || disabled()">
     Load more members
   </button>
 }

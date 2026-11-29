@@ -1,20 +1,48 @@
-<a routerLink="/app/workspaces">Open workspace transcripts</a>
-<header class="account-topbar">
-  <a class="brand" routerLink="/">teamtrace</a><a routerLink="/workspaces">View demo</a>
-</header>
-<main id="main" tabindex="-1" class="account-content">
-  <app-page-header
-    eyebrow="Your account"
-    [title]="security() ? 'Account security' : 'Your profile'"
-    description="Your Microsoft or Google sign-in does not grant workspace access yet."
-  />
+@if (!embedded()) {
+  <header class="account-topbar">
+    <a class="brand" routerLink="/">teamtrace</a>
+    <a routerLink="/app/workspaces">Back to workspaces</a>
+  </header>
+}
+<div
+  class="account-content"
+  [class.embedded]="embedded()"
+  [attr.id]="embedded() ? null : 'main'"
+  [attr.role]="embedded() ? null : 'main'"
+  tabindex="-1"
+>
+  @if (!embedded()) {
+    <app-page-header
+      eyebrow="Your account"
+      [title]="security() ? 'Account security' : 'Your profile'"
+    />
+  }
   <nav aria-label="Account settings">
-    <a routerLink="/account/profile" routerLinkActive="active" ariaCurrentWhenActive="page"
-      >Profile</a
-    >
-    <a routerLink="/account/security" routerLinkActive="active" ariaCurrentWhenActive="page"
-      >Security</a
-    >
+    @if (embedded()) {
+      <button
+        type="button"
+        [class.active]="!security()"
+        [attr.aria-pressed]="!security()"
+        (click)="panelSection.set('profile')"
+      >
+        Profile
+      </button>
+      <button
+        type="button"
+        [class.active]="security()"
+        [attr.aria-pressed]="security()"
+        (click)="panelSection.set('security')"
+      >
+        Security
+      </button>
+    } @else {
+      <a routerLink="/account/profile" routerLinkActive="active" ariaCurrentWhenActive="page"
+        >Profile</a
+      >
+      <a routerLink="/account/security" routerLinkActive="active" ariaCurrentWhenActive="page"
+        >Security</a
+      >
+    }
   </nav>
   <section
     aria-label="Session details"
@@ -58,14 +86,14 @@
       <p class="account-note">
         {{
           security()
-            ? 'Signing out ends this browser’s TeamTrace session. Your Microsoft or Google session and other devices are unchanged.'
+            ? 'Signing out ends your TeamTrace session in this browser.'
             : 'These details come from your sign-in provider and are read-only here.'
         }}
       </p>
-      <button ttButton type="button" [disabled]="auth.signingOut()" (click)="signOut()">
+      <button ttButton="secondary" type="button" [disabled]="auth.signingOut()" (click)="signOut()">
         {{ auth.signingOut() ? 'Signing out…' : 'Sign out' }}
       </button>
     }
     <app-feedback [message]="auth.logoutError()" tone="error" [focusOnShow]="true" />
   </section>
-</main>
+</div>

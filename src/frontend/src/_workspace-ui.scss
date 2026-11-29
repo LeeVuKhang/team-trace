@@ -394,6 +394,86 @@ app-menu .menu-panel > button:focus-visible {
     flex-shrink: 0;
   }
 }
+
+app-list-toolbar.tt-collection-toolbar {
+  padding: 14px 20px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.tt-collection-toolbar app-record-search {
+  flex: 1 1 240px;
+  max-width: 320px;
+}
+.tt-collection-list > li + li {
+  border-top: 1px solid var(--line);
+}
+.tt-collection-record {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  min-height: 82px;
+  align-items: center;
+  padding: 14px 20px;
+  border-bottom: 0;
+  color: var(--ink);
+  transition: background var(--fast);
+}
+.tt-collection-record:hover {
+  background: var(--wash);
+}
+.tt-collection-record:focus-visible {
+  outline-offset: -4px;
+}
+.tt-collection-record .tt-record-copy {
+  overflow-wrap: anywhere;
+}
+.tt-collection-record .tt-record-copy strong {
+  font: 700 15px/1.45 var(--heading);
+}
+.tt-collection-arrow {
+  width: 16px;
+  height: 16px;
+  color: var(--teal);
+}
+.tt-collection-message {
+  padding: 20px;
+  margin: 0;
+  color: var(--muted);
+}
+.tt-collection-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 640px) {
+  app-list-toolbar.tt-collection-toolbar {
+    padding: 12px 14px;
+  }
+  .tt-collection-toolbar app-record-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .tt-collection-record {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 5px;
+    padding: 14px;
+  }
+  .tt-collection-record .tt-record-copy,
+  .tt-collection-state {
+    grid-column: 2;
+  }
+  .tt-collection-record .tt-record-icon {
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+  .tt-collection-arrow {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+}
 @media (max-width: 600px) {
   .tt-record-list {
     padding: 5px 16px;

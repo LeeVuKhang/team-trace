@@ -1,3 +1,4 @@
+import { Button } from '../../../shared/ui/button';
 import {
   Component,
   DestroyRef,
@@ -9,6 +10,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import {
   Observable,
@@ -25,23 +27,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReviewContext } from '../review-context';
 import { part } from '../review-api';
 import { Outcome, Page } from '../review-models';
+import {
+  JiraConnection,
+  jiraProvider,
+  jiraSite,
+  readJiraConnections,
+} from '../../integrations/jira-integration';
 
-export interface Connection {
-  id: string;
-  provider: string;
-  baseUrl: string;
-  projectId: string;
-  issueTypeId: string;
-  enabled: boolean;
-  version: number;
-}
-interface Target {
-  reference: string;
-  baseUrl: string;
-  projectId: string;
-  issueTypeId: string;
-  allowUnassigned: boolean;
-}
 export interface HandoffSnapshot {
   title: string;
   body: string;
@@ -102,7 +94,7 @@ export function verifiedJiraLink(record: HandoffRecord): string | null {
 }
 @Component({
   selector: 'app-handoff-panel',
-  imports: [FormsModule],
+  imports: [Button, FormsModule, RouterLink],
   templateUrl: './handoff-panel.html',
   styleUrls: ['../review-ui.scss'],
 })
@@ -113,20 +105,27 @@ export class HandoffPanel {
   private readonly destroy = inject(DestroyRef);
   private readonly reset = new Subject<void>();
   private poll?: Subscription;
-  readonly connections = signal<Connection[]>([]);
-  readonly targets = signal<Target[]>([]);
+  readonly connections = signal<JiraConnection[]>([]);
+  readonly connectionsLoaded = signal(false);
+  readonly project = computed(() =>
+    this.connections().length === 1 ? this.connections()[0] : undefined,
+  );
+  readonly jiraSite = jiraSite;
   readonly records = signal<HandoffRecord[]>([]);
   readonly cursor = signal<string | null>(null);
-  readonly connectionCursor = signal<string | null>(null);
   readonly preview = signal<Preview | null>(null);
   readonly busy = signal(false);
   readonly error = signal('');
   readonly pending = signal<HandoffRequest | null>(null);
-  selected = '';
-  targetReference = '';
   reason = '';
   candidateKey = '';
   readonly isOwner = computed(() => this.context.access()?.role === 'Owner');
+  readonly settings = computed(() => [
+    '/app/workspaces',
+    this.context.scope()?.workspaceId,
+    'integrations',
+    jiraProvider,
+  ]);
   readonly canReconcile = computed(
     () =>
       ['Owner', 'Manager'].includes(this.context.access()?.role ?? '') &&
@@ -149,10 +148,9 @@ export class HandoffPanel {
         this.reset.next();
         this.records.set([]);
         this.connections.set([]);
-        this.targets.set([]);
+        this.connectionsLoaded.set(false);
         this.preview.set(null);
         this.pending.set(null);
-        this.selected = '';
         this.error.set('');
         this.busy.set(false);
         if (this.context.scope()) this.refresh();
@@ -180,30 +178,15 @@ export class HandoffPanel {
     if (!this.context.scope()) return;
     this.guarded(
       forkJoin({
-        connections: this.context.api.get<Page<Connection>>(
-          `${this.workspace()}/integration-connections`,
-        ),
+        connections: readJiraConnections(this.context.api, this.workspace()),
         records: this.context.api.get<Page<HandoffRecord>>(this.path()),
       }),
     ).subscribe({
       next: (data) => {
         this.connections.set(data.connections.items);
-        this.connectionCursor.set(data.connections.nextCursor);
+        this.connectionsLoaded.set(true);
         this.records.set(data.records.items);
         this.cursor.set(data.records.nextCursor);
-      },
-      error: (e) => this.error.set(this.context.fail(e)),
-    });
-  }
-  moreConnections() {
-    this.guarded(
-      this.context.api.get<Page<Connection>>(`${this.workspace()}/integration-connections`, {
-        cursor: this.connectionCursor(),
-      }),
-    ).subscribe({
-      next: (page) => {
-        this.connections.update((old) => [...old, ...page.items]);
-        this.connectionCursor.set(page.nextCursor);
       },
       error: (e) => this.error.set(this.context.fail(e)),
     });
@@ -219,36 +202,12 @@ export class HandoffPanel {
       error: (e) => this.error.set(this.context.fail(e)),
     });
   }
-  loadTargets() {
-    this.guarded(
-      this.context.api.get<Target[]>(`${this.workspace()}/integration-targets`),
-    ).subscribe({
-      next: (value) => this.targets.set(value),
-      error: (e) => this.error.set(this.context.fail(e)),
-    });
-  }
-  createConnection() {
-    if (this.isOwner() && this.context.canWrite() && this.targetReference)
-      this.mutate(
-        this.context.api.post(`${this.workspace()}/integration-connections`, {
-          targetReference: this.targetReference,
-        }),
-      );
-  }
-  toggle(c: Connection) {
-    if (this.isOwner() && this.context.canWrite())
-      this.mutate(
-        this.context.api.patch(`${this.workspace()}/integration-connections/${part(c.id)}`, {
-          expectedVersion: c.version,
-          enabled: !c.enabled,
-        }),
-      );
-  }
   makePreview() {
-    if (!this.canSend() || this.busy() || !this.selected) return;
+    const connection = this.project();
+    if (!this.canSend() || this.busy() || !connection) return;
     const row = this.row();
     const request: HandoffRequest = {
-      connectionId: this.selected,
+      connectionId: connection.id,
       expectedOutcomeVersion: row.version,
       outcomeRevisionId: row.latestRevision.id,
       idempotencyKey: crypto.randomUUID(),

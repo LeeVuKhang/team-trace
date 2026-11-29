@@ -483,3 +483,36 @@
     margin-top: 28px;
   }
 }
+
+.workspace-link {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px;
+  margin-bottom: 24px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-decoration: none;
+}
+.workspace-link:hover {
+  background: var(--wash);
+}
+.workspace-link .workspace-text {
+  flex: 1;
+  max-width: none;
+}
+.workspace-link app-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.sidebar-bottom .profile {
+  margin-top: 16px;
+}
+.main {
+  padding-bottom: 36px;
+}
+.directory-page .nav {
+  margin-top: 28px;
+}

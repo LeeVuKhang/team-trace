@@ -1,0 +1,150 @@
+<app-page-header
+  [eyebrow]="inbox ? (space.workspace()?.name ?? '') : 'Workspace'"
+  [title]="inbox ? 'Review inbox' : (space.workspace()?.name ?? 'Home')"
+  [description]="
+    inbox ? 'Meetings with drafts on their current transcript, oldest meeting first.' : ''
+  "
+/>
+@if (queue.isLoading()) {
+  <p role="status">Loading drafts…</p>
+} @else if (queue.error()) {
+  <app-feedback tone="error" [message]="errorText(queue.error())" />
+  <button ttButton="secondary" (click)="queue.reload()">Try again</button>
+} @else if (queue.hasValue()) {
+  @let data = queue.value();
+  @if (data.items[0]; as next) {
+    @if (inbox) {
+      <section class="tt-panel" aria-labelledby="queue-heading">
+        <h2 class="list-heading" id="queue-heading">
+          {{ data.totalMeetings }} {{ data.totalMeetings === 1 ? 'meeting' : 'meetings' }} awaiting
+          review
+        </h2>
+        <ul class="tt-list">
+          @for (item of data.items; track item.meetingId) {
+            <li>
+              <a class="record" [routerLink]="outcomeLink(item)">
+                <app-icon name="meeting" /><span
+                  ><strong>{{ item.title }}</strong
+                  ><small>{{ item.date | date: 'mediumDate' }}</small></span
+                >
+                <span class="count"
+                  >{{ item.draftCount }} {{ item.draftCount === 1 ? 'draft' : 'drafts' }}</span
+                ><app-icon name="chevron" />
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+    } @else {
+      <section class="next-review" aria-labelledby="next-heading">
+        <div class="next-copy">
+          <span class="section-label"><app-icon name="inbox" /> Next meeting for review</span>
+          <h2 id="next-heading">{{ next.title }}</h2>
+          <p>
+            {{ next.date | date: 'mediumDate' }} · {{ next.draftCount }}
+            {{ next.draftCount === 1 ? 'draft' : 'drafts' }} awaiting review
+          </p>
+          <div class="tt-actions">
+            <a ttButton [routerLink]="outcomeLink(next)"
+              >{{ space.access()?.canReview ? 'Review next draft' : 'View next draft' }}
+              <app-icon name="arrow"
+            /></a>
+            <a ttButton="secondary" [routerLink]="[space.route(), 'review']"
+              >Review inbox ({{ data.totalMeetings }})</a
+            >
+          </div>
+        </div>
+        @if (preview.isLoading()) {
+          <aside class="draft-preview" role="status">Loading draft preview…</aside>
+        } @else if (preview.error()) {
+          <aside class="draft-preview">
+            <app-feedback tone="error" [message]="errorText(preview.error())" />
+            <button ttButton="quiet" (click)="queue.reload(); preview.reload()">
+              Refresh draft
+            </button>
+          </aside>
+        } @else if (
+          preview.hasValue() &&
+          preview.value().id === next.nextOutcomeId &&
+          preview.value().reviewStatus === 'Draft'
+        ) {
+          @let draft = preview.value();
+          <aside class="draft-preview" aria-label="Next draft">
+            <span class="section-label">{{ draft.kind }} · Draft</span>
+            <h3>{{ draft.latestRevision.title }}</h3>
+            @if (contentExcerpt(draft); as cue) {
+              <blockquote>{{ cue.content }}</blockquote>
+              <small
+                >{{ cue.speakerLabel || 'Unknown speaker' }} · {{ timestamp(cue.startMs) }}</small
+              >
+            }
+          </aside>
+        }
+      </section>
+    }
+  } @else {
+    <app-empty-state
+      appearance="panel"
+      [title]="
+        space.workspace()?.archivedAt
+          ? 'Workspace archived'
+          : page()
+            ? 'No more meetings on this page'
+            : 'No meetings awaiting review'
+      "
+      [description]="
+        space.workspace()?.archivedAt
+          ? 'Meeting records and decisions are available to read.'
+          : page()
+            ? 'Return to the previous page to continue.'
+            : 'Drafts from current meeting transcripts appear here when they need review.'
+      "
+      icon="checkCircle"
+    >
+      <a ttButton="secondary" [routerLink]="[space.route(), 'meetings']">Browse meetings</a>
+    </app-empty-state>
+  }
+  @if (inbox && (page() || data.hasMore)) {
+    <nav class="tt-actions pages" aria-label="Review inbox pages">
+      <button ttButton="secondary" [disabled]="!page()" (click)="page.set(page() - 1)">
+        Previous
+      </button>
+      <span>Page {{ page() + 1 }}</span>
+      <button ttButton="secondary" [disabled]="!data.hasMore" (click)="page.set(page() + 1)">
+        Next
+      </button>
+    </nav>
+  }
+}
+@if (!inbox) {
+  <section class="recent" aria-labelledby="recent-heading">
+    <header>
+      <h2 id="recent-heading">Recent meetings</h2>
+      <a [routerLink]="[space.route(), 'meetings']">All meetings</a>
+    </header>
+    @if (recent.isLoading()) {
+      <p role="status">Loading meetings…</p>
+    } @else if (recent.error()) {
+      <app-feedback tone="error" [message]="errorText(recent.error())" />
+      <button ttButton="secondary" (click)="recent.reload()">Retry meetings</button>
+    } @else if (recent.hasValue()) {
+      <ul class="tt-panel tt-list">
+        @for (item of recent.value().slice(0, 5); track item.id) {
+          <li>
+            <a class="record" [routerLink]="[space.route(), 'meetings', item.id]">
+              <app-icon name="meeting" /><span
+                ><strong>{{ item.title }}</strong
+                ><small
+                  >{{ item.heldAt || item.createdAt | date: 'mediumDate' }} ·
+                  {{ item.hasTranscript ? 'Transcript added' : 'Needs transcript' }}</small
+                ></span
+              ><app-icon name="chevron" />
+            </a>
+          </li>
+        } @empty {
+          <li class="list-heading">No current meetings.</li>
+        }
+      </ul>
+    }
+  </section>
+}

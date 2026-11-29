@@ -84,7 +84,11 @@ export function reviewError(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
     const code = typeof error.error?.code === 'string' ? error.error.code : '';
     if (error.status === 503 && ['DestinationUnavailable', 'CredentialsUnavailable'].includes(code))
-      return 'Jira handoff is unavailable until the deployment target and credentials are configured.';
+      return 'Jira is unavailable for this workspace. Ask your workspace owner to check the connection.';
+    if (error.status === 409 && code === 'JiraProjectAlreadyConnected')
+      return 'This workspace already has a Jira project. Manage the current project in Jira settings.';
+    if (error.status === 409 && code === 'ConnectionDisabled')
+      return 'This Jira project was disconnected. Refresh the delivery status before trying again.';
     if (error.status === 409 && code === 'PreviewChanged')
       return 'The Jira payload or assignment changed. Cancel this preview and inspect a new preview before sending.';
     if (error.status === 409 && code === 'HandoffNotRetryable')
@@ -101,7 +105,7 @@ export function reviewError(error: unknown): string {
       return 'This record or source changed. Review the current record before submitting again.';
     if (error.status === 503)
       return code === 'ConfigurationUnavailable'
-        ? 'Analysis is unavailable until a model is configured. Existing results are still readable.'
+        ? 'Analysis is temporarily unavailable. You can still review existing results.'
         : 'A required service is unavailable. Please retry.';
     if (error.status === 422)
       return (

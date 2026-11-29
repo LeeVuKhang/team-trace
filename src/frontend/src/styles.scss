@@ -40,6 +40,11 @@ html {
   scroll-behavior: smooth;
 }
 
+html:has(dialog.side-panel[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
 body {
   min-width: 320px;
   background: var(--canvas);

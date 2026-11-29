@@ -1,6 +1,7 @@
 import {
   Component,
   DestroyRef,
+  effect,
   ElementRef,
   HostListener,
   Injector,
@@ -10,15 +11,40 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import {
+  ActivatedRoute,
+  NavigationEnd,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
+import { AuthService } from '../../core/auth/auth';
+import { accountReturnUrl } from '../../core/auth/auth-models';
+import { WorkspaceSession } from '../../core/state/workspace-session';
+import { Button } from '../../shared/ui/button';
+import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { SampleWorkspace } from '../../core/state/sample-workspace';
 import { Icon, IconName } from '../../shared/icon/icon';
+import { SessionAccountPage } from '../../features/auth/pages/session-account-page/session-account-page';
+import { Dialog } from '../../shared/ui/dialog/dialog';
 import { Menu } from '../../shared/ui/menu/menu';
 import { Feedback } from '../../shared/ui/feedback/feedback';
 @Component({
-  imports: [Icon, RouterLink, RouterLinkActive, RouterOutlet, Menu, Feedback],
+  imports: [
+    Icon,
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    Menu,
+    Feedback,
+    Button,
+    EmptyState,
+    Dialog,
+    SessionAccountPage,
+  ],
   selector: 'app-shell',
   styleUrl: './app-shell.scss',
   templateUrl: './app-shell.html',
@@ -27,8 +53,33 @@ export class AppShell {
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
-  protected readonly workspace = inject(SampleWorkspace);
-  protected readonly directory = this.workspace.directory;
+  private readonly route = inject(ActivatedRoute);
+  protected readonly production = this.route.snapshot.data['production'] === true;
+  protected readonly session = inject(WorkspaceSession, { optional: true });
+  protected readonly auth = inject(AuthService);
+  protected readonly sample = this.production ? null : inject(SampleWorkspace);
+  protected readonly directory = this.sample?.directory;
+  protected readonly directoryPath = this.production ? '/app/workspaces' : '/workspaces';
+  protected readonly profileName = computed(() =>
+    this.production
+      ? this.auth.identity()?.name || 'Your account'
+      : (this.directory?.profile().name ?? ''),
+  );
+  protected readonly initials = computed(() =>
+    this.production
+      ? this.profileName()
+          .trim()
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((word) => word[0])
+          .join('')
+          .toUpperCase()
+      : (this.directory?.initials() ?? ''),
+  );
+  protected readonly signedOut = computed(
+    () => this.production && (this.auth.signingOut() || this.auth.session().status === 'anonymous'),
+  );
+  protected readonly signInReturn = computed(() => accountReturnUrl(this.currentUrl()));
   private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
   private readonly sidebar = viewChild<ElementRef<HTMLElement>>('sidebar');
   private mediaQuery?: MediaQueryList;
@@ -44,9 +95,20 @@ export class AppShell {
     { initialValue: this.router.url },
   );
   protected readonly pageLabel = computed(() => {
-    const url = this.currentUrl()
-      .replace(/^\/w\/[^/]+/, '')
-      .split('?')[0];
+    const current = this.currentUrl().split(/[?#]/)[0];
+    if (this.production) {
+      if (current.endsWith('/home')) return 'Home';
+      if (current.endsWith('/review')) return 'Review inbox';
+      if (current.includes('/integrations')) return 'Integrations';
+      if (current.includes('/settings')) return 'Workspace settings';
+      if (current.endsWith('/decisions')) return 'Decision Ledger';
+      if (current.endsWith('/history')) return 'History';
+      if (current.endsWith('/transcript')) return 'Transcript';
+      if (current.includes('/outcomes/')) return 'Outcome review';
+      if (/\/meetings\/./.test(current)) return 'Analysis';
+      return this.session ? 'Meetings' : 'Workspaces';
+    }
+    const url = current.replace(/^\/w\/[^/]+/, '').split('?')[0];
     if (url.startsWith('/demo/account')) return 'Personal settings';
     if (url.startsWith('/workspaces')) return 'Workspaces';
     if (url.startsWith('/settings')) return 'Workspace settings';
@@ -65,19 +127,47 @@ export class AppShell {
   });
   protected readonly navigation = computed<
     Array<{ label: string; path: string; icon: IconName; count?: number }>
-  >(() => [
-    { label: 'Home', path: this.workspace.path('/home'), icon: 'home' },
-    {
-      label: 'Review inbox',
-      path: this.workspace.path('/review'),
-      icon: 'inbox',
-      count: this.workspace.pendingMeetings().length,
-    },
-    { label: 'Meetings', path: this.workspace.path('/meetings'), icon: 'meeting' },
-    { label: 'Confirmed', path: this.workspace.path('/confirmed'), icon: 'checkCircle' },
-    { label: 'History', path: this.workspace.path('/history'), icon: 'clock' },
-  ]);
+  >(() => {
+    if (this.production) {
+      const base = this.session?.route();
+      return base
+        ? [
+            { label: 'Home', path: base + '/home', icon: 'home' },
+            { label: 'Review inbox', path: base + '/review', icon: 'inbox' },
+            { label: 'Meetings', path: base + '/meetings', icon: 'meeting' },
+            { label: 'Decision Ledger', path: base + '/decisions', icon: 'checkCircle' },
+            { label: 'History', path: base + '/history', icon: 'clock' },
+            { label: 'Integrations', path: base + '/integrations', icon: 'link' },
+          ]
+        : [{ label: 'Workspaces', path: this.directoryPath, icon: 'grid' }];
+    }
+    const workspace = this.sample!;
+    return [
+      { label: 'Home', path: workspace.path('/home'), icon: 'home' },
+      {
+        label: 'Review inbox',
+        path: workspace.path('/review'),
+        icon: 'inbox',
+        count: workspace.pendingMeetings().length,
+      },
+      { label: 'Meetings', path: workspace.path('/meetings'), icon: 'meeting' },
+      { label: 'Confirmed', path: workspace.path('/confirmed'), icon: 'checkCircle' },
+      { label: 'History', path: workspace.path('/history'), icon: 'clock' },
+    ];
+  });
   constructor() {
+    if (this.session) {
+      const session = this.session;
+      this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+        const id = params.get('workspaceId');
+        if (id) session.open(id);
+      });
+    }
+    if (this.production) {
+      effect(() => {
+        if (this.signedOut()) this.menuOpen.set(false);
+      });
+    }
     let previousPath = this.router.url.split(/[?#]/)[0];
     this.router.events
       .pipe(
@@ -106,6 +196,25 @@ export class AppShell {
       update();
     });
   }
+  protected readonly accountOpen = signal(false);
+
+  protected openProfile(event: MouseEvent): void {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (!this.production) {
+      this.closeMenu();
+      void this.router.navigateByUrl('/demo/account/profile');
+      return;
+    }
+    this.menuOpen.set(false);
+    this.accountOpen.set(true);
+  }
+
+  protected closeAccount(): void {
+    this.accountOpen.set(false);
+    if (this.mobile()) this.focusAfterRender('trigger');
+  }
+
   protected toggleMenu(): void {
     this.menuOpen.update((open) => !open);
     if (this.menuOpen()) this.focusAfterRender('navigation');

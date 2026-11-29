@@ -1,0 +1,118 @@
+.next-review {
+  padding: clamp(22px, 4vw, 40px);
+  background: var(--tint);
+  border: 1px solid var(--strong-line);
+  border-radius: 12px;
+}
+.section-label,
+.recent header,
+.record {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.section-label,
+.recent header a {
+  color: var(--teal);
+  font-weight: 650;
+}
+.next-review h2 {
+  margin: 12px 0 4px;
+  font-size: clamp(24px, 3vw, 34px);
+}
+.next-review p {
+  color: var(--body);
+  margin: 0 0 22px;
+}
+.recent {
+  margin-top: 32px;
+}
+.recent header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.recent h2,
+.list-heading {
+  margin: 0;
+  font-size: 19px;
+}
+.record,
+.list-heading {
+  padding: 16px clamp(12px, 3vw, 22px);
+}
+.record {
+  text-decoration: none;
+  border-radius: 8px;
+}
+.record:hover {
+  background: var(--wash);
+}
+.record > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.record small {
+  display: block;
+  color: var(--muted);
+}
+.record app-icon,
+.section-label app-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--teal);
+}
+li + li,
+.list-heading + ul {
+  border-top: 1px solid var(--line);
+}
+.count {
+  font-size: 13px;
+  color: var(--amber);
+  background: var(--amber-bg);
+  border-radius: 20px;
+  padding: 4px 8px;
+}
+.pages {
+  margin-top: 16px;
+}
+
+.next-review {
+  display: grid;
+  gap: 24px;
+  align-items: center;
+}
+.next-copy,
+.draft-preview {
+  min-width: 0;
+}
+.draft-preview {
+  padding: 20px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.draft-preview h3 {
+  margin: 8px 0;
+}
+.draft-preview blockquote {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 12px 0 8px;
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--strong-line);
+  color: var(--body);
+}
+.draft-preview small {
+  color: var(--muted);
+}
+@media (min-width: 1150px) {
+  .next-review:has(.draft-preview) {
+    grid-template-columns: 1.2fr 1fr;
+  }
+}

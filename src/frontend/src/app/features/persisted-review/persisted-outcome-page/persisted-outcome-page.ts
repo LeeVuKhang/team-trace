@@ -1,4 +1,9 @@
-import { uniqueRecords } from '../review-models';
+import { Button } from '../../../shared/ui/button';
+import { Icon } from '../../../shared/icon/icon';
+import { PageHeader } from '../../../shared/ui/page-header/page-header';
+import { StatusTag } from '../../../shared/ui/status-tag/status-tag';
+import { formatTimestamp } from '../../../shared/format-timestamp';
+import { DatePipe } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -36,19 +41,33 @@ import {
   ReviewResult,
   Segment,
   Snapshot,
+  activityLabel,
   editSnapshot,
   emptyDraft,
+  uniqueRecords,
   validDraft,
 } from '../review-models';
 import { DraftEditor } from '../draft-editor/draft-editor';
 import { HandoffPanel } from '../handoff-panel/handoff-panel';
 @Component({
   selector: 'app-persisted-outcome-page',
-  imports: [FormsModule, RouterLink, DraftEditor, HandoffPanel],
+  imports: [
+    Button,
+    DatePipe,
+    FormsModule,
+    RouterLink,
+    DraftEditor,
+    HandoffPanel,
+    Icon,
+    PageHeader,
+    StatusTag,
+  ],
   templateUrl: './persisted-outcome-page.html',
-  styleUrls: ['../review-ui.scss'],
+  styleUrls: ['../review-ui.scss', './persisted-outcome-page.scss'],
 })
 export class PersistedOutcomePage {
+  readonly activityLabel = activityLabel;
+  readonly timestamp = formatTimestamp;
   readonly context = inject(ReviewContext);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

@@ -1,0 +1,291 @@
+<a [routerLink]="[space.route(), 'meetings']" ttButton="quiet" class="back"
+  ><app-icon name="back" /> Meetings</a
+>
+@if (meetingData.isLoading()) {
+  <p role="status">Loading transcript…</p>
+}
+@if (meetingData.error()) {
+  <app-page-header eyebrow="" title="Transcript" />
+  <app-feedback tone="error" [message]="errorText(meetingData.error())" />
+  <button ttButton="secondary" (click)="meetingData.reload()">Try again</button>
+}
+@if (!meetingData.isLoading() && meetingData.hasValue()) {
+  @let data = meetingData.value();
+  <app-page-header [title]="data.meeting.title" eyebrow="Transcript">
+    @if (data.revisions.length) {
+      <a ttButton [routerLink]="meetingLink()"
+        >Open analysis and review <app-icon name="arrow"
+      /></a>
+    } @else if (canUpload()) {
+      <button ttButton (click)="openUpload()"><app-icon name="upload" /> Add transcript</button>
+    }
+  </app-page-header>
+  <app-feedback tone="success" [message]="message()" />
+  @if (data.meeting.archivedAt) {
+    <app-feedback message="This meeting is archived. Its transcript and results are read-only." />
+  }
+
+  @if (data.revisions.length) {
+    @let display =
+      revisionPage() === 0
+        ? data.revisions
+        : olderRevisions.hasValue()
+          ? olderRevisions.value()
+          : [];
+    <section class="tt-panel transcript" aria-labelledby="transcript-title">
+      <header class="panel-header">
+        <div>
+          <h2 id="transcript-title">Transcript</h2>
+          @if (content.hasValue() && !content.isLoading()) {
+            @let revision = content.value().revision;
+            <div class="revision-meta">
+              <span
+                >Revision {{ revision.revisionNo }} ·
+                {{ revision.createdAt | date: 'mediumDate' }}</span
+              >
+              <app-status-tag
+                [label]="revision.id === data.revisions[0].id ? 'Current' : 'Earlier revision'"
+                [tone]="revision.id === data.revisions[0].id ? 'confirmed' : 'neutral'"
+              />
+            </div>
+          }
+        </div>
+        @if (canUpload()) {
+          <button ttButton="secondary" (click)="openUpload()">Replace transcript</button>
+        }
+      </header>
+
+      <details class="revision-picker">
+        <summary>Transcript revisions</summary>
+        @if (olderRevisions.isLoading()) {
+          <p role="status">Loading revisions…</p>
+        }
+        @if (olderRevisions.error()) {
+          <app-feedback tone="error" [message]="errorText(olderRevisions.error())" />
+          <button ttButton="secondary" (click)="olderRevisions.reload()">Try again</button>
+        }
+        <ul class="tt-list versions">
+          @for (revision of display; track revision.id) {
+            <li class="revision-row">
+              <div>
+                <button
+                  ttButton="quiet"
+                  class="revision-link"
+                  [attr.aria-pressed]="selected()?.id === revision.id"
+                  (click)="readRevision(revision.id)"
+                >
+                  Revision {{ revision.revisionNo }}
+                </button>
+                <span class="revision-date">{{ revision.createdAt | date: 'medium' }}</span>
+                @if (revision.changeReason) {
+                  <p>{{ revision.changeReason }}</p>
+                }
+              </div>
+              @if (revision.id === data.revisions[0].id) {
+                <app-status-tag label="Current" tone="confirmed" />
+              }
+            </li>
+          }
+        </ul>
+        @if (revisionPage() > 0 || display.length === 50) {
+          <nav class="tt-actions" aria-label="Revision pages">
+            <button
+              ttButton="secondary"
+              [disabled]="revisionPage() === 0 || olderRevisions.isLoading()"
+              (click)="revisionPage.set(revisionPage() - 1)"
+            >
+              Newer
+            </button>
+            <button
+              ttButton="secondary"
+              [disabled]="display.length < 50 || olderRevisions.isLoading()"
+              (click)="revisionPage.set(revisionPage() + 1)"
+            >
+              Older
+            </button>
+          </nav>
+        }
+      </details>
+
+      @if (content.isLoading()) {
+        <p class="panel-inset" role="status">Loading transcript revision…</p>
+      }
+      @if (content.error()) {
+        <div class="panel-inset">
+          <app-feedback tone="error" [message]="errorText(content.error())" />
+          <button ttButton="secondary" (click)="content.reload()">Try again</button>
+          <button ttButton="quiet" (click)="readRevision(data.revisions[0].id)">
+            View current transcript
+          </button>
+        </div>
+      }
+      @if (content.hasValue() && !content.isLoading()) {
+        @let view = content.value();
+        <ol class="tt-list" aria-label="Transcript segments">
+          @for (cue of view.segments; track cue.id) {
+            <li class="cue-row" [class.selected-cue]="cue.sequenceNo === targetSequence()">
+              @if (cue.sequenceNo === targetSequence()) {
+                <strong class="cue-marker" #highlightedCue tabindex="-1"
+                  >Selected evidence · segment {{ cue.sequenceNo }}</strong
+                >
+              }
+              <span
+                class="cue-time"
+                [attr.aria-label]="'From ' + timestamp(cue.startMs) + ' to ' + timestamp(cue.endMs)"
+              >
+                {{ timestamp(cue.startMs) }}
+              </span>
+              <div>
+                <strong>{{ cue.speakerLabel || 'Unknown speaker' }}</strong>
+                <p class="cue-text">{{ cue.content }}</p>
+              </div>
+            </li>
+          } @empty {
+            <li class="panel-inset">No more transcript segments.</li>
+          }
+        </ol>
+        @if ((selected()?.page ?? 0) > 0 || view.segments.length === 200) {
+          <nav class="tt-actions panel-inset" aria-label="Transcript pages">
+            <button
+              ttButton="secondary"
+              [disabled]="selected()?.page === 0"
+              (click)="moveSegments(-1)"
+            >
+              Previous
+            </button>
+            <button
+              ttButton="secondary"
+              [disabled]="view.segments.length < 200"
+              (click)="moveSegments(1)"
+            >
+              Next
+            </button>
+          </nav>
+        }
+        @if (view.revision.rawSource) {
+          <details class="raw-transcript panel-inset">
+            <summary>Original VTT</summary>
+            <pre>{{ view.revision.rawSource }}</pre>
+          </details>
+        }
+      }
+    </section>
+  } @else {
+    <app-empty-state
+      title="No transcript yet"
+      [description]="
+        canUpload()
+          ? 'Upload a WebVTT file to start analysis.'
+          : 'The transcript appears here when it is added to the meeting.'
+      "
+      icon="upload"
+      appearance="panel"
+    />
+  }
+  @if (!data.meeting.archivedAt && space.access()?.canReview) {
+    <details class="meeting-actions">
+      <summary>Meeting actions</summary>
+      <button ttButton="quiet" type="button" (click)="error.set(''); archiving.set(true)">
+        Archive meeting
+      </button>
+    </details>
+  }
+}
+@if (uploading()) {
+  @let replacing = meetingData.hasValue() && meetingData.value().revisions.length > 0;
+  <app-dialog
+    [title]="replacing ? 'Replace transcript' : 'Add transcript'"
+    [description]="
+      replacing
+        ? 'The new transcript becomes the source for future analyses. Earlier revisions remain in the meeting history.'
+        : ''
+    "
+    (closed)="!busy() && uploading.set(false)"
+  >
+    <form class="tt-form" (ngSubmit)="upload()">
+      <app-feedback tone="error" [message]="error()" [focusOnShow]="true" />
+      <app-form-field
+        fieldId="transcript-file"
+        label="VTT file"
+        hint="WebVTT file up to 2 MiB."
+        [error]="fileError()"
+      >
+        <input
+          id="transcript-file"
+          type="file"
+          accept=".vtt"
+          class="tt-input"
+          required
+          [disabled]="busy()"
+          [attr.aria-invalid]="fileError() ? 'true' : null"
+          [attr.aria-describedby]="
+            fileError() ? 'transcript-file-hint transcript-file-error' : 'transcript-file-hint'
+          "
+          (change)="choose($event)"
+        />
+      </app-form-field>
+      @if (replacing) {
+        <app-form-field fieldId="transcript-reason" label="Reason for replacing the transcript">
+          <textarea
+            id="transcript-reason"
+            name="reason"
+            class="tt-input"
+            required
+            maxlength="1000"
+            [(ngModel)]="reason"
+            [disabled]="busy()"
+          ></textarea>
+        </app-form-field>
+      }
+      <div class="tt-actions">
+        <button
+          ttButton
+          type="submit"
+          [disabled]="
+            busy() ||
+            !canUpload() ||
+            meetingData.isLoading() ||
+            !file() ||
+            (replacing && !reason().trim())
+          "
+        >
+          {{ busy() ? 'Saving…' : replacing ? 'Replace transcript' : 'Save transcript revision' }}
+        </button>
+        <button
+          ttButton="secondary"
+          type="button"
+          [disabled]="busy()"
+          (click)="uploading.set(false)"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  </app-dialog>
+}
+@if (archiving()) {
+  <app-dialog
+    title="Archive this meeting?"
+    description="The transcript, outcomes, and history will remain available to read."
+    (closed)="!busy() && archiving.set(false)"
+  >
+    <app-feedback tone="error" [message]="error()" [focusOnShow]="true" />
+    <div class="tt-actions">
+      <button
+        ttButton="danger"
+        [disabled]="
+          busy() ||
+          meetingData.isLoading() ||
+          !meetingData.hasValue() ||
+          meetingData.value().meeting.archivedAt !== null
+        "
+        (click)="archive()"
+      >
+        {{ busy() ? 'Archiving…' : 'Archive meeting' }}
+      </button>
+      <button ttButton="secondary" type="button" [disabled]="busy()" (click)="archiving.set(false)">
+        Cancel
+      </button>
+    </div>
+  </app-dialog>
+}

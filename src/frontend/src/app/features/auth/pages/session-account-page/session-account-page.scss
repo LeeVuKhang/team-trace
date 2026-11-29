@@ -1,6 +1,5 @@
 :host {
   display: block;
-  min-height: 100dvh;
   background: var(--wash);
 }
 .account-topbar {
@@ -12,7 +11,7 @@
   border-bottom: 1px solid var(--line);
   background: white;
 }
-a {
+a:where(:not(.tt-button)) {
   color: var(--teal);
 }
 .brand {
@@ -33,7 +32,10 @@ nav {
   gap: 12px;
   margin-bottom: 24px;
 }
+nav button,
 nav a {
+  color: var(--teal);
+  background: transparent;
   padding: 12px 18px;
   border-radius: 7px;
   text-decoration: none;
@@ -78,4 +80,17 @@ dd {
   section {
     padding: 20px;
   }
+}
+
+.account-content.embedded {
+  background: var(--surface);
+  padding: 0;
+}
+.embedded section {
+  padding: 0;
+  border: 0;
+}
+.embedded nav {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
 }

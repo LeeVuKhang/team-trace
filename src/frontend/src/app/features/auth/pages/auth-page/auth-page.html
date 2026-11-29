@@ -2,16 +2,10 @@
   <aside class="auth-story" aria-label="About TeamTrace">
     <a class="brand" routerLink="/">teamtrace</a>
     <div class="auth-story-body">
-      <p class="section-kicker">Clarity, together.</p>
       <h2>Every next step has <em>a source.</em></h2>
       <p class="auth-story-description">
-        Explore how meeting evidence supports human review in our sample workspace.
+        Review decisions and tasks alongside the meeting transcript.
       </p>
-      <div class="auth-evidence-card">
-        <p class="quote-byline">Linh Nguyen <span>14:32 · Illustrative evidence</span></p>
-        <blockquote>“I’ll share the updated onboarding flow with the team by Thursday.”</blockquote>
-        <p class="auth-evidence-source"><app-icon name="link" /> Sprint 12 planning</p>
-      </div>
     </div>
     <p class="auth-story-footer"><app-icon name="shield" /> AI proposes. Your team decides.</p>
   </aside>
@@ -22,8 +16,10 @@
     </div>
     <div class="auth-form-wrap">
       <p class="section-kicker">Your account</p>
-      <h1>Welcome back.</h1>
-      <p class="auth-intro">Continue with your Microsoft or Google account.</p>
+      <h1>{{ auth.identity() ? 'Welcome back' : 'Sign in' }}</h1>
+      @if (!auth.identity()) {
+        <p class="auth-intro">Continue with your Microsoft or Google account.</p>
+      }
       <app-feedback [message]="notice()" />
       <app-feedback [message]="callbackError()" tone="error" [focusOnShow]="true" />
       @if (auth.session().status === 'checking') {
@@ -33,7 +29,7 @@
           Signed in with {{ providerLabel(identity.provider)
           }}{{ identity.name ? ' as ' + identity.name : '' }}.
         </p>
-        <a ttButton [routerLink]="returnUrl()">Continue to account <app-icon name="arrow" /></a>
+        <a ttButton [routerLink]="returnUrl()">Continue <app-icon name="arrow" /></a>
       } @else {
         @if (auth.session().status === 'unavailable') {
           <app-feedback
@@ -51,7 +47,7 @@
           <button ttButton type="button" (click)="loadProviders()">Try again</button>
         } @else if (!providers().length) {
           <p class="availability" role="status">
-            Sign-in is not available yet. You can explore the demo while it is being set up.
+            Sign-in is temporarily unavailable. Contact your TeamTrace administrator.
           </p>
         } @else {
           <form class="auth-form" (submit)="signIn($event)" [attr.aria-busy]="navigating()">
@@ -76,10 +72,6 @@
           </form>
         }
       }
-      <p class="auth-demo-note">
-        Workspace membership determines your access after sign-in.
-        <a routerLink="/workspaces">View the demo</a> with sample data.
-      </p>
     </div>
     <footer>TeamTrace · AI proposes. Your team decides.</footer>
   </main>

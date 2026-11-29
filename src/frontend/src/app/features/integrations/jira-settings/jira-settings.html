@@ -1,0 +1,166 @@
+<a ttButton="quiet" class="back" routerLink=".."><app-icon name="back" /> All integrations</a>
+<app-page-header
+  title="Jira Cloud"
+  [eyebrow]="space.workspace()?.name ?? ''"
+  description="Send tasks to Jira after your team confirms them."
+/>
+<app-feedback [message]="status()" />
+@if (!connecting() && !disconnecting()) {
+  <app-feedback tone="error" [message]="error()" />
+}
+@if (connections.isLoading()) {
+  <p role="status">Loading Jira project…</p>
+} @else if (connections.error()) {
+  <app-feedback tone="error" [message]="errorText(connections.error())" />
+  <button ttButton="secondary" type="button" (click)="connections.reload()">Try again</button>
+} @else if (connections.hasValue()) {
+  @let projects = connections.value().items;
+  @if (projects.length === 0) {
+    <app-settings-section
+      title="Connect a project"
+      description="Choose where this workspace sends confirmed tasks."
+    >
+      @if (canManage()) {
+        <button ttButton type="button" (click)="start()">
+          Set up Jira <app-icon name="arrow" />
+        </button>
+      } @else {
+        <p>A workspace owner can set up Jira.</p>
+      }
+    </app-settings-section>
+  } @else if (projects.length === 1) {
+    @let project = projects[0];
+    <app-settings-section title="Default project">
+      <div class="project">
+        <strong>Project {{ project.projectId }}</strong
+        ><app-status-tag label="Enabled" tone="confirmed" />
+      </div>
+      <p class="tt-caption project-site">{{ site(project) }}</p>
+      <details class="options">
+        <summary>Connection details</summary>
+        <p class="tt-caption">Issue type {{ project.issueTypeId }}</p>
+        @if (canManage()) {
+          <button ttButton="secondary" type="button" (click)="askDisconnect(project)">
+            Disconnect project
+          </button>
+        }
+      </details>
+    </app-settings-section>
+  } @else {
+    <app-settings-section
+      title="Choose one Jira project"
+      description="This workspace has multiple projects enabled. Keep one project to continue sending tasks."
+    >
+      <ul class="tt-list">
+        @for (project of projects; track project.id) {
+          <li class="tt-row">
+            <div class="tt-row-main">
+              <h3 [id]="'jira-project-' + project.id">
+                {{ site(project) }} · Project {{ project.projectId }}
+              </h3>
+              <p class="tt-caption">Issue type {{ project.issueTypeId }}</p>
+            </div>
+            @if (canManage()) {
+              <button
+                ttButton="secondary"
+                type="button"
+                [attr.aria-describedby]="'jira-project-' + project.id"
+                (click)="askDisconnect(project)"
+              >
+                Disconnect
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    </app-settings-section>
+  }
+}
+@if (connecting()) {
+  <app-dialog title="Connect a Jira project" (closed)="!busy() && connecting.set(false)">
+    @if (targets.isLoading()) {
+      <p role="status">Loading available projects…</p>
+    } @else if (targets.error()) {
+      <app-feedback tone="error" [message]="errorText(targets.error())" />
+      <button ttButton="secondary" type="button" (click)="targets.reload()">Try again</button>
+    } @else if (targets.hasValue()) {
+      @let available = targets.value();
+      @if (available.length) {
+        <form class="tt-form" (ngSubmit)="connect()">
+          <app-feedback tone="error" [message]="error()" [focusOnShow]="true" />
+          @if (available.length === 1) {
+            <div class="scope-summary">
+              <strong>Project {{ available[0].projectId }}</strong>
+              <p class="tt-caption">
+                {{ site(available[0]) }} · Issue type {{ available[0].issueTypeId }}
+              </p>
+            </div>
+          } @else {
+            <app-form-field fieldId="jira-project" label="Jira project">
+              <select
+                class="tt-input"
+                id="jira-project"
+                name="project"
+                [(ngModel)]="selection"
+                [disabled]="busy()"
+              >
+                <option value="">Choose a project</option>
+                @for (target of available; track target.reference) {
+                  <option [value]="target.reference">
+                    Project {{ target.projectId }} · {{ site(target) }} · Issue type
+                    {{ target.issueTypeId }}
+                  </option>
+                }
+              </select>
+            </app-form-field>
+          }
+          <div class="tt-actions">
+            <button ttButton type="submit" [disabled]="busy() || !selected() || !canManage()">
+              {{ busy() ? 'Connecting…' : 'Connect project' }}
+            </button>
+            <button
+              ttButton="secondary"
+              type="button"
+              [disabled]="busy()"
+              (click)="connecting.set(false)"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      } @else {
+        <p>Ask your TeamTrace administrator to make a Jira project available to this workspace.</p>
+      }
+    }
+  </app-dialog>
+}
+@if (disconnecting(); as project) {
+  <app-dialog
+    title="Disconnect Jira project?"
+    description="New tasks will stop going to this project. You can still open past Jira issues from task history."
+    (closed)="!busy() && disconnecting.set(null)"
+  >
+    <p class="tt-caption">
+      Project {{ project.projectId }} · {{ site(project) }} · Issue type {{ project.issueTypeId }}
+    </p>
+    <app-feedback tone="error" [message]="error()" [focusOnShow]="true" />
+    <div class="tt-actions">
+      <button
+        ttButton="danger"
+        type="button"
+        [disabled]="busy() || !canManage()"
+        (click)="disconnect(project)"
+      >
+        {{ busy() ? 'Disconnecting…' : 'Disconnect project' }}
+      </button>
+      <button
+        ttButton="secondary"
+        type="button"
+        [disabled]="busy()"
+        (click)="disconnecting.set(null)"
+      >
+        Cancel
+      </button>
+    </div>
+  </app-dialog>
+}

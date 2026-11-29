@@ -1,0 +1,115 @@
+.back {
+  padding-inline-start: 0;
+  margin-bottom: 16px;
+}
+.transcript {
+  --reader-inset: clamp(14px, 3vw, 28px);
+}
+.panel-inset,
+.panel-header {
+  padding: 16px var(--reader-inset);
+}
+.panel-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.panel-header h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.revision-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.revision-picker {
+  padding-inline: var(--reader-inset);
+  background: var(--wash);
+  border-bottom: 1px solid var(--line);
+}
+summary {
+  color: var(--teal);
+  font-weight: 650;
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 11px;
+}
+.versions,
+.revision-picker nav {
+  padding-bottom: 12px;
+}
+.revision-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-block: 4px;
+}
+.revision-row p {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+.revision-date {
+  color: var(--muted);
+  font-size: 13px;
+}
+.revision-link[aria-pressed='true'] {
+  background: var(--tint);
+}
+.cue-row {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(10px, 2vw, 22px);
+  padding: 17px var(--reader-inset);
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.cue-time {
+  background: var(--tint);
+  border-radius: 6px;
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 7px;
+}
+.cue-row strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+.cue-text {
+  white-space: pre-wrap;
+  max-width: 78ch;
+  margin: 6px 0 0;
+  line-height: 1.7;
+}
+.meeting-actions {
+  margin-top: 24px;
+}
+.raw-transcript {
+  padding-block: 4px;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.selected-cue {
+  background: var(--wash);
+  box-shadow: inset 3px 0 var(--teal);
+}
+.cue-marker {
+  grid-column: 1 / -1;
+  scroll-margin-block: 5rem;
+}

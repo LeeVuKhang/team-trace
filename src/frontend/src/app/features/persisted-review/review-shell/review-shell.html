@@ -1,32 +1,39 @@
-<main class="review-shell" id="main" tabindex="-1">
-  <nav aria-label="Review navigation">
-    <a routerLink="/app/workspaces">Workspace transcripts</a> ·
-    <a routerLink="/account/profile">Account</a>
-  </nav>
-  @if (context.workspace(); as workspace) {
-    <header>
-      <p class="muted">{{ workspace.name }} · {{ context.access()?.role }}</p>
-      <h1>{{ context.meeting()?.title }}</h1>
-      @if (context.scope(); as scope) {
-        <a [routerLink]="scope.base">Analysis and results</a> ·
+@if (context.scope(); as scope) {
+  @if (context.meeting(); as meeting) {
+    <nav class="meeting-links" aria-label="Meeting navigation">
+      <div class="meeting-path">
+        <a [routerLink]="['/app/workspaces', scope.workspaceId, 'meetings']">Meetings</a>
+        <app-icon name="arrow" />
         <a
-          [routerLink]="['/app/workspaces', scope.workspaceId, 'decisions']"
-          [queryParams]="{ meetingId: scope.meetingId }"
-          >Decision Ledger for this meeting</a
+          [routerLink]="scope.base"
+          routerLinkActive="current"
+          [routerLinkActiveOptions]="{ exact: true }"
+          ariaCurrentWhenActive="page"
+          >{{ meeting.title }}</a
         >
-      }
-      @if (context.meeting()?.archivedAt || context.access()?.archivedAt) {
-        <p class="notice">Archived · history is read-only.</p>
-      }
-    </header>
+      </div>
+      <a
+        aria-label="Decision Ledger for this meeting"
+        [routerLink]="['/app/workspaces', scope.workspaceId, 'decisions']"
+        [queryParams]="{ meetingId: scope.meetingId }"
+        >Decision Ledger</a
+      >
+    </nav>
   }
-  @if (context.loading()) {
-    <p role="status">Loading workspace access and meeting…</p>
+  @if (context.meeting()?.archivedAt || context.access()?.archivedAt) {
+    <app-feedback message="Archived · history is read-only." />
   }
-  @if (context.error()) {
-    <p role="alert" class="error">{{ context.error() }}</p>
-    <button (click)="context.retry()">Refresh access</button
-    ><a routerLink="/login" [queryParams]="{ returnUrl: router.url }">Sign in</a>
-  }
-  <router-outlet />
-</main>
+}
+@if (context.loading()) {
+  <p role="status">Loading meeting…</p>
+}
+@if (context.error()) {
+  <app-feedback [message]="context.error()" tone="error" />
+  <div class="tt-actions">
+    <button ttButton="secondary" (click)="context.retry()">Refresh access</button>
+    @if (context.auth.session().status === 'anonymous') {
+      <a ttButton routerLink="/login" [queryParams]="{ returnUrl: router.url }">Sign in</a>
+    }
+  </div>
+}
+<router-outlet />
