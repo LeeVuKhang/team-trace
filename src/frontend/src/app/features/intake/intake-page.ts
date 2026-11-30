@@ -10,7 +10,7 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 import { switchMap, timer } from 'rxjs';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { WorkspaceSession } from '../../core/state/workspace-session';
 import { Icon } from '../../shared/icon/icon';
 import { Button } from '../../shared/ui/button';
@@ -18,6 +18,7 @@ import { Dialog } from '../../shared/ui/dialog/dialog';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { Feedback } from '../../shared/ui/feedback/feedback';
 import { FormField } from '../../shared/ui/form-field/form-field';
+import { Loading } from '../../shared/ui/loading/loading';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
 import { ListToolbar } from '../../shared/ui/list-toolbar/list-toolbar';
 import { RecordSearch } from '../../shared/ui/record-search/record-search';
@@ -39,6 +40,7 @@ import { IntakeApi, MeetingListItem, MeetingRecord, intakeError } from './intake
     EmptyState,
     Feedback,
     FormField,
+    Loading,
     PageHeader,
     StatusTag,
     ListToolbar,
@@ -85,6 +87,20 @@ export class IntakePage {
       ),
   });
   protected readonly readError = computed(() => intakeError(this.meetings.error()));
+
+  constructor() {
+    // Links such as Home's "Create meeting" open the dialog directly via ?create=1.
+    const route = inject(ActivatedRoute);
+    if (route.snapshot.queryParamMap.has('create')) {
+      void this.router.navigate([], {
+        relativeTo: route,
+        queryParams: { create: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+      if (this.space.access()?.canWrite && !this.space.access()?.archivedAt) this.createDialog();
+    }
+  }
   protected changeState(state: string): void {
     this.state.set(state);
     this.page.set(0);

@@ -32,6 +32,7 @@ import { SessionAccountPage } from '../../features/auth/pages/session-account-pa
 import { Dialog } from '../../shared/ui/dialog/dialog';
 import { Menu } from '../../shared/ui/menu/menu';
 import { Feedback } from '../../shared/ui/feedback/feedback';
+import { Loading } from '../../shared/ui/loading/loading';
 @Component({
   imports: [
     Icon,
@@ -40,6 +41,7 @@ import { Feedback } from '../../shared/ui/feedback/feedback';
     RouterOutlet,
     Menu,
     Feedback,
+    Loading,
     Button,
     EmptyState,
     Dialog,

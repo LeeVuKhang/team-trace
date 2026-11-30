@@ -1,10 +1,10 @@
 <app-page-header
   eyebrow=""
   title="Workspaces"
-  description="Choose a workspace to open its meetings and decisions."
+  description="Pick a workspace to add meeting transcripts, review drafts and track decisions."
 />
 @if (workspaces.isLoading()) {
-  <p role="status">Loading workspaces…</p>
+  <div class="tt-panel"><app-loading label="Loading workspaces…" [rows]="3" /></div>
 } @else if (workspaces.error()) {
   <app-feedback tone="error" [message]="errorText(workspaces.error())" />
   <button ttButton="secondary" type="button" (click)="workspaces.reload()">Try again</button>
@@ -18,10 +18,10 @@
           }}</span>
           <div class="tt-row-main">
             <h2>{{ space.name }}</h2>
-            @if (space.archivedAt) {
-              <p>Archived</p>
-            }
           </div>
+          @if (space.archivedAt) {
+            <app-status-tag label="Archived" />
+          }
           <app-icon name="arrow" />
         </a>
       </li>

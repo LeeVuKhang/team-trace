@@ -1,14 +1,16 @@
 import { formatTimestamp } from '../../../shared/format-timestamp';
 import { Outcome } from '../../persisted-review/review-models';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { WorkspaceSession } from '../../../core/state/workspace-session';
-import { Icon } from '../../../shared/icon/icon';
+import { Icon, IconName } from '../../../shared/icon/icon';
 import { Button } from '../../../shared/ui/button';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { Feedback } from '../../../shared/ui/feedback/feedback';
+import { Loading } from '../../../shared/ui/loading/loading';
+import { StatusTag } from '../../../shared/ui/status-tag/status-tag';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
 import { ReviewApi } from '../../persisted-review/review-api';
 import { MeetingListItem, intakeError } from '../intake-api';
@@ -28,7 +30,17 @@ interface InboxPage {
 
 @Component({
   selector: 'app-workspace-overview',
-  imports: [DatePipe, RouterLink, Icon, Button, EmptyState, Feedback, PageHeader],
+  imports: [
+    DatePipe,
+    RouterLink,
+    Icon,
+    Button,
+    EmptyState,
+    Feedback,
+    Loading,
+    PageHeader,
+    StatusTag,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './workspace-overview.html',
   styleUrl: './workspace-overview.scss',
@@ -60,6 +72,40 @@ export class WorkspaceOverview {
       this.api.get<MeetingListItem[]>(params + '/meetings', { state: 'active' }),
   });
   protected readonly errorText = intakeError;
+  protected readonly canAddMeeting = computed(
+    () => !!this.space.access()?.canWrite && !this.space.workspace()?.archivedAt,
+  );
+  /** Home with no meetings at all: show guided first steps instead of an empty inbox. */
+  protected readonly firstRun = computed(
+    () =>
+      !this.inbox &&
+      !this.page() &&
+      !this.space.workspace()?.archivedAt &&
+      this.recent.hasValue() &&
+      this.recent.value().length === 0,
+  );
+  protected readonly steps: { icon: IconName; title: string; text: string }[] = [
+    {
+      icon: 'meeting',
+      title: 'Create a meeting',
+      text: 'Give it a title and, optionally, a date.',
+    },
+    {
+      icon: 'upload',
+      title: 'Add the transcript',
+      text: 'Upload the WebVTT (.vtt) file exported from your meeting tool.',
+    },
+    {
+      icon: 'inbox',
+      title: 'Review the drafts',
+      text: 'Check suggested decisions and tasks against the transcript evidence.',
+    },
+    {
+      icon: 'checkCircle',
+      title: 'Confirm and hand off',
+      text: 'Confirm what is right, then send tasks to Jira when it is connected.',
+    },
+  ];
   protected contentExcerpt(draft: Outcome) {
     return draft.latestRevision.evidence.find((item) => item.purpose === 'Content');
   }

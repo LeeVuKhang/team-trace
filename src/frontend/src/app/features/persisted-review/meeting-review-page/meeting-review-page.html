@@ -3,7 +3,7 @@
     <p class="error" role="alert">{{ error() }}</p>
   }
   @if (loading()) {
-    <p role="status">Loading analysis history…</p>
+    <app-loading label="Loading analysis history…" />
   }
   @if (context.meeting(); as meeting) {
     <app-page-header eyebrow="" [title]="meeting.title">
@@ -27,6 +27,7 @@
         }
       </div>
     </app-page-header>
+    <app-progress-steps class="meeting-progress" label="Meeting progress" [steps]="progress()" />
   }
 
   <ng-template #resultRow let-item>
@@ -92,13 +93,13 @@
             </p>
           }
           @if (selected.status === 'Queued' || selected.status === 'Running') {
-            <p role="status">
-              {{
+            <app-loading
+              [label]="
                 selected.status === 'Queued'
                   ? 'Waiting to start analysis…'
-                  : 'Analyzing transcript…'
-              }}
-            </p>
+                  : 'Analyzing transcript… This can take a few minutes; you can leave this page meanwhile.'
+              "
+            />
           }
           @if (selected.status === 'Failed') {
             <p class="error" role="status">
@@ -182,7 +183,7 @@
               </form>
             </details>
             @if (outputsLoading()) {
-              <p role="status">Loading filtered results…</p>
+              <app-loading label="Loading filtered results…" [rows]="2" />
             }
             <ul class="result-list">
               @for (item of outcomes(); track item.id) {
@@ -220,7 +221,13 @@
           "
           icon="meeting"
           appearance="panel"
-        />
+        >
+          @if (!context.sources().length && context.canWrite()) {
+            <a ttButton [routerLink]="[scope.base, 'transcript']"
+              ><app-icon name="upload" /> Upload transcript</a
+            >
+          }
+        </app-empty-state>
       }
       <section class="card">
         <h2>Manual proposals</h2>
