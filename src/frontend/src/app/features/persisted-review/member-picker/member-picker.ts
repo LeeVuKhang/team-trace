@@ -1,3 +1,4 @@
+import { Button } from '../../../shared/ui/button';
 import { uniqueRecords } from '../review-models';
 import { Component, DestroyRef, effect, inject, input, model, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -7,7 +8,7 @@ import { Member, Page } from '../review-models';
 import { part } from '../review-api';
 @Component({
   selector: 'app-member-picker',
-  imports: [FormsModule],
+  imports: [Button, FormsModule],
   templateUrl: './member-picker.html',
   styleUrls: ['../review-ui.scss'],
 })

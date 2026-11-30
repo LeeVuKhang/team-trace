@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -33,7 +34,22 @@ describe('Jira handoff safety', () => {
   } as HandoffRecord;
   function setup(role = 'Owner') {
     const api = {
-      get: vi.fn(() => of({ items: [], nextCursor: null })),
+      get: vi.fn((path: string) =>
+        of({
+          items: path.endsWith('/integration-connections')
+            ? [
+                {
+                  id: 'connection',
+                  baseUrl: record.baseUrl,
+                  projectId: '10000',
+                  issueTypeId: '10001',
+                  enabled: true,
+                },
+              ]
+            : [],
+          nextCursor: null,
+        }),
+      ),
       post: vi.fn((_path: string, _body: unknown) =>
         of({ snapshot, payloadHash: 'hash', baseUrl: record.baseUrl }),
       ),
@@ -52,7 +68,7 @@ describe('Jira handoff safety', () => {
     };
     TestBed.configureTestingModule({
       imports: [HandoffPanel],
-      providers: [{ provide: ReviewContext, useValue: context }],
+      providers: [provideRouter([]), { provide: ReviewContext, useValue: context }],
     });
     const fixture = TestBed.createComponent(HandoffPanel);
     fixture.componentRef.setInput('row', {
@@ -68,7 +84,6 @@ describe('Jira handoff safety', () => {
   }
   it('retries a lost response with the exact preview hash and idempotency key', () => {
     const { panel, api } = setup();
-    panel.selected = 'connection';
     panel.makePreview();
     const request = panel.pending();
     expect(request?.expectedPayloadHash).toBe('hash');
@@ -81,11 +96,21 @@ describe('Jira handoff safety', () => {
   });
   it('blocks Member/Viewer create and prevents stale-source send', () => {
     const { panel, context, api } = setup('Member');
-    panel.selected = 'connection';
     panel.makePreview();
     expect(api.post).not.toHaveBeenCalled();
     context.canReview.set(true);
     context.currentSource.set('new-source');
+    panel.makePreview();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+  it('requires a single enabled Jira project before previewing a new delivery', () => {
+    const { panel, api } = setup();
+    expect(api.get).toHaveBeenCalledWith('/w/integration-connections', {
+      provider: 'jira-cloud',
+      enabledOnly: true,
+    });
+    const [project] = panel.connections();
+    panel.connections.set([project, { ...project, id: 'different' }]);
     panel.makePreview();
     expect(api.post).not.toHaveBeenCalled();
   });

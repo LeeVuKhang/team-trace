@@ -74,6 +74,31 @@ public sealed class IntakeService(TeamTraceDbContext db, IConfiguration config, 
             _ => await db.Meetings.AsNoTracking().Where(x => x.WorkspaceId == workspace).OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Skip(page * 50).Take(50).ToListAsync(ct)
         };
     }
+    public async Task<IReadOnlyList<MeetingListItem>> ListMeetingsAsync(Guid user, Guid workspace, int page,
+        string? search, string? state, CancellationToken ct)
+    {
+        await Authorize(user, workspace, false, false, ct);
+        if (search?.Length > 200) throw new IntakeException(422, "Search must be at most 200 characters.");
+        var meetings = db.Meetings.AsNoTracking().Where(x => x.WorkspaceId == workspace);
+        meetings = state switch
+        {
+            "active" => meetings.Where(x => x.ArchivedAt == null),
+            "archived" => meetings.Where(x => x.ArchivedAt != null),
+            null or "all" => meetings,
+            _ => throw new IntakeException(422, "Invalid meeting filter.")
+        };
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = SearchPattern.ContainsLiteral(search);
+            meetings = meetings.Where(x => EF.Functions.ILike(x.Title, pattern, "\\"));
+        }
+        return await meetings.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+            .Skip(Math.Clamp(page, 0, 10000) * 50).Take(50)
+            .Select(x => new MeetingListItem(x.Id, x.WorkspaceId, x.Title, x.HeldAt, x.TimeZone,
+                x.CreatedByUserId, x.CreatedAt, x.ArchivedAt, x.Version,
+                db.Revisions.Any(r => r.WorkspaceId == workspace && r.MeetingId == x.Id)))
+            .ToListAsync(ct);
+    }
     public async Task<object> ChangeMemberAsync(Guid user, Guid workspace, Guid? member, ChangeMember request, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);

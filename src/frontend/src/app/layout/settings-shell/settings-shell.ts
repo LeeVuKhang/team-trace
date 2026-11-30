@@ -9,6 +9,7 @@ import {
 } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
+import { WorkspaceSession } from '../../core/state/workspace-session';
 import { WorkspaceDirectory } from '../../core/state/workspace-directory';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
 import { Icon } from '../../shared/icon/icon';
@@ -18,13 +19,10 @@ import { Icon } from '../../shared/icon/icon';
   imports: [RouterLink, RouterLinkActive, RouterOutlet, PageHeader, Icon],
   template: `
     <app-page-header
-      [eyebrow]="account ? 'Demo account' : directory.active().name"
-      [title]="account ? 'Demo profile settings' : 'Workspace settings'"
-      [description]="
-        account
-          ? 'Make TeamTrace feel like your own.'
-          : 'Give your team a shared place to work clearly.'
+      [eyebrow]="
+        account ? 'Demo account' : (session?.workspace()?.name ?? directory?.active()?.name ?? '')
       "
+      [title]="account ? 'Demo profile settings' : 'Workspace settings'"
     />
     <div class="settings-layout">
       <nav
@@ -37,7 +35,9 @@ import { Icon } from '../../shared/icon/icon';
             ><app-icon [name]="item.icon" />{{ item.label }}</a
           >
         }
-        <a class="return-link" [routerLink]="directory.path('/home')"
+        <a
+          class="return-link"
+          [routerLink]="session ? session.route() + '/meetings' : directory?.path('/home')"
           ><app-icon name="back" />Back to workspace</a
         >
       </nav>
@@ -131,7 +131,8 @@ import { Icon } from '../../shared/icon/icon';
   `,
 })
 export class SettingsShell {
-  protected readonly directory = inject(WorkspaceDirectory);
+  protected readonly session = inject(WorkspaceSession, { optional: true });
+  protected readonly directory = this.session ? null : inject(WorkspaceDirectory);
   private readonly router = inject(Router);
   protected readonly account = inject(ActivatedRoute).snapshot.data['scope'] === 'account';
   private readonly url = toSignal(
@@ -152,19 +153,27 @@ export class SettingsShell {
       : [
           {
             label: 'General',
-            path: this.directory.path('/settings/general'),
+            path: this.session
+              ? this.session.route() + '/settings/general'
+              : this.directory!.path('/settings/general'),
             icon: 'settings' as const,
           },
           {
             label: 'People',
-            path: this.directory.path('/settings/members'),
+            path: this.session
+              ? this.session.route() + '/settings/members'
+              : this.directory!.path('/settings/members'),
             icon: 'users' as const,
           },
-          {
-            label: 'Integrations',
-            path: this.directory.path('/settings/integrations'),
-            icon: 'link' as const,
-          },
+          ...(this.session
+            ? []
+            : [
+                {
+                  label: 'Integrations',
+                  path: this.directory!.path('/settings/integrations'),
+                  icon: 'link' as const,
+                },
+              ]),
         ],
   );
   protected readonly selected = computed(

@@ -1,65 +1,124 @@
-<main class="review-shell" id="main" tabindex="-1">
-  <nav aria-label="Decision Ledger navigation">
-    <a routerLink="/app/workspaces">Workspace transcripts</a>
-    @if (meeting(); as id) {
-      · <a [routerLink]="['/app/workspaces', workspace(), 'meetings', id]">Back to meeting</a>
-    }
-  </nav>
-  <h1>Decision Ledger</h1>
-  <p>Confirmed decisions, their evidence, and their replacement history.</p>
-  @if (meeting()) {
-    <p>
-      Showing decisions from this meeting.
-      <a [routerLink]="['/app/workspaces', workspace(), 'decisions']">Show all meetings</a>
+<app-page-header
+  [eyebrow]="space.workspace()?.name ?? ''"
+  title="Decision Ledger"
+  description="See which decisions are in effect and trace what they replaced."
+/>
+@if (meeting(); as id) {
+  <div class="meeting-scope" aria-label="Meeting filter">
+    <app-status-tag label="This meeting" />
+    <a class="text-link" [routerLink]="[space.route(), 'meetings', id]">Back to meeting</a>
+    <a class="text-link" [routerLink]="[space.route(), 'decisions']">Show all meetings</a>
+  </div>
+}
+<section class="tt-panel" aria-label="Decision records">
+  <app-list-toolbar class="tt-collection-toolbar">
+    <app-tabs
+      label="Decision status"
+      [options]="filters"
+      [value]="status()"
+      (changed)="filter($event)"
+    />
+    <app-record-search
+      fieldId="decision-search"
+      label="Search decisions or meetings"
+      [query]="query()"
+      (queryChange)="search($event)"
+    />
+  </app-list-toolbar>
+  @if (busy() && !rows().length) {
+    <p class="tt-collection-message" role="status">
+      {{ query().trim() ? 'Searching decisions…' : 'Loading decisions…' }}
     </p>
   }
-  <label>
-    Decision status
-    <select #statusFilter [value]="status()" (change)="filter(statusFilter.value)">
-      <option value="effective">Effective</option>
-      <option value="superseded">Superseded</option>
-      <option value="all">All confirmed</option>
-    </select>
-  </label>
-  @if (busy()) {
-    <p role="status">Loading decisions…</p>
-  }
   @if (error()) {
-    <p class="error" role="alert">{{ error() }}</p>
-    <button (click)="load(cursor())">Retry</button>
+    <div class="tt-collection-message">
+      <app-feedback tone="error" [message]="error()" />
+      <button ttButton="secondary" type="button" (click)="load(cursor())">Try again</button>
+    </div>
   }
   @if (!busy() && !error() && !rows().length) {
-    <p>No confirmed decisions match this filter.</p>
+    <app-empty-state
+      [title]="
+        query().trim()
+          ? 'No matching decisions'
+          : status() === 'superseded'
+            ? 'No replaced decisions'
+            : status() === 'effective'
+              ? 'No decisions in effect'
+              : 'No confirmed decisions'
+      "
+      [description]="
+        query().trim()
+          ? 'Try a different decision title or meeting name.'
+          : status() === 'superseded'
+            ? 'Decisions appear here when a confirmed decision replaces them.'
+            : 'Confirmed decisions appear here after your team reviews them.'
+      "
+      icon="checkCircle"
+    >
+      @if (query().trim()) {
+        <button ttButton="secondary" type="button" (click)="search('')">Clear search</button>
+      }
+    </app-empty-state>
   }
-  @for (row of rows(); track row.id) {
-    <article class="card">
-      <p>
-        <span class="badge">{{ row.supersededBy ? 'Superseded' : 'Effective' }}</span>
-        @if (row.isOutdated) {
-          · Earlier transcript source
-        }
-      </p>
-      <h2>
-        <a [routerLink]="outcomeRoute(row.meetingId, row.id)">{{ row.title }}</a>
-      </h2>
-      <p>{{ row.meetingTitle }} · Confirmed revision {{ row.revisionNo }}</p>
-      @if (row.confirmedAt) {
-        <p>
-          Confirmed {{ row.confirmedAt | date: 'medium' }} by
-          {{ row.confirmedByDisplayName || row.confirmedByUserId }}
-        </p>
+  @if (rows().length) {
+    <ul class="tt-list tt-collection-list" aria-label="Confirmed decisions">
+      @for (row of rows(); track row.id) {
+        <li>
+          <a
+            class="tt-record-row tt-collection-record"
+            [routerLink]="outcomeRoute(row.meetingId, row.id)"
+            [attr.aria-labelledby]="'decision-title-' + row.id"
+          >
+            <span class="tt-record-icon"><app-icon name="checkCircle" /></span>
+            <span class="tt-record-copy">
+              <strong [id]="'decision-title-' + row.id">{{ row.title }}</strong>
+              <small>{{ row.meetingTitle }}</small>
+              <small>
+                Confirmed
+                @if (row.confirmedAt) {
+                  {{ row.confirmedAt | date: 'mediumDate' }} ·
+                }
+                Revision {{ row.revisionNo }}
+                @if (row.confirmedByDisplayName) {
+                  · {{ row.confirmedByDisplayName }}
+                }
+              </small>
+            </span>
+            <span class="tt-collection-state">
+              <app-status-tag
+                [label]="row.supersededBy ? 'Replaced' : 'In effect'"
+                [tone]="row.supersededBy ? 'neutral' : 'confirmed'"
+              />
+            </span>
+            <app-icon class="tt-collection-arrow" name="chevron" />
+          </a>
+          @if (row.supersedes || row.supersededBy || row.isOutdated) {
+            <div class="relations">
+              @if (row.supersedes; as link) {
+                <a class="text-link" [routerLink]="outcomeRoute(link.meetingId, link.outcomeId)"
+                  ><app-icon name="back" /> Earlier decision</a
+                >
+              }
+              @if (row.supersededBy; as link) {
+                <a class="text-link" [routerLink]="outcomeRoute(link.meetingId, link.outcomeId)"
+                  >Replacement decision <app-icon name="arrow"
+                /></a>
+              }
+              @if (row.isOutdated) {
+                <span class="tt-caption">Earlier transcript source</span>
+              }
+            </div>
+          }
+        </li>
       }
-      @if (row.supersedes; as link) {
-        <p><a [routerLink]="outcomeRoute(link.meetingId, link.outcomeId)">Earlier decision</a></p>
-      }
-      @if (row.supersededBy; as link) {
-        <p>
-          <a [routerLink]="outcomeRoute(link.meetingId, link.outcomeId)">Replacement decision</a>
-        </p>
-      }
-    </article>
+    </ul>
   }
   @if (cursor() && !error()) {
-    <button [disabled]="busy()" (click)="load(cursor())">Load more decisions</button>
+    <div class="tt-collection-footer">
+      <button ttButton="secondary" type="button" [disabled]="busy()" (click)="load(cursor())">
+        {{ busy() ? 'Loading…' : 'Load more decisions' }}
+      </button>
+    </div>
   }
-</main>
+</section>

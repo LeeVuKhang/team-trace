@@ -5,6 +5,8 @@ import {
   HostListener,
   computed,
   inject,
+  input,
+  signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
@@ -27,7 +29,11 @@ export class SessionAccountPage {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly data = toSignal(this.route.data, { initialValue: this.route.snapshot.data });
-  protected readonly security = computed(() => this.data()['mode'] === 'security');
+  readonly embedded = input(false);
+  protected readonly panelSection = signal<'profile' | 'security'>('profile');
+  protected readonly security = computed(() =>
+    this.embedded() ? this.panelSection() === 'security' : this.data()['mode'] === 'security',
+  );
   protected readonly providerLabel = providerLabel;
 
   @HostListener('window:focus')

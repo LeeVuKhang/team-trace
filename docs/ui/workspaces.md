@@ -16,13 +16,15 @@ new mandatory product requirements or completed backend capabilities.
 - `/w/:workspaceId/search?q=...`: local meetings, outcomes, and history search.
 - `/demo/account/profile`, `/demo/account/notifications`, `/demo/account/security`: sample personal settings.
 - `/account/profile`, `/account/security`: separate real sign-in identity and logout; require a session.
-- `/account/notifications`: compatibility redirect to demo notification preferences.
+- `/account/notifications`: redirects to the real account profile. Demo notification preferences live at `/demo/account/notifications`.
 - `/help`: guidance for the transcript, review, confirmation, and handoff workflow.
 
 Existing meeting, review, confirmed, handoff, and history routes now live under
 the workspace prefix. Legacy links redirect to `product-team`. An unknown
 workspace displays an unavailable state rather than silently selecting another
 workspace. Account settings apply across workspaces.
+
+Opening the account from the production sidebar shows Profile and Security in a side panel over the current page. Close or Escape returns to the same search, draft and scroll position. Direct account URLs still open the standalone view with a link to Workspaces.
 
 ## Interaction and components
 

@@ -1,0 +1,69 @@
+<app-page-header
+  eyebrow=""
+  title="Workspaces"
+  description="Choose a workspace to open its meetings and decisions."
+/>
+@if (workspaces.isLoading()) {
+  <p role="status">Loading workspaces…</p>
+} @else if (workspaces.error()) {
+  <app-feedback tone="error" [message]="errorText(workspaces.error())" />
+  <button ttButton="secondary" type="button" (click)="workspaces.reload()">Try again</button>
+} @else if (workspaces.hasValue()) {
+  <ul class="tt-panel tt-list" aria-label="Your workspaces">
+    @for (space of workspaces.value(); track space.id) {
+      <li>
+        <a class="tt-row workspace-row" [routerLink]="['/app/workspaces', space.id, 'home']">
+          <span class="tt-monogram" aria-hidden="true">{{
+            space.name.slice(0, 2).toUpperCase()
+          }}</span>
+          <div class="tt-row-main">
+            <h2>{{ space.name }}</h2>
+            @if (space.archivedAt) {
+              <p>Archived</p>
+            }
+          </div>
+          <app-icon name="arrow" />
+        </a>
+      </li>
+    } @empty {
+      @if (page() === 0) {
+        <li>
+          <app-empty-state
+            title="No workspaces yet"
+            description="Ask a workspace owner to give your account access."
+            icon="grid"
+          />
+        </li>
+      } @else {
+        <li>
+          <app-empty-state
+            title="No more workspaces"
+            description="Go back to the previous page."
+            icon="grid"
+          />
+        </li>
+      }
+    }
+  </ul>
+}
+@if (page() > 0 || (workspaces.hasValue() && workspaces.value().length === 50)) {
+  <nav class="tt-actions" aria-label="Workspace pages">
+    <button
+      ttButton="secondary"
+      [disabled]="page() === 0 || workspaces.isLoading()"
+      (click)="page.set(page() - 1)"
+    >
+      Previous
+    </button>
+    <span class="tt-caption">Page {{ page() + 1 }}</span>
+    <button
+      ttButton="secondary"
+      [disabled]="
+        !workspaces.hasValue() || workspaces.value().length < 50 || workspaces.isLoading()
+      "
+      (click)="page.set(page() + 1)"
+    >
+      Next
+    </button>
+  </nav>
+}

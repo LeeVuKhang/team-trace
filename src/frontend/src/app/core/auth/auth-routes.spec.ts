@@ -91,7 +91,7 @@ describe('real authentication and demo routes', () => {
 
   it('shows an honest unavailable state with no providers', async () => {
     await openLogin('/login', []);
-    expect(harness.routeNativeElement!.textContent).toContain('Sign-in is not available yet');
+    expect(harness.routeNativeElement!.textContent).toContain('Sign-in is temporarily unavailable');
     expect(harness.routeNativeElement!.querySelector('button[type=submit]')).toBeNull();
   });
 
@@ -228,7 +228,7 @@ describe('real authentication and demo routes', () => {
     await harness.navigateByUrl('/demo/account/profile');
     expect(harness.routeNativeElement!.textContent).toContain('Demo profile settings');
     expect(harness.routeNativeElement!.querySelector('input#profile-name')).not.toBeNull();
-    await harness.navigateByUrl('/account/notifications');
+    await harness.navigateByUrl('/demo/account/notifications');
     expect(TestBed.inject(Router).url).toBe('/demo/account/notifications');
     http.expectNone(() => true);
   });

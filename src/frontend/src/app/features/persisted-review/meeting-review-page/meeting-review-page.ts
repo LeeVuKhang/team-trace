@@ -1,4 +1,9 @@
-import { uniqueRecords } from '../review-models';
+import { Button } from '../../../shared/ui/button';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { Icon } from '../../../shared/icon/icon';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { PageHeader } from '../../../shared/ui/page-header/page-header';
+import { StatusTag } from '../../../shared/ui/status-tag/status-tag';
 import { Component, DestroyRef, inject, signal, effect, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -29,18 +34,33 @@ import {
   ReviewResult,
   Run,
   RunRequest,
+  activityLabel,
   emptyDraft,
+  uniqueRecords,
   validDraft,
 } from '../review-models';
 import { DraftEditor } from '../draft-editor/draft-editor';
 import { MemberPicker } from '../member-picker/member-picker';
 @Component({
   selector: 'app-meeting-review-page',
-  imports: [FormsModule, RouterLink, DraftEditor, MemberPicker],
+  imports: [
+    Button,
+    DatePipe,
+    FormsModule,
+    RouterLink,
+    DraftEditor,
+    MemberPicker,
+    Icon,
+    EmptyState,
+    PageHeader,
+    StatusTag,
+    NgTemplateOutlet,
+  ],
   templateUrl: './meeting-review-page.html',
-  styleUrls: ['../review-ui.scss'],
+  styleUrls: ['../review-ui.scss', './meeting-review-page.scss'],
 })
 export class MeetingReviewPage {
+  readonly activityLabel = activityLabel;
   readonly context = inject(ReviewContext);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

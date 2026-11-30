@@ -17,6 +17,7 @@ import { Icon } from '../../icon/icon';
   imports: [Button, Icon],
   template: `<dialog
     #dialog
+    [class.side-panel]="placement() === 'side'"
     [attr.aria-labelledby]="headingId"
     [attr.aria-describedby]="description() ? headingId + '-description' : null"
     (cancel)="cancel($event)"
@@ -30,6 +31,9 @@ import { Icon } from '../../icon/icon';
         }
       </div>
       <button ttButton="quiet" type="button" aria-label="Close dialog" (click)="closed.emit()">
+        @if (placement() === 'side') {
+          <span>Close</span>
+        }
         <app-icon name="close" />
       </button>
     </header>
@@ -47,6 +51,17 @@ import { Icon } from '../../icon/icon';
       background: var(--surface);
       color: var(--ink);
       box-shadow: 0 24px 100px #203b372a;
+    }
+    dialog.side-panel {
+      box-sizing: border-box;
+      inset: 0 0 0 auto;
+      margin: 0;
+      width: min(440px, 100%);
+      max-width: 100%;
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+      border-width: 0 0 0 1px;
     }
     dialog::backdrop {
       background: #182e2966;
@@ -83,6 +98,7 @@ import { Icon } from '../../icon/icon';
   `,
 })
 export class Dialog {
+  readonly placement = input<'center' | 'side'>('center');
   readonly title = input.required<string>();
   readonly description = input('');
   readonly closed = output<void>();

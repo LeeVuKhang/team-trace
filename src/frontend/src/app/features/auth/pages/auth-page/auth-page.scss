@@ -184,7 +184,7 @@ legend {
   font-size: 12px;
   line-height: 1.8;
 }
-a {
+a:where(:not(.tt-button)) {
   color: var(--teal);
 }
 footer {

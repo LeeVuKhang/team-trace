@@ -1,0 +1,175 @@
+<app-page-header
+  title="Meetings"
+  [eyebrow]="space.workspace()?.name ?? ''"
+  description="Find a meeting and open its transcript or review."
+>
+  @if (space.access()?.canWrite) {
+    <button ttButton type="button" (click)="createDialog()">
+      <app-icon name="plus" /> Create meeting
+    </button>
+  }
+</app-page-header>
+@if (space.access()?.archivedAt) {
+  <app-feedback message="This workspace is archived. Its meetings and history are read-only." />
+}
+<section class="tt-panel" aria-label="Meeting library">
+  <app-list-toolbar class="tt-collection-toolbar">
+    <app-tabs
+      label="Meeting status"
+      [options]="states"
+      [value]="state()"
+      (changed)="changeState($event)"
+    />
+    <app-record-search
+      fieldId="meeting-search"
+      label="Search meetings"
+      [query]="search()"
+      (queryChange)="changeSearch($event)"
+    />
+  </app-list-toolbar>
+  @if (meetings.isLoading()) {
+    <p class="tt-collection-message" role="status">
+      {{ search().trim() ? 'Searching meetings…' : 'Loading meetings…' }}
+    </p>
+  } @else if (meetings.error()) {
+    <div class="tt-collection-message">
+      <app-feedback tone="error" [message]="readError()" />
+      <button ttButton="secondary" type="button" (click)="meetings.reload()">Try again</button>
+    </div>
+  } @else if (meetings.hasValue()) {
+    <ul class="tt-list tt-collection-list" aria-label="Meetings">
+      @for (meeting of meetings.value(); track meeting.id) {
+        <li>
+          <a
+            class="tt-record-row tt-collection-record"
+            [routerLink]="[space.route(), 'meetings', meeting.id]"
+            [attr.aria-labelledby]="'meeting-name-' + meeting.id"
+          >
+            <span class="tt-record-icon"><app-icon name="meeting" /></span>
+            <span class="tt-record-copy">
+              <strong [id]="'meeting-name-' + meeting.id">{{ meeting.title }}</strong>
+              @if (meeting.heldAt; as date) {
+                <small>{{ date | date: 'mediumDate' }} · {{ date | date: 'shortTime' }}</small>
+              } @else {
+                <small>Added {{ meeting.createdAt | date: 'mediumDate' }}</small>
+              }
+            </span>
+            <span class="tt-collection-state">
+              @if (meeting.archivedAt) {
+                <app-status-tag label="Archived" />
+              } @else {
+                <app-status-tag
+                  [label]="meeting.hasTranscript ? 'Transcript added' : 'Needs transcript'"
+                  [tone]="meeting.hasTranscript ? 'confirmed' : 'draft'"
+                />
+              }
+            </span>
+            <app-icon class="tt-collection-arrow" name="chevron" />
+          </a>
+        </li>
+      } @empty {
+        <li>
+          @if (search().trim() && page() === 0) {
+            <app-empty-state
+              title="No matching meetings"
+              description="Try another title or search under a different status."
+              icon="search"
+            >
+              <button ttButton="secondary" type="button" (click)="changeSearch('')">
+                Clear search
+              </button>
+            </app-empty-state>
+          } @else {
+            <app-empty-state
+              icon="meeting"
+              [title]="
+                page()
+                  ? 'No more meetings'
+                  : state() === 'archived'
+                    ? 'No archived meetings'
+                    : 'No meetings yet'
+              "
+              [description]="
+                page()
+                  ? 'Go back to see the previous meetings.'
+                  : state() === 'archived'
+                    ? 'Archived meetings are collected here.'
+                    : space.access()?.canWrite
+                      ? 'Create a meeting to add its transcript and start review.'
+                      : 'Meetings appear here when someone adds them to the workspace.'
+              "
+            />
+          }
+        </li>
+      }
+    </ul>
+  }
+  @if (page() > 0 || canPageForward()) {
+    <nav class="tt-collection-footer" aria-label="Meeting pages">
+      <button
+        ttButton="secondary"
+        type="button"
+        [disabled]="page() === 0 || meetings.isLoading()"
+        (click)="page.set(page() - 1)"
+      >
+        Previous
+      </button>
+      <span class="tt-caption">Page {{ page() + 1 }}</span>
+      <button
+        ttButton="secondary"
+        type="button"
+        [disabled]="!canPageForward() || meetings.isLoading()"
+        (click)="page.set(page() + 1)"
+      >
+        Next
+      </button>
+    </nav>
+  }
+</section>
+@if (creating()) {
+  <app-dialog title="Create meeting" (closed)="!saving() && creating.set(false)">
+    <form class="tt-form" (ngSubmit)="create()">
+      <app-feedback [message]="error()" tone="error" [focusOnShow]="true" />
+      <app-form-field fieldId="meeting-title" label="Meeting title">
+        <input
+          class="tt-input"
+          id="meeting-title"
+          name="title"
+          required
+          maxlength="300"
+          [(ngModel)]="title"
+          [disabled]="saving()"
+        />
+      </app-form-field>
+      <app-form-field
+        fieldId="meeting-time"
+        label="Meeting date and time"
+        [optional]="true"
+        [hint]="'Times are shown in ' + zone + '.'"
+      >
+        <input
+          class="tt-input"
+          id="meeting-time"
+          type="datetime-local"
+          name="heldAt"
+          [(ngModel)]="heldAt"
+          aria-describedby="meeting-time-hint"
+          [disabled]="saving()"
+        />
+      </app-form-field>
+      <div class="tt-actions">
+        <button ttButton type="submit" [disabled]="saving() || !title().trim()">
+          {{ saving() ? 'Creating…' : 'Create meeting' }}
+        </button>
+        <button
+          ttButton="secondary"
+          type="button"
+          [disabled]="saving()"
+          (click)="creating.set(false)"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  </app-dialog>
+}

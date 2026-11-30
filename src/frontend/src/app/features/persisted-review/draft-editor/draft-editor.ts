@@ -1,4 +1,15 @@
-import { Component, DestroyRef, effect, inject, input, model, signal } from '@angular/core';
+import { Button } from '../../../shared/ui/button';
+import {
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  model,
+  signal,
+} from '@angular/core';
+import { formatTimestamp } from '../../../shared/format-timestamp';
 import { FormsModule } from '@angular/forms';
 import { Subject, switchMap, catchError, EMPTY, takeUntil } from 'rxjs';
 import { DraftContent, Kind, Member, Purpose, Segment } from '../review-models';
@@ -7,9 +18,9 @@ import { part } from '../review-api';
 import { MemberPicker } from '../member-picker/member-picker';
 @Component({
   selector: 'app-draft-editor',
-  imports: [FormsModule, MemberPicker],
+  imports: [Button, FormsModule, MemberPicker],
   templateUrl: './draft-editor.html',
-  styleUrls: ['../review-ui.scss'],
+  styleUrls: ['../review-ui.scss', './draft-editor.scss'],
 })
 export class DraftEditor {
   readonly context = inject(ReviewContext);
@@ -19,10 +30,17 @@ export class DraftEditor {
   readonly owner = input<Member | null>(null);
   readonly disabled = input(false);
   readonly cues = signal<Segment[]>([]);
+  readonly segmentsById = computed(() => new Map(this.cues().map((cue) => [cue.id, cue])));
   readonly loading = signal(false);
   readonly error = signal('');
   readonly page = signal(0);
   readonly purposes: Purpose[] = ['Content', 'Owner', 'DueDate'];
+  readonly purposeLabels: Record<Purpose, string> = {
+    Content: 'Content',
+    Owner: 'Owner',
+    DueDate: 'Due date',
+  };
+  readonly timestamp = formatTimestamp;
   private readonly pages = new Subject<{ source: string; page: number }>();
   constructor() {
     const sub = this.pages

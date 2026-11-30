@@ -18,7 +18,9 @@
     <nav class="public-nav" aria-label="Main navigation">
       <a routerLink="/" fragment="how-it-works">How it works</a>
       <a routerLink="/" fragment="why-teamtrace">Why TeamTrace</a>
-      <a class="nav-signin" routerLink="/login">Sign in <app-icon name="arrow" /></a>
+      <a class="nav-signin" routerLink="/login" [queryParams]="{ returnUrl: '/app/workspaces' }"
+        >Sign in <app-icon name="arrow"
+      /></a>
     </nav>
   </header>
 
@@ -31,7 +33,9 @@
           Turn meeting transcripts into proposed tasks. Review the evidence, confirm what matters,
           and give your team a shared way forward.
         </p>
-        <a ttButton routerLink="/login">Sign in <app-icon name="arrow" /></a>
+        <a ttButton routerLink="/login" [queryParams]="{ returnUrl: '/app/workspaces' }"
+          >Sign in <app-icon name="arrow"
+        /></a>
         <p class="hero-footnote"><a routerLink="/workspaces">View demo</a></p>
         <p class="hero-footnote"><app-icon name="shield" /> AI proposes. Your team decides.</p>
       </div>

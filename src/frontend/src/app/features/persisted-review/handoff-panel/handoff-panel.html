@@ -1,38 +1,32 @@
 <section class="card" aria-labelledby="handoff-heading">
   <h3 id="handoff-heading">Jira handoff</h3>
-  <p>Review approval and external delivery have separate statuses.</p>
   @if (error()) {
     <p role="alert" class="error">{{ error() }}</p>
   }
-  <button type="button" (click)="refresh()" [disabled]="busy()">Refresh delivery status</button>
-  @if (connections().length === 0) {
-    <p>
-      No Jira connection is available. A workspace Owner must enable a deployment-approved target.
-      Credentials are configured by the deployment administrator.
-    </p>
+  @if (!connectionsLoaded() && !error()) {
+    <p role="status">Loading Jira project…</p>
   }
-  @if (canSend()) {
-    <label for="handoff-connection">Destination</label>
-    <select id="handoff-connection" [(ngModel)]="selected" [disabled]="busy() || !!pending()">
-      <option value="">Choose Jira project</option>
-      @for (c of connections(); track c.id) {
-        @if (c.enabled) {
-          <option [value]="c.id">{{ c.baseUrl }} · {{ c.projectId }} / {{ c.issueTypeId }}</option>
-        }
-      }
-    </select>
-    <button type="button" (click)="makePreview()" [disabled]="busy() || !selected || !!pending()">
-      Preview exact handoff
-    </button>
-  } @else {
+  @if (canSend() && connectionsLoaded() && !preview()) {
+    @if (project(); as destination) {
+      <p>
+        <strong>Project {{ destination.projectId }}</strong> · {{ jiraSite(destination) }}
+      </p>
+      <button ttButton type="button" (click)="makePreview()" [disabled]="busy() || !!pending()">
+        Preview Jira issue
+      </button>
+    } @else if (connections().length > 1) {
+      <p>Ask a workspace owner to keep one project in Jira settings before sending tasks.</p>
+    } @else {
+      <p>A workspace owner can set up a Jira project for this workspace.</p>
+    }
+  } @else if (!canSend()) {
     <p>
-      New handoff requires an Owner/Manager, a Confirmed Task from the current source, and an active
-      owner.
+      Owners and managers can send confirmed tasks with a current transcript and an active assignee.
     </p>
   }
   @if (preview(); as p) {
     <section class="card" aria-label="Handoff preview">
-      <h4>Preview stored revision {{ p.snapshot.revisionId }}</h4>
+      <h4>Preview Jira issue</h4>
       <p>
         {{ p.baseUrl }} · project {{ p.snapshot.projectId }} · type {{ p.snapshot.issueTypeId }}
       </p>
@@ -40,30 +34,29 @@
         <strong>{{ p.snapshot.title }}</strong>
       </p>
       <p class="text">{{ p.snapshot.body }}</p>
-      <p>Jira assignee: {{ p.snapshot.assigneeId || 'Unassigned in Jira (explicitly allowed)' }}</p>
+      <p>Jira assignee: {{ p.snapshot.assigneeId || 'Unassigned' }}</p>
       <p>Due: {{ p.snapshot.dueDate || 'No due date' }}</p>
-      <button type="button" (click)="send()" [disabled]="busy() || !canSend()">
-        Request Jira handoff
+      <button ttButton type="button" (click)="send()" [disabled]="busy() || !canSend()">
+        Send to Jira
       </button>
-      <button type="button" (click)="cancelPreview()" [disabled]="busy()">Cancel preview</button>
-      <p>If a response is lost, refresh status first. Sending again uses the same request key.</p>
+      <button ttButton="secondary" type="button" (click)="cancelPreview()" [disabled]="busy()">
+        Cancel preview
+      </button>
+      <p>If delivery is interrupted, refresh its status before trying again.</p>
     </section>
-  }
-  @if (connectionCursor()) {
-    <button type="button" (click)="moreConnections()">More connections</button>
   }
   <ul>
     @for (record of records(); track record.id) {
       <li class="card">
         <strong>Delivery {{ record.status }}</strong> · attempts {{ record.attemptCount }}
-        <p>Revision {{ record.outcomeRevisionId }} · {{ record.id }}</p>
+        <p class="tt-caption">
+          {{ record.baseUrl }} · Project {{ record.snapshot.projectId }} · Issue type
+          {{ record.snapshot.issueTypeId }}
+        </p>
         <p>
           {{ record.snapshot.title }} · Jira assignee
           {{ record.snapshot.assigneeId || 'Unassigned' }}
         </p>
-        @if (record.errorCode) {
-          <p>Diagnostic: {{ record.errorCode }}</p>
-        }
         @if (link(record); as url) {
           <a [href]="url" target="_blank" rel="noopener noreferrer"
             >Open verified Jira issue {{ record.externalId }}</a
@@ -83,6 +76,7 @@
               placeholder="PROJECT-123"
             />
             <button
+              ttButton="secondary"
               type="button"
               (click)="reconcile(record)"
               [disabled]="busy() || context.refreshing()"
@@ -97,7 +91,12 @@
           </p>
           <label [for]="'retry-' + record.id">Retry reason</label>
           <input [id]="'retry-' + record.id" [(ngModel)]="reason" maxlength="1000" />
-          <button type="button" (click)="retry(record)" [disabled]="busy() || !reason.trim()">
+          <button
+            ttButton="secondary"
+            type="button"
+            (click)="retry(record)"
+            [disabled]="busy() || !reason.trim()"
+          >
             Retry same delivery
           </button>
         }
@@ -105,38 +104,16 @@
     }
   </ul>
   @if (cursor()) {
-    <button type="button" (click)="more()">More deliveries</button>
+    <button ttButton="secondary" type="button" (click)="more()">More deliveries</button>
   }
-  @if (isOwner()) {
-    <details>
-      <summary>Manage Jira connections</summary>
-      <button type="button" (click)="loadTargets()" [disabled]="busy()">
-        Load approved deployment targets
+  <div class="actions">
+    @if (records().length || error()) {
+      <button ttButton="quiet" type="button" (click)="refresh()" [disabled]="busy()">
+        Refresh delivery status
       </button>
-      <label for="jira-target">Approved target</label>
-      <select id="jira-target" [(ngModel)]="targetReference">
-        <option value="">Choose configured target</option>
-        @for (t of targets(); track t.reference) {
-          <option [value]="t.reference">
-            {{ t.baseUrl }} · {{ t.projectId }} / {{ t.issueTypeId }}
-          </option>
-        }
-      </select>
-      <button
-        type="button"
-        (click)="createConnection()"
-        [disabled]="busy() || !targetReference || !context.canWrite()"
-      >
-        Enable connection
-      </button>
-      @for (c of connections(); track c.id) {
-        <p>
-          {{ c.baseUrl }} / {{ c.projectId }} · {{ c.enabled ? 'Enabled' : 'Disabled' }}
-          <button type="button" (click)="toggle(c)" [disabled]="busy() || !context.canWrite()">
-            {{ c.enabled ? 'Disable' : 'Enable' }}
-          </button>
-        </p>
-      }
-    </details>
-  }
+    }
+    @if (isOwner()) {
+      <a ttButton="quiet" [routerLink]="settings()">Jira settings</a>
+    }
+  </div>
 </section>

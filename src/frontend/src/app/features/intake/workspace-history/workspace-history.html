@@ -1,0 +1,142 @@
+<app-page-header
+  [eyebrow]="space.workspace()?.name ?? ''"
+  title="History"
+  description="See what changed, who changed it, and when."
+/>
+<section class="tt-panel" aria-label="Workspace activity">
+  <app-list-toolbar class="tt-collection-toolbar">
+    <app-tabs
+      class="desktop-filter"
+      label="Activity type"
+      [options]="filters"
+      [value]="category()"
+      (changed)="filter($event)"
+    />
+    <div class="mobile-filter">
+      <label class="sr-only" for="history-category">Activity type</label>
+      <select
+        #activityCategory
+        class="tt-input"
+        id="history-category"
+        [value]="category()"
+        (change)="filter(activityCategory.value)"
+      >
+        @for (item of filters; track item.value) {
+          <option [value]="item.value" [selected]="category() === item.value">
+            {{ item.value === 'all' ? 'All activity' : item.label }}
+          </option>
+        }
+      </select>
+    </div>
+  </app-list-toolbar>
+  @if (activity.isLoading()) {
+    <p class="tt-collection-message" role="status">Loading activity…</p>
+  } @else if (activity.error()) {
+    <div class="tt-collection-message">
+      <app-feedback tone="error" [message]="errorText(activity.error())" />
+      <button ttButton="secondary" type="button" (click)="activity.reload()">Try again</button>
+    </div>
+  } @else if (activity.hasValue()) {
+    @for (group of groups(); track group.date) {
+      <section class="day" [attr.aria-labelledby]="'activity-day-' + $index">
+        <h2 [id]="'activity-day-' + $index">
+          {{ dayLabel(group.date) || (group.date | date: 'EEEE, MMM d, y') }}
+        </h2>
+        <ol class="tt-list">
+          @for (event of group.events; track event.id) {
+            <li class="event">
+              <span class="tt-record-icon marker"><app-icon [name]="icon(event)" /></span>
+              <div class="event-copy">
+                <h3 [id]="'activity-event-' + event.id">{{ actionText(event) }}</h3>
+                <p class="event-context">
+                  @if (event.meetingTitle) {
+                    <span>{{ event.meetingTitle }}</span
+                    ><span aria-hidden="true">·</span>
+                  }
+                  <span>{{
+                    event.actorKind === 'System'
+                      ? 'System'
+                      : event.actorDisplayName || 'Workspace member'
+                  }}</span>
+                  @if (event.actorRole) {
+                    <span class="role">({{ event.actorRole }})</span>
+                  }
+                </p>
+                @if (
+                  event.reason && event.actorKind !== 'System' && event.action !== 'MemberChanged'
+                ) {
+                  <details>
+                    <summary>Reason</summary>
+                    <p>{{ event.reason }}</p>
+                  </details>
+                }
+              </div>
+              <div class="event-actions">
+                <time
+                  [attr.datetime]="event.occurredAt"
+                  [attr.title]="event.occurredAt | date: 'medium'"
+                  >{{ event.occurredAt | date: 'shortTime' }}</time
+                >
+                @if (recordLink(event); as record) {
+                  <a
+                    class="text-link"
+                    [routerLink]="record.path"
+                    [queryParams]="record.revision ? { revision: record.revision } : null"
+                    [attr.aria-describedby]="'activity-event-' + event.id"
+                  >
+                    {{ record.label }} <app-icon name="chevron" />
+                  </a>
+                }
+              </div>
+            </li>
+          }
+        </ol>
+      </section>
+    } @empty {
+      <app-empty-state
+        icon="clock"
+        [title]="
+          page()
+            ? 'No older activity'
+            : category() === 'all'
+              ? 'No activity yet'
+              : 'No matching activity'
+        "
+        [description]="
+          page()
+            ? 'Go back to see newer events.'
+            : category() === 'all'
+              ? 'New activity will appear here as your team works.'
+              : 'Show all activity to see other changes in this workspace.'
+        "
+      >
+        @if (category() !== 'all') {
+          <button ttButton="secondary" type="button" (click)="filter('all')">
+            Show all activity
+          </button>
+        }
+      </app-empty-state>
+    }
+  }
+  @if (page() > 0 || canPageForward()) {
+    <nav class="tt-collection-footer" aria-label="History pages">
+      <button
+        ttButton="secondary"
+        type="button"
+        [disabled]="page() === 0 || activity.isLoading()"
+        (click)="page.set(page() - 1)"
+      >
+        Newer
+      </button>
+      <span class="tt-caption">Page {{ page() + 1 }}</span>
+      <button
+        ttButton="secondary"
+        type="button"
+        [disabled]="!canPageForward() || activity.isLoading()"
+        (click)="page.set(page() + 1)"
+      >
+        Older
+      </button>
+    </nav>
+  }
+</section>

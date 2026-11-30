@@ -1,17 +1,74 @@
-import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { combineLatest, Subscription } from 'rxjs';
+import { combineLatest, Subscription, switchMap, timer } from 'rxjs';
+import { Button } from '../../../shared/ui/button';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { Feedback } from '../../../shared/ui/feedback/feedback';
+import { Icon } from '../../../shared/icon/icon';
+import { ListToolbar } from '../../../shared/ui/list-toolbar/list-toolbar';
+import { RecordSearch } from '../../../shared/ui/record-search/record-search';
+import { Tabs } from '../../../shared/ui/tabs/tabs';
+import { PageHeader } from '../../../shared/ui/page-header/page-header';
+import { StatusTag } from '../../../shared/ui/status-tag/status-tag';
+import { WorkspaceSession } from '../../../core/state/workspace-session';
 import { AuthService } from '../../../core/auth/auth';
 import { ReviewApi, part, reviewError } from '../review-api';
 import { DecisionLedgerItem, Page, uniqueRecords } from '../review-models';
 
 @Component({
   selector: 'app-decision-ledger-page',
-  imports: [DatePipe, RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    DatePipe,
+    RouterLink,
+    Button,
+    EmptyState,
+    Feedback,
+    Icon,
+    ListToolbar,
+    PageHeader,
+    RecordSearch,
+    StatusTag,
+    Tabs,
+  ],
   templateUrl: './decision-ledger-page.html',
-  styleUrls: ['../review-ui.scss', '../review-shell/review-shell.scss'],
+  styles: `
+    .meeting-scope {
+      margin-block: 0 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      align-items: center;
+    }
+    .relations {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+      padding: 0 20px 10px 73px;
+    }
+    .relations a {
+      gap: 6px;
+      padding-inline: 6px;
+      min-height: 36px;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    @media (max-width: 640px) {
+      .relations {
+        padding-inline: 14px;
+      }
+    }
+  `,
 })
 export class DecisionLedgerPage {
   private readonly api = inject(ReviewApi);
@@ -19,19 +76,26 @@ export class DecisionLedgerPage {
   private readonly route = inject(ActivatedRoute);
   private readonly destroy = inject(DestroyRef);
   private request?: Subscription;
-  readonly workspace = signal('');
+  readonly space = inject(WorkspaceSession);
+  readonly workspace = this.space.id;
   readonly meeting = signal<string | null>(null);
   readonly status = signal('effective');
+  readonly query = signal('');
+  readonly filters = [
+    { value: 'effective', label: 'In effect' },
+    { value: 'superseded', label: 'Replaced' },
+    { value: 'all', label: 'All' },
+  ];
   readonly rows = signal<DecisionLedgerItem[]>([]);
   readonly cursor = signal<string | null>(null);
   readonly busy = signal(false);
   readonly error = signal('');
 
   constructor() {
-    combineLatest([this.route.paramMap, this.route.queryParamMap])
+    combineLatest([this.route.parent!.paramMap, this.route.queryParamMap])
       .pipe(takeUntilDestroyed())
       .subscribe(([params, query]) => {
-        this.workspace.set(params.get('workspaceId') ?? '');
+        if (params.get('workspaceId') !== this.workspace()) return;
         this.meeting.set(query.get('meetingId'));
         this.load();
       });
@@ -48,11 +112,17 @@ export class DecisionLedgerPage {
   }
 
   filter(status: string) {
+    if (status === this.status()) return;
     this.status.set(status);
     this.load();
   }
 
-  load(cursor: string | null = null) {
+  search(query: string) {
+    this.query.set(query);
+    this.load(null, query.trim() ? 200 : 0);
+  }
+
+  load(cursor: string | null = null, delay = 0) {
     this.request?.unsubscribe();
     if (!cursor) {
       this.rows.set([]);
@@ -66,13 +136,18 @@ export class DecisionLedgerPage {
       return;
     this.busy.set(true);
     this.error.set('');
-    this.request = this.api
-      .get<Page<DecisionLedgerItem>>(`/${part(this.workspace())}/decisions`, {
-        status: this.status(),
-        meetingId: this.meeting(),
-        cursor,
-      })
-      .pipe(takeUntilDestroyed(this.destroy))
+    const path = `/${part(this.workspace())}/decisions`;
+    const params = {
+      status: this.status(),
+      meetingId: this.meeting(),
+      search: this.query().trim(),
+      cursor,
+    };
+    this.request = timer(delay)
+      .pipe(
+        switchMap(() => this.api.get<Page<DecisionLedgerItem>>(path, params)),
+        takeUntilDestroyed(this.destroy),
+      )
       .subscribe({
         next: (page) => {
           this.rows.update((rows) => uniqueRecords([...rows, ...page.items]));

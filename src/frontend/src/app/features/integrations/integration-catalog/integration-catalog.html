@@ -1,0 +1,42 @@
+<app-page-header
+  title="Integrations"
+  [eyebrow]="space.workspace()?.name ?? ''"
+  description="Connect the tools your workspace uses."
+/>
+@if (summaries.isLoading()) {
+  <p role="status" class="sr-only">Checking integrations…</p>
+}
+<ul class="tt-list tt-panel" aria-label="Available integrations">
+  @for (entry of entries; track entry.id) {
+    @let status = summaries.hasValue() ? summaries.value()[entry.id] : null;
+    <li class="tt-row integration-row">
+      <span class="tt-monogram" aria-hidden="true"><app-icon [name]="entry.icon" /></span>
+      <div class="tt-row-main">
+        <div class="app-title">
+          <h2>{{ entry.name }}</h2>
+          @if (status) {
+            <app-status-tag
+              [label]="status.status"
+              [tone]="
+                status.status === 'Enabled'
+                  ? 'confirmed'
+                  : status.status === 'Needs attention'
+                    ? 'draft'
+                    : 'neutral'
+              "
+            />
+          }
+        </div>
+        <p>{{ entry.description }}</p>
+        @if (status?.detail; as detail) {
+          <p>{{ detail }}</p>
+        }
+      </div>
+      <a ttButton="secondary" [routerLink]="[entry.id]">
+        {{ canManage() ? (status?.status === 'Not set up' ? 'Set up' : 'Manage') : 'View' }}
+        <span class="sr-only"> {{ entry.name }}</span>
+        <app-icon name="chevron" />
+      </a>
+    </li>
+  }
+</ul>

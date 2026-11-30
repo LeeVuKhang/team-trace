@@ -30,6 +30,12 @@ var ollamaModel = args switch
     _ => throw new ArgumentException("Usage: ReviewBrowserHarness [--ollama-model <installed-tag>]."),
 };
 var connection = Environment.GetEnvironmentVariable("TEAMTRACE_TEST_DATABASE") ?? throw new InvalidOperationException("Set TEAMTRACE_TEST_DATABASE to a dedicated browser test database.");
+var portSetting = Environment.GetEnvironmentVariable("REVIEW_BROWSER_PORT") ?? "18899";
+if (!int.TryParse(portSetting, out var port) || port is < 1024 or > 65535)
+    throw new InvalidOperationException("REVIEW_BROWSER_PORT must be between 1024 and 65535.");
+using var listener = new HttpListener();
+listener.Prefixes.Add($"http://localhost:{port}/");
+listener.Start();
 var baseConnection = connection;
 var browserDatabase = "review_browser_" + Guid.NewGuid().ToString("N");
 await using (var admin = new NpgsqlConnection(baseConnection)) { await admin.OpenAsync(); await using var create = new NpgsqlCommand($"CREATE DATABASE {browserDatabase}", admin); await create.ExecuteNonQueryAsync(); }
@@ -80,15 +86,29 @@ using (var scope = factory.Services.CreateScope())
     await db.SaveChangesAsync(); forbidden = await intake.BootstrapAsync(other.Id, "Private fixture workspace", default); forbiddenMeeting = ((Meeting)await intake.CreateMeetingAsync(other.Id, forbidden, new CreateMeeting("Private fixture meeting", null, "UTC"), default)).Id;
 }
 var configuration = factory.Services.GetRequiredService<IConfiguration>();
-var targetPrefix = "Handoff:Targets:0:";
-configuration[targetPrefix + "Reference"] = "browser-fixture"; configuration[targetPrefix + "WorkspaceId"] = workspace.ToString();
-configuration[targetPrefix + "BaseUrl"] = "https://fixture.atlassian.net"; configuration[targetPrefix + "ProjectId"] = "10000"; configuration[targetPrefix + "IssueTypeId"] = "10001";
-configuration[targetPrefix + "AllowUnassigned"] = "true"; configuration[targetPrefix + "Email"] = "synthetic@example.test"; configuration[targetPrefix + "ApiToken"] = "synthetic-test-only";
+void ConfigureTarget(int index, Guid workspaceId, string reference, string site, string projectId)
+{
+    var prefix = $"Handoff:Targets:{index}:";
+    configuration[prefix + "Reference"] = reference;
+    configuration[prefix + "WorkspaceId"] = workspaceId.ToString();
+    configuration[prefix + "BaseUrl"] = $"https://{site}.atlassian.net";
+    configuration[prefix + "ProjectId"] = projectId;
+    configuration[prefix + "IssueTypeId"] = "10001";
+    configuration[prefix + "AllowUnassigned"] = "true";
+    configuration[prefix + "Email"] = "synthetic@example.test";
+    configuration[prefix + "ApiToken"] = "synthetic-test-only";
+}
+ConfigureTarget(0, workspace, "browser-fixture", "fixture", "10000");
+ConfigureTarget(1, forbidden, "private-fixture", "private-fixture", "10000");
 factory.Services.GetRequiredService<IOptionsMonitorCache<HandoffOptions>>().TryRemove(Options.DefaultName);
 Guid connectionId;
-using (var scope = factory.Services.CreateScope()) connectionId = (await scope.ServiceProvider.GetRequiredService<IHandoffStore>().CreateConnectionAsync(user, workspace, new("browser-fixture"), default)).Id;
+using (var scope = factory.Services.CreateScope())
+{
+    var store = scope.ServiceProvider.GetRequiredService<IHandoffStore>();
+    connectionId = (await store.CreateConnectionAsync(user, workspace, new("browser-fixture"), default)).Id;
+}
 var root = Path.GetFullPath("src/frontend/dist/teamtrace-web/browser");
-using var listener = new HttpListener(); listener.Prefixes.Add("http://localhost:18899/"); listener.Start(); Console.WriteLine("Review browser harness ready on port 18899.");
+Console.WriteLine($"Review browser harness ready on port {port}.");
 while (true)
 {
     var incoming = await listener.GetContextAsync(); var path = incoming.Request.Url!.AbsolutePath;

@@ -1,3 +1,5 @@
+import { integrationRegistry } from './features/integrations/integration-registry';
+import { WorkspaceSession } from './core/state/workspace-session';
 import { workspaceGuard, unsavedChangesGuard } from './core/guards/workspace-guards';
 import { inject } from '@angular/core';
 import { Router, Routes } from '@angular/router';
@@ -176,53 +178,139 @@ const workspaceRoutes: Routes = [
 
 export const routes: Routes = [
   {
-    path: 'app/workspaces/:workspaceId/decisions',
-    canActivate: [authGuard],
-    runGuardsAndResolvers: 'paramsChange',
-    title: 'Decision Ledger | TeamTrace',
-    loadComponent: () =>
-      import('./features/persisted-review/decision-ledger-page/decision-ledger-page').then(
-        (m) => m.DecisionLedgerPage,
-      ),
+    path: 'app/workspaces/:workspaceId/settings/integrations',
+    pathMatch: 'full',
+    redirectTo: '/app/workspaces/:workspaceId/integrations',
   },
   {
-    path: 'app/workspaces/:workspaceId/meetings/:meetingId',
+    path: 'app/workspaces/:workspaceId',
     canActivate: [authGuard],
-    runGuardsAndResolvers: 'paramsChange',
-    loadComponent: () =>
-      import('./features/persisted-review/review-shell/review-shell').then((m) => m.ReviewShell),
+    providers: [WorkspaceSession],
+    data: { production: true },
+    loadComponent: () => import('./layout/app-shell/app-shell').then((m) => m.AppShell),
     children: [
-      {
-        path: '',
-        title: 'Meeting analysis | TeamTrace',
+      { path: '', pathMatch: 'full', redirectTo: 'home' },
+      ...['home', 'review'].map((path) => ({
+        path,
+        title: path === 'home' ? 'Home | TeamTrace' : 'Review inbox | TeamTrace',
+        data: { inbox: path === 'review' },
         loadComponent: () =>
-          import('./features/persisted-review/meeting-review-page/meeting-review-page').then(
-            (m) => m.MeetingReviewPage,
+          import('./features/intake/workspace-overview/workspace-overview').then(
+            (m) => m.WorkspaceOverview,
+          ),
+      })),
+      {
+        path: 'meetings',
+        pathMatch: 'full',
+        title: 'Meetings | TeamTrace',
+        loadComponent: () => import('./features/intake/intake-page').then((m) => m.IntakePage),
+      },
+      {
+        path: 'meetings/:meetingId/transcript',
+        title: 'Transcript | TeamTrace',
+        loadComponent: () =>
+          import('./features/intake/meeting-source/meeting-source').then((m) => m.MeetingSource),
+      },
+      {
+        path: 'meetings/:meetingId',
+        loadComponent: () =>
+          import('./features/persisted-review/review-shell/review-shell').then(
+            (m) => m.ReviewShell,
+          ),
+        children: [
+          {
+            path: '',
+            title: 'Meeting analysis | TeamTrace',
+            loadComponent: () =>
+              import('./features/persisted-review/meeting-review-page/meeting-review-page').then(
+                (m) => m.MeetingReviewPage,
+              ),
+          },
+          {
+            path: 'runs/:runId',
+            title: 'Analysis results | TeamTrace',
+            loadComponent: () =>
+              import('./features/persisted-review/meeting-review-page/meeting-review-page').then(
+                (m) => m.MeetingReviewPage,
+              ),
+          },
+          {
+            path: 'outcomes/:outcomeId',
+            title: 'Outcome review | TeamTrace',
+            loadComponent: () =>
+              import('./features/persisted-review/persisted-outcome-page/persisted-outcome-page').then(
+                (m) => m.PersistedOutcomePage,
+              ),
+          },
+        ],
+      },
+      {
+        path: 'decisions',
+        title: 'Decision Ledger | TeamTrace',
+        loadComponent: () =>
+          import('./features/persisted-review/decision-ledger-page/decision-ledger-page').then(
+            (m) => m.DecisionLedgerPage,
           ),
       },
       {
-        path: 'runs/:runId',
-        title: 'Analysis results | TeamTrace',
+        path: 'history',
+        title: 'Workspace history | TeamTrace',
         loadComponent: () =>
-          import('./features/persisted-review/meeting-review-page/meeting-review-page').then(
-            (m) => m.MeetingReviewPage,
+          import('./features/intake/workspace-history/workspace-history').then(
+            (m) => m.WorkspaceHistory,
           ),
       },
       {
-        path: 'outcomes/:outcomeId',
-        title: 'Outcome review | TeamTrace',
+        path: 'integrations',
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            title: 'Integrations | TeamTrace',
+            loadComponent: () =>
+              import('./features/integrations/integration-catalog/integration-catalog').then(
+                (m) => m.IntegrationCatalog,
+              ),
+          },
+          ...integrationRegistry.map((entry) => ({
+            path: entry.id,
+            title: entry.name + ' | TeamTrace',
+            loadComponent: entry.loadComponent,
+          })),
+        ],
+      },
+      {
+        path: 'settings',
         loadComponent: () =>
-          import('./features/persisted-review/persisted-outcome-page/persisted-outcome-page').then(
-            (m) => m.PersistedOutcomePage,
-          ),
+          import('./layout/settings-shell/settings-shell').then((m) => m.SettingsShell),
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'general' },
+          ...['general', 'members'].map((section) => ({
+            path: section,
+            title: 'Workspace settings | TeamTrace',
+            data: { section },
+            loadComponent: () =>
+              import('./features/intake/workspace-settings/workspace-settings').then(
+                (m) => m.WorkspaceSettings,
+              ),
+          })),
+        ],
       },
     ],
   },
   {
     path: 'app/workspaces',
     canActivate: [authGuard],
-    title: 'Workspace transcripts | TeamTrace',
-    loadComponent: () => import('./features/intake/intake-page').then((m) => m.IntakePage),
+    data: { production: true },
+    loadComponent: () => import('./layout/app-shell/app-shell').then((m) => m.AppShell),
+    children: [
+      {
+        path: '',
+        title: 'Workspaces | TeamTrace',
+        loadComponent: () =>
+          import('./features/intake/workspace-list/workspace-list').then((m) => m.WorkspaceList),
+      },
+    ],
   },
   {
     path: '',
@@ -239,7 +327,7 @@ export const routes: Routes = [
         queryParams: { notice: path.startsWith('signup') ? 'registration' : 'password' },
       }),
   })),
-  { path: 'account/notifications', pathMatch: 'full', redirectTo: 'demo/account/notifications' },
+  { path: 'account/notifications', pathMatch: 'full', redirectTo: 'account/profile' },
   {
     path: 'account',
     children: [

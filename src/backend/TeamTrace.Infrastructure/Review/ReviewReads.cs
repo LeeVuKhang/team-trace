@@ -19,6 +19,29 @@ public sealed class ReviewReads(TeamTraceDbContext db, IWorkspaceAuthorization a
         return new(member.Role.ToString(), archived is null && member.Role != MemberRole.Viewer,
             archived is null && member.Role is MemberRole.Owner or MemberRole.Manager, archived);
     }
+    public async Task<InboxPage> InboxAsync(Guid user, Guid workspace, int page, CancellationToken ct)
+    {
+        var access = await AccessAsync(user, workspace, ct);
+        if (page is < 0 or > 10000) throw new ReviewException(422, "InvalidPage");
+        if (access.ArchivedAt.HasValue) return new(0, [], false);
+
+        const int pageSize = 25;
+        var drafts = db.Outcomes.AsNoTracking().Where(o => o.WorkspaceId == workspace
+            && o.ReviewStatus == ReviewStatus.Draft && o.TranscriptRevisionId == db.Revisions
+                .Where(r => r.WorkspaceId == workspace && r.MeetingId == o.MeetingId)
+                .OrderByDescending(r => r.RevisionNo).Select(r => (Guid?)r.Id).FirstOrDefault());
+        var meetings = db.Meetings.AsNoTracking().Where(m => m.WorkspaceId == workspace && m.ArchivedAt == null
+            && drafts.Any(o => o.MeetingId == m.Id));
+        var total = await meetings.CountAsync(ct);
+        var rows = await meetings.OrderBy(m => m.HeldAt ?? m.CreatedAt).ThenBy(m => m.Id)
+            .Skip(page * pageSize).Take(pageSize + 1)
+            .Select(m => new InboxMeeting(m.Id, m.Title, m.HeldAt ?? m.CreatedAt,
+                drafts.Count(o => o.MeetingId == m.Id),
+                drafts.Where(o => o.MeetingId == m.Id).OrderBy(o => o.Id).Select(o => o.Id).First()))
+            .ToListAsync(ct);
+        return new(total, rows.Take(pageSize).ToArray(), rows.Count > pageSize);
+    }
+
     public async Task<ReviewPage<MemberView>> MembersAsync(Guid user, Guid workspace, string? search, string? cursor, CancellationToken ct)
     {
         await ReviewStore.AuthorizeAsync(authorization, user, workspace, false, ct);
@@ -27,7 +50,7 @@ public sealed class ReviewReads(TeamTraceDbContext db, IWorkspaceAuthorization a
             .Join(db.Users.Where(x => x.DisabledAt == null), m => m.UserId, u => u.Id, (m, u) => new { Member = m, User = u });
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var pattern = "%" + search.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";
+            var pattern = SearchPattern.ContainsLiteral(search);
             query = query.Where(x => (x.User.DisplayName != null && EF.Functions.ILike(x.User.DisplayName, pattern, "\\")) || x.User.Id.ToString() == search);
         }
         if (cursor is not null) { var id = CursorId(cursor); query = query.Where(x => x.Member.Id.CompareTo(id) > 0); }
@@ -43,6 +66,8 @@ public sealed class ReviewReads(TeamTraceDbContext db, IWorkspaceAuthorization a
         Limit(filter.Limit);
         if (filter.Status is not ("effective" or "superseded" or "all"))
             throw new ReviewException(422, "InvalidDecisionFilter");
+        if (filter.Search?.Length > 200) throw new ReviewException(422, "InvalidSearch");
+        var pattern = string.IsNullOrWhiteSpace(filter.Search) ? null : SearchPattern.ContainsLiteral(filter.Search);
         if (filter.MeetingId.HasValue && !await db.Meetings.AnyAsync(x => x.WorkspaceId == workspace && x.Id == filter.MeetingId, ct))
             throw new ReviewException(404, "MeetingUnavailable");
 
@@ -61,6 +86,7 @@ public sealed class ReviewReads(TeamTraceDbContext db, IWorkspaceAuthorization a
                     join meeting in db.Meetings on new { outcome.WorkspaceId, Id = outcome.MeetingId } equals new { meeting.WorkspaceId, meeting.Id }
                     orderby outcome.Id
                     let revision = db.OutcomeRevisions.Where(x => x.OutcomeId == outcome.Id).OrderByDescending(x => x.RevisionNo).First()
+                    where pattern == null || EF.Functions.ILike(revision.Title, pattern, "\\") || EF.Functions.ILike(meeting.Title, pattern, "\\")
                     let review = db.Activities.Where(x => x.WorkspaceId == workspace && x.OutcomeId == outcome.Id && x.Action == "OutcomeConfirmed").FirstOrDefault()
                     select new DecisionLedgerItem(outcome.Id, meeting.Id, meeting.Title, outcome.Version, outcome.TranscriptRevisionId,
                         outcome.TranscriptRevisionId != db.Revisions.Where(x => x.WorkspaceId == workspace && x.MeetingId == meeting.Id)
@@ -177,10 +203,13 @@ public sealed class ReviewReads(TeamTraceDbContext db, IWorkspaceAuthorization a
             .Select(x => new SegmentView(x.Id, x.TranscriptRevisionId, x.SequenceNo, x.SpeakerLabel, x.StartMs, x.EndMs, x.Content)).SingleOrDefaultAsync(ct) ?? throw new ReviewException(404, "SegmentUnavailable");
     }
     private IQueryable<ActivityEvent> Activities(Guid workspace, Guid? meeting) => db.Activities.AsNoTracking().Where(x => x.WorkspaceId == workspace && (meeting == null || x.MeetingId == meeting));
-    private IQueryable<ActivityView> ProjectActivities(IQueryable<ActivityEvent> query) => query.Select(x => new ActivityView(x.Id, x.WorkspaceId, x.MeetingId, x.ActorKind, x.ActorUserId, db.Users.Where(u => u.Id == x.ActorUserId).Select(u => u.DisplayName).FirstOrDefault(), x.ActorRole,
+    private IQueryable<ActivityView> ProjectActivities(IQueryable<ActivityEvent> query, bool includeMeetingTitle = false) => query.Select(x => new ActivityView(x.Id, x.WorkspaceId, x.MeetingId, x.ActorKind, x.ActorUserId, db.Users.Where(u => u.Id == x.ActorUserId).Select(u => u.DisplayName).FirstOrDefault(), x.ActorRole,
             x.Action, x.MemberId, x.TranscriptRevisionId, x.AnalysisRunId, x.OutcomeId, x.OutcomeRevisionId, x.Reason, x.CorrelationId, x.OccurredAt, x.TaskHandoffId, x.ConnectionId,
             x.Action == "OutcomeConfirmed" ? db.Outcomes.Where(o => o.WorkspaceId == x.WorkspaceId && o.Id == x.OutcomeId)
-                .Select(o => o.SupersedesOutcomeId).FirstOrDefault() : null));
+                .Select(o => o.SupersedesOutcomeId).FirstOrDefault() : null,
+            includeMeetingTitle && x.MeetingId != null
+                ? db.Meetings.Where(m => m.WorkspaceId == x.WorkspaceId && m.Id == x.MeetingId).Select(m => m.Title).FirstOrDefault()
+                : null));
     public async Task<ReviewPage<ActivityView>> ActivityAsync(Guid user, Guid workspace, Guid meeting, Guid? outcome, string? cursor, int limit, CancellationToken ct)
     {
         await Scope(user, workspace, meeting, ct); Limit(limit);
@@ -195,10 +224,21 @@ public sealed class ReviewReads(TeamTraceDbContext db, IWorkspaceAuthorization a
         var rows = await ProjectActivities(query.OrderByDescending(x => x.OccurredAt).ThenByDescending(x => x.Id).Take(limit + 1)).ToListAsync(ct);
         var last = rows.Take(limit).LastOrDefault(); return new(rows.Take(limit).ToArray(), rows.Count > limit && last is not null ? Encode($"{last.OccurredAt:O}|{last.Id}") : null);
     }
-    public async Task<IReadOnlyList<ActivityView>> LegacyActivityAsync(Guid user, Guid workspace, int page, CancellationToken ct)
+    public async Task<IReadOnlyList<ActivityView>> LegacyActivityAsync(Guid user, Guid workspace, int page, CancellationToken ct, string? category = null)
     {
         await ReviewStore.AuthorizeAsync(authorization, user, workspace, false, ct);
-        return await ProjectActivities(Activities(workspace, null).OrderByDescending(x => x.OccurredAt).ThenByDescending(x => x.Id).Skip(Math.Clamp(page, 0, 10000) * 50).Take(50)).ToListAsync(ct);
+        var events = Activities(workspace, null);
+        events = category switch
+        {
+            "integrations" => events.Where(x => x.TaskHandoffId != null || x.ConnectionId != null),
+            "review" => events.Where(x => x.TaskHandoffId == null && x.ConnectionId == null && x.OutcomeId != null),
+            "meetings" => events.Where(x => x.TaskHandoffId == null && x.ConnectionId == null && x.OutcomeId == null && x.MeetingId != null),
+            "workspace" => events.Where(x => x.TaskHandoffId == null && x.ConnectionId == null && x.OutcomeId == null && x.MeetingId == null),
+            null or "all" => events,
+            _ => throw new ReviewException(422, "InvalidActivityFilter")
+        };
+        return await ProjectActivities(events.OrderByDescending(x => x.OccurredAt).ThenByDescending(x => x.Id)
+            .Skip(Math.Clamp(page, 0, 10000) * 50).Take(50), includeMeetingTitle: true).ToListAsync(ct);
     }
     private static void Limit(int limit) { if (limit is < 1 or > 100) throw new ReviewException(422, "InvalidLimit"); }
     private static string Encode(string value) => Convert.ToBase64String(Encoding.UTF8.GetBytes(value));

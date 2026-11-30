@@ -1,4 +1,4 @@
-<div class="layout" [class.menu-open]="menuOpen()">
+<div class="layout" [class.menu-open]="menuOpen()" [class.directory-page]="production && !session">
   <aside
     #sidebar
     class="sidebar"
@@ -12,7 +12,9 @@
     <div class="sidebar-heading">
       <a
         class="brand"
-        [routerLink]="workspace.path('/home')"
+        [routerLink]="
+          session ? session.route() + '/home' : (sample?.path('/home') ?? directoryPath)
+        "
         aria-label="TeamTrace home"
         (click)="closeMenu()"
       >
@@ -39,24 +41,33 @@
         <app-icon name="close" />
       </button>
     </div>
-    <p class="workspace-label">Workspace</p>
-    <app-menu class="workspace-switcher" label="Switch workspace" [compact]="false">
-      <span menuTrigger class="workspace-trigger"
-        ><span class="workspace-monogram">{{
-          directory.active().name.slice(0, 2).toUpperCase()
-        }}</span
-        ><span class="workspace-text">{{ directory.active().name }}</span></span
-      >
-      @for (space of directory.workspaces(); track space.id) {
-        <a [routerLink]="directory.path('/home', space.id)" (click)="closeMenu()"
-          >{{ space.name }}
-          @if (space.id === directory.active().id) {
-            <app-icon name="check" />
-          }
-        </a>
-      }
-      <a routerLink="/workspaces" (click)="closeMenu()"><app-icon name="grid" />All workspaces</a>
-    </app-menu>
+    @if (directory; as demo) {
+      <p class="workspace-label">Workspace</p>
+      <app-menu class="workspace-switcher" label="Switch workspace" [compact]="false">
+        <span menuTrigger class="workspace-trigger"
+          ><span class="workspace-monogram">{{ demo.active().name.slice(0, 2).toUpperCase() }}</span
+          ><span class="workspace-text">{{ demo.active().name }}</span></span
+        >
+        @for (space of demo.workspaces(); track space.id) {
+          <a [routerLink]="demo.path('/home', space.id)" (click)="closeMenu()"
+            >{{ space.name }}
+            @if (space.id === demo.active().id) {
+              <app-icon name="check" />
+            }
+          </a>
+        }
+        <a routerLink="/workspaces" (click)="closeMenu()"><app-icon name="grid" />All workspaces</a>
+      </app-menu>
+    } @else if (session?.workspace(); as space) {
+      <p class="workspace-label">Workspace</p>
+      <a class="workspace-link" [routerLink]="directoryPath" (click)="closeMenu()">
+        <span class="workspace-monogram" aria-hidden="true">{{
+          space.name.slice(0, 2).toUpperCase()
+        }}</span>
+        <span class="workspace-text">{{ space.name }}</span>
+        <app-icon name="chevron" />
+      </a>
+    }
     <nav class="nav" aria-label="Main navigation">
       @for (item of navigation(); track item.path) {
         <a
@@ -77,26 +88,38 @@
       }
     </nav>
     <div class="sidebar-bottom">
-      <a
-        class="nav-link settings-link"
-        [routerLink]="directory.path('/settings/general')"
-        routerLinkActive="active"
-        ariaCurrentWhenActive="page"
-        (click)="closeMenu()"
-        ><app-icon name="settings" /><span>Workspace settings</span></a
-      >
-      <div class="sidebar-note">
-        <app-icon name="link" />
-        <p>From a conversation.<br />To a shared understanding.</p>
-      </div>
-      <a class="profile" routerLink="/demo/account/profile" (click)="closeMenu()"
-        ><span class="avatar">{{ directory.initials() }}</span>
-        <div>
-          <strong>{{ directory.profile().name }}</strong
-          ><small>Demo profile settings</small>
+      @if (session?.workspace() || directory) {
+        <a
+          class="nav-link settings-link"
+          [routerLink]="
+            session ? session.route() + '/settings' : directory?.path('/settings/general')
+          "
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          (click)="closeMenu()"
+        >
+          <app-icon name="settings" /><span>Workspace settings</span>
+        </a>
+      }
+      @if (directory) {
+        <div class="sidebar-note">
+          <app-icon name="link" />
+          <p>From a conversation.<br />To a shared understanding.</p>
         </div>
-        <app-icon name="chevron"
-      /></a>
+      }
+      <a
+        class="profile"
+        [attr.href]="production ? '/account/profile' : '/demo/account/profile'"
+        [attr.aria-haspopup]="production ? 'dialog' : null"
+        (click)="openProfile($event)"
+      >
+        <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+        <div>
+          <strong>{{ profileName() }}</strong
+          ><small>{{ production ? 'Account settings' : 'Demo profile settings' }}</small>
+        </div>
+        <app-icon name="chevron" />
+      </a>
     </div>
   </aside>
   <button
@@ -121,41 +144,78 @@
           <app-icon name="menu" />
         </button>
         <div class="breadcrumb">
-          <a routerLink="/workspaces">Workspace</a><span>/</span><b>{{ pageLabel() }}</b>
+          @if (!production || session) {
+            <a [routerLink]="directoryPath">Workspaces</a><span>/</span>
+          }
+          <b>{{ pageLabel() }}</b>
         </div>
       </div>
-      <nav class="utilities" aria-label="Utilities">
-        <span class="demo-note">Sample workspace</span>
-        <a
-          [routerLink]="directory.path('/search')"
-          aria-label="Search workspace"
-          title="Search workspace"
-          ><app-icon name="search"
-        /></a>
-        <a
-          class="notification-link"
-          [routerLink]="directory.path('/notifications')"
-          [attr.aria-label]="
-            'Notifications' +
-            (directory.unreadCount() ? ', ' + directory.unreadCount() + ' unread' : '')
-          "
-          title="Notifications"
-          ><app-icon name="bell" />
-          @if (directory.unreadCount()) {
-            <span class="notification-dot" aria-hidden="true"></span>
-          }
-        </a>
-        <a routerLink="/help" aria-label="Help" title="Help"><app-icon name="help" /></a>
-      </nav>
+      @if (directory; as demo) {
+        <nav class="utilities" aria-label="Utilities">
+          <span class="demo-note">Sample workspace</span>
+          <a
+            [routerLink]="demo.path('/search')"
+            aria-label="Search workspace"
+            title="Search workspace"
+            ><app-icon name="search"
+          /></a>
+          <a
+            class="notification-link"
+            [routerLink]="demo.path('/notifications')"
+            [attr.aria-label]="
+              'Notifications' + (demo.unreadCount() ? ', ' + demo.unreadCount() + ' unread' : '')
+            "
+            title="Notifications"
+            ><app-icon name="bell" />
+            @if (demo.unreadCount()) {
+              <span class="notification-dot" aria-hidden="true"></span>
+            }
+          </a>
+          <a routerLink="/help" aria-label="Help" title="Help"><app-icon name="help" /></a>
+        </nav>
+      }
     </header>
     <main class="main" id="main" tabindex="-1">
-      <app-feedback [message]="directory.storageNotice()" tone="error" />
-      <router-outlet />
-      <footer class="page-footer">
-        <span class="footer-message"
-          ><app-icon name="shield" />Your team decides. TeamTrace keeps the trace.</span
-        ><span>Clarity, together.</span>
-      </footer>
+      @if (directory; as demo) {
+        <app-feedback [message]="demo.storageNotice()" tone="error" />
+      }
+      @if (signedOut()) {
+        <app-empty-state
+          title="Sign in to continue"
+          description="Your session is no longer active."
+          icon="shield"
+        >
+          <a ttButton routerLink="/login" [queryParams]="{ returnUrl: signInReturn() }">Sign in</a>
+        </app-empty-state>
+      } @else if (session?.loading()) {
+        <p role="status">Loading workspace…</p>
+      } @else if (session?.error(); as message) {
+        <app-empty-state
+          title="Workspace unavailable"
+          [description]="message"
+          icon="grid"
+          appearance="panel"
+        >
+          <a ttButton="secondary" [routerLink]="directoryPath">All workspaces</a>
+          <button ttButton="quiet" type="button" (click)="session?.retry()">Try again</button>
+        </app-empty-state>
+      } @else {
+        <router-outlet />
+      }
+      @if (directory) {
+        <footer class="page-footer">
+          <span class="footer-message"
+            ><app-icon name="shield" />Your team decides. TeamTrace keeps the trace.</span
+          >
+          <span>Clarity, together.</span>
+        </footer>
+      }
     </main>
   </div>
 </div>
+
+@if (accountOpen()) {
+  <app-dialog title="Your account" placement="side" (closed)="closeAccount()">
+    <app-session-account-page [embedded]="true" />
+  </app-dialog>
+}

@@ -34,7 +34,7 @@ public interface IHandoffTargets
 public interface IHandoffStore
 {
     Task<IReadOnlyList<TargetView>> TargetsAsync(Guid user, Guid workspace, CancellationToken ct);
-    Task<HandoffPage<ConnectionView>> ConnectionsAsync(Guid user, Guid workspace, string? cursor, CancellationToken ct);
+    Task<HandoffPage<ConnectionView>> ConnectionsAsync(Guid user, Guid workspace, string? cursor, CancellationToken ct, string? provider = null, bool enabledOnly = false);
     Task<ConnectionView> CreateConnectionAsync(Guid user, Guid workspace, CreateConnection request, CancellationToken ct);
     Task<ConnectionView> UpdateConnectionAsync(Guid user, Guid workspace, Guid id, UpdateConnection request, CancellationToken ct);
     Task<HandoffView> RequestAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, RequestHandoff request, CancellationToken ct);

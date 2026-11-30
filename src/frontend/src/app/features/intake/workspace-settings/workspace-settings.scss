@@ -1,0 +1,33 @@
+.workspace-details {
+  margin: 0;
+}
+.workspace-details div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 8px;
+  padding-block: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.workspace-details div:last-child {
+  border-bottom: 0;
+}
+dt {
+  font-weight: 650;
+}
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.search-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.search-form app-form-field {
+  flex: 1 1 220px;
+}
+.tt-row {
+  padding-inline: 0;
+}

@@ -1,15 +1,23 @@
 # Persisted analysis and review UI (phase 2C)
 
-The real workflow starts at `/app/workspaces`: choose a workspace, create/select a meeting, import VTT, then **Open analysis and review**. Data comes from the cookie-authenticated APIs described in [analysis v1](../architecture/analysis-contract.md) and [review v1](../architecture/outcome-review-contract.md). Sample `/workspaces` and `/w/...` screens remain separate; no sample store, browser storage or inferred provider role supplies real meeting data or permissions.
+The real workflow starts at `/app/workspaces`. Open a workspace, create a meeting, add its WebVTT transcript, then open analysis and review. For an existing meeting, open **Transcript** from its analysis page to inspect or replace the source. Production uses the same shell and UI components as the sample. Its data and permissions come from the cookie-authenticated APIs described in [analysis v1](../architecture/analysis-contract.md) and [review v1](../architecture/outcome-review-contract.md). The sample remains available at `/workspaces` and `/w/...`.
 
 ## Routes and workflow
 
 | Route | Purpose |
 | --- | --- |
+| `/app/workspaces/:workspaceId/home` | Default workspace page with recent meetings, the next pending draft and its available Content evidence |
+| `/app/workspaces/:workspaceId/review` | Review inbox grouped by meeting, oldest meeting first. It links to a current draft and excludes archived meetings and earlier transcript revisions |
+| `/app/workspaces/:workspaceId/meetings` | Search meeting titles, switch between current and archived meetings, see whether a transcript has been added and create a meeting with write access |
 | `/app/workspaces/:workspaceId/meetings/:meetingId` | Source/meeting context, analysis history/default selection, manual proposals and meeting history |
+| `.../meetings/:meetingId/transcript` | Current transcript with timed segments, WebVTT upload and replacement, revision browsing, and meeting archive |
+| `.../meetings/:meetingId/transcript?revision=:revisionId` | Read a fixed transcript revision from History or an outcome's source link, including after reload/sign-in |
 | `.../runs/:runId` | One fixed run/source, status, server-filtered results and paging |
 | `.../outcomes/:outcomeId` | Current stored snapshot, correction, exact Confirm/Reject and history |
 | `.../outcomes/:outcomeId?revision=:revisionId` | Exact read-only historical snapshot, retained across reload/sign-in |
+| `.../decisions` and `.../history` under the workspace | Search confirmed decisions, filter by status, and browse workspace activity by day and event type with links to related records |
+| `.../settings/general`, `.../settings/members` | Workspace details and active member search |
+| `.../integrations`, `.../integrations/jira-cloud` | Workspace integration catalog and Jira setup for one default project. The previous `.../settings/integrations` URL opens the catalog. |
 
 The default selects the newest Succeeded run for the current source, checking further run pages if needed; otherwise it selects the newest received current-source run. Run links keep a fixed ID in the URL. **Show analyses from all source revisions** exposes older history explicitly. Results never merge runs. Manual proposals are listed separately for the current source; older manual snapshots remain reachable through meeting history/deep links.
 
@@ -21,7 +29,7 @@ Filters go to the server with the run selector: kind/status/member, assigned/una
 
 ## Evidence and human review
 
-Each outcome shows kind/status/origin, fixed run/source, exact revision, contents, real owner/date and raw suggestions. Evidence opens the exact segment ID in the exact source; segment 201+ does not depend on the first 200-line HTTP page. Transcript/model text is interpolated as plain text, never unsanitized HTML.
+The outcome title, statement, and revision appear next to the transcript evidence on desktop. Reviewed decisions show their effective or superseded state and any earlier or replacement decision links. The evidence panel opens the exact segment ID in the exact source. After selecting an excerpt, its transcript link opens the matching revision and paginated segment, highlights it and moves keyboard focus to it. Segment 201+ does not depend on the first 200-line HTTP page. Transcript and model text are rendered as plain text.
 
 **Edit draft** supports title/body, active member selection, nullable date, raw suggestions, Content/Owner/DueDate evidence and required reason. Member search/paging reads active users from the workspace; it does not guess from a speaker label or silently stop at 50 members. Existing inactive owner references remain visible until explicitly changed. Evidence selection persists across source pages. Summary/Decision forms clear task-only fields. Human responsibility/date choices are explained by reason, without invented evidence.
 
@@ -33,7 +41,7 @@ Confirmed/Rejected records are read-only. Their review actor/time/role comes fro
 
 ## Access, errors and state lifetime
 
-Guards recheck the real session. The frontend return URL allowlist accepts only exact internal GUID meeting/run/outcome routes and the optional GUID revision query; it rejects external/protocol-relative, encoded, traversal, whitespace/control and extra-query targets. Backend login retains its same-origin protection and additionally rejects encoded/traversal paths. Synthetic tests check the round trip; actual provider consent and production TLS remain separate verification.
+Guards recheck the real session. The frontend return URL allowlist accepts the account and workspace routes above with GUID identifiers and the exact optional decision meeting or outcome revision query. It rejects external/protocol-relative, encoded, traversal, whitespace/control and extra-query targets. Backend login retains its same-origin protection and additionally rejects encoded/traversal paths. Synthetic tests check the round trip. Actual provider consent and production TLS are separate verification steps.
 
 `ReviewContext` belongs to the routed shell. It clears prior records before switching scope, and clears/cancels sensitive state on sign-out, session/access loss, unavailable session or destroy. Focus/visibility rechecks session and access/source/archive state, temporarily disabling mutations while access is being checked. 401/403/404 stop actions and clear old content; 409 preserves local edit text for comparison; service/network failures display bounded retry states. ProblemDetails **codes**, not title parsing, drive new error messages. No draft/transcript/auth payload is stored in localStorage/sessionStorage. Unsaved text is local to the current view and does not survive hard reload.
 
@@ -70,7 +78,7 @@ dotnet run --project scripts/ReviewBrowserHarness --configuration Release --no-b
 node scripts/verify-review-ui.cjs
 ```
 
-The helper needs Playwright 1.56.1 (`NODE_PATH` may point to a tool installation) and Chromium (`CHROME_BIN` optional, system Chromium preferred). It uses a test-only HTTP bridge at port 18899; no production API test-auth/model/control routes are added. Each run creates/drops only its uniquely named fixture DB through the dedicated test role, and uses unique RabbitMQ topology. The bridge holds a synthetic OIDC cookie session server-side; it is not proof of a real browser's provider consent/Secure-cookie/TLS deployment. The **production worker** dispatches and processes real PostgreSQL/RabbitMQ work through the test-only deterministic model adapter.
+The helper needs Playwright 1.56.1 (`NODE_PATH` may point to a tool installation) and Chromium (`CHROME_BIN` optional, system Chromium preferred). The test-only HTTP bridge defaults to localhost port 18899. To use a different port, set `REVIEW_BROWSER_PORT` for the harness and point `REVIEW_BROWSER_ORIGIN` at that localhost origin for the helper. Each run uses a uniquely named fixture DB and RabbitMQ topology. The bridge uses a synthetic OIDC session and the **production worker** processes work through the deterministic test model adapter.
 
 CI job `review-browser` builds production frontend/harness, provisions PostgreSQL 16/RabbitMQ 4.1, installs pinned Playwright Chromium and runs the same helper. It retains synthetic screenshots/failure HTML and harness logs as `review-browser-evidence`. Local artifacts default to `/tmp/teamtrace-review-ui`; override `REVIEW_BROWSER_ARTIFACTS` when exporting them.
 
