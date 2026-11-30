@@ -22,6 +22,7 @@ import { Dialog } from '../../../shared/ui/dialog/dialog';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { Feedback } from '../../../shared/ui/feedback/feedback';
 import { FormField } from '../../../shared/ui/form-field/form-field';
+import { Loading } from '../../../shared/ui/loading/loading';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
 import { StatusTag } from '../../../shared/ui/status-tag/status-tag';
 import {
@@ -45,6 +46,7 @@ import {
     EmptyState,
     Feedback,
     FormField,
+    Loading,
     PageHeader,
     StatusTag,
   ],
@@ -146,8 +148,27 @@ export class MeetingSource {
     this.uploading.set(true);
   }
 
+  protected readonly dragging = signal(false);
+  protected dragOver(event: DragEvent): void {
+    if (this.busy()) return;
+    event.preventDefault();
+    this.dragging.set(true);
+  }
+  protected drop(event: DragEvent, input: HTMLInputElement): void {
+    event.preventDefault();
+    this.dragging.set(false);
+    const files = event.dataTransfer?.files;
+    if (this.busy() || !files?.length) return;
+    input.files = files;
+    this.pick(files.item(0));
+  }
+  protected fileSize(bytes: number): string {
+    return bytes < 1024 ? bytes + ' B' : (bytes / 1024).toFixed(1) + ' KB';
+  }
   protected choose(event: Event): void {
-    const file = (event.target as HTMLInputElement).files?.item(0) ?? null;
+    this.pick((event.target as HTMLInputElement).files?.item(0) ?? null);
+  }
+  private pick(file: File | null): void {
     const valid =
       !file ||
       (file.size > 0 && file.size <= 2 * 1024 * 1024 && file.name.toLowerCase().endsWith('.vtt'));

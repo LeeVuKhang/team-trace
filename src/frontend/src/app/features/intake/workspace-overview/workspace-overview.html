@@ -2,11 +2,19 @@
   [eyebrow]="inbox ? (space.workspace()?.name ?? '') : 'Workspace'"
   [title]="inbox ? 'Review inbox' : (space.workspace()?.name ?? 'Home')"
   [description]="
-    inbox ? 'Meetings with drafts on their current transcript, oldest meeting first.' : ''
+    inbox
+      ? 'Meetings with drafts on their current transcript, oldest meeting first.'
+      : 'Pick up the next review or add a new meeting transcript.'
   "
-/>
+>
+  @if (canAddMeeting()) {
+    <a ttButton [routerLink]="[space.route(), 'meetings']" [queryParams]="{ create: 1 }"
+      ><app-icon name="plus" /> Create meeting</a
+    >
+  }
+</app-page-header>
 @if (queue.isLoading()) {
-  <p role="status">Loading drafts…</p>
+  <app-loading label="Loading drafts…" [rows]="inbox ? 3 : 0" />
 } @else if (queue.error()) {
   <app-feedback tone="error" [message]="errorText(queue.error())" />
   <button ttButton="secondary" (click)="queue.reload()">Try again</button>
@@ -82,6 +90,31 @@
         }
       </section>
     }
+  } @else if (firstRun()) {
+    <section class="getting-started" aria-labelledby="start-heading">
+      <span class="section-label"><app-icon name="checkCircle" /> Getting started</span>
+      <h2 id="start-heading">Turn your first meeting into reviewed next steps</h2>
+      <ol class="steps">
+        @for (step of steps; track step.title; let i = $index) {
+          <li>
+            <span class="step-icon" aria-hidden="true"><app-icon [name]="step.icon" /></span>
+            <span
+              ><strong>{{ i + 1 }}. {{ step.title }}</strong
+              ><small>{{ step.text }}</small></span
+            >
+          </li>
+        }
+      </ol>
+      <div class="tt-actions">
+        @if (canAddMeeting()) {
+          <a ttButton [routerLink]="[space.route(), 'meetings']" [queryParams]="{ create: 1 }"
+            ><app-icon name="plus" /> Create your first meeting</a
+          >
+        } @else {
+          <p class="hint">Ask a workspace editor to add the first meeting.</p>
+        }
+      </div>
+    </section>
   } @else {
     <app-empty-state
       appearance="panel"
@@ -97,11 +130,16 @@
           ? 'Meeting records and decisions are available to read.'
           : page()
             ? 'Return to the previous page to continue.'
-            : 'Drafts from current meeting transcripts appear here when they need review.'
+            : 'You are all caught up. New drafts appear here after a transcript is analysed.'
       "
       icon="checkCircle"
     >
       <a ttButton="secondary" [routerLink]="[space.route(), 'meetings']">Browse meetings</a>
+      @if (canAddMeeting() && !page()) {
+        <a ttButton="quiet" [routerLink]="[space.route(), 'meetings']" [queryParams]="{ create: 1 }"
+          ><app-icon name="plus" /> Create meeting</a
+        >
+      }
     </app-empty-state>
   }
   @if (inbox && (page() || data.hasMore)) {
@@ -123,7 +161,7 @@
       <a [routerLink]="[space.route(), 'meetings']">All meetings</a>
     </header>
     @if (recent.isLoading()) {
-      <p role="status">Loading meetings…</p>
+      <div class="tt-panel"><app-loading label="Loading meetings…" [rows]="3" /></div>
     } @else if (recent.error()) {
       <app-feedback tone="error" [message]="errorText(recent.error())" />
       <button ttButton="secondary" (click)="recent.reload()">Retry meetings</button>
@@ -134,15 +172,22 @@
             <a class="record" [routerLink]="[space.route(), 'meetings', item.id]">
               <app-icon name="meeting" /><span
                 ><strong>{{ item.title }}</strong
-                ><small
-                  >{{ item.heldAt || item.createdAt | date: 'mediumDate' }} ·
-                  {{ item.hasTranscript ? 'Transcript added' : 'Needs transcript' }}</small
-                ></span
-              ><app-icon name="chevron" />
+                ><small>{{ item.heldAt || item.createdAt | date: 'mediumDate' }}</small></span
+              ><app-status-tag
+                [label]="item.hasTranscript ? 'Transcript added' : 'Needs transcript'"
+                [tone]="item.hasTranscript ? 'confirmed' : 'draft'"
+              /><app-icon name="chevron" />
             </a>
           </li>
         } @empty {
-          <li class="list-heading">No current meetings.</li>
+          <li class="list-heading empty-recent">
+            No meetings yet.
+            @if (canAddMeeting()) {
+              <a [routerLink]="[space.route(), 'meetings']" [queryParams]="{ create: 1 }"
+                >Create one</a
+              >
+            }
+          </li>
         }
       </ul>
     }

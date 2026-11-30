@@ -2,7 +2,7 @@
   ><app-icon name="back" /> Meetings</a
 >
 @if (meetingData.isLoading()) {
-  <p role="status">Loading transcript…</p>
+  <app-loading label="Loading transcript…" [rows]="4" />
 }
 @if (meetingData.error()) {
   <app-page-header eyebrow="" title="Transcript" />
@@ -58,7 +58,7 @@
       <details class="revision-picker">
         <summary>Transcript revisions</summary>
         @if (olderRevisions.isLoading()) {
-          <p role="status">Loading revisions…</p>
+          <app-loading label="Loading revisions…" />
         }
         @if (olderRevisions.error()) {
           <app-feedback tone="error" [message]="errorText(olderRevisions.error())" />
@@ -108,7 +108,7 @@
       </details>
 
       @if (content.isLoading()) {
-        <p class="panel-inset" role="status">Loading transcript revision…</p>
+        <app-loading label="Loading transcript revision…" [rows]="4" />
       }
       @if (content.error()) {
         <div class="panel-inset">
@@ -175,12 +175,18 @@
       title="No transcript yet"
       [description]="
         canUpload()
-          ? 'Upload a WebVTT file to start analysis.'
+          ? 'Upload the WebVTT (.vtt) file exported from your meeting tool. TeamTrace then drafts the summary, decisions and tasks for your review.'
           : 'The transcript appears here when it is added to the meeting.'
       "
       icon="upload"
       appearance="panel"
-    />
+    >
+      @if (canUpload()) {
+        <button ttButton type="button" (click)="openUpload()">
+          <app-icon name="upload" /> Upload transcript
+        </button>
+      }
+    </app-empty-state>
   }
   @if (!data.meeting.archivedAt && space.access()?.canReview) {
     <details class="meeting-actions">
@@ -210,19 +216,37 @@
         hint="WebVTT file up to 2 MiB."
         [error]="fileError()"
       >
-        <input
-          id="transcript-file"
-          type="file"
-          accept=".vtt"
-          class="tt-input"
-          required
-          [disabled]="busy()"
-          [attr.aria-invalid]="fileError() ? 'true' : null"
-          [attr.aria-describedby]="
-            fileError() ? 'transcript-file-hint transcript-file-error' : 'transcript-file-hint'
-          "
-          (change)="choose($event)"
-        />
+        <div
+          class="drop-zone"
+          [class.dragging]="dragging()"
+          [class.has-file]="file()"
+          (dragover)="dragOver($event)"
+          (dragleave)="dragging.set(false)"
+          (drop)="drop($event, fileInput)"
+        >
+          <app-icon name="upload" />
+          <p class="drop-copy">
+            @if (file(); as chosen) {
+              <strong>{{ chosen.name }}</strong> · {{ fileSize(chosen.size) }}
+            } @else {
+              Drag a <strong>.vtt</strong> file here, or choose one below.
+            }
+          </p>
+          <input
+            #fileInput
+            id="transcript-file"
+            type="file"
+            accept=".vtt"
+            class="tt-input"
+            required
+            [disabled]="busy()"
+            [attr.aria-invalid]="fileError() ? 'true' : null"
+            [attr.aria-describedby]="
+              fileError() ? 'transcript-file-hint transcript-file-error' : 'transcript-file-hint'
+            "
+            (change)="choose($event)"
+          />
+        </div>
       </app-form-field>
       @if (replacing) {
         <app-form-field fieldId="transcript-reason" label="Reason for replacing the transcript">

@@ -86,7 +86,10 @@ async function fixtureReady() {
       .getByRole("link", { name: "Review integration", exact: true })
       .click();
     await page.waitForURL(/\/workspaces\/[^/]+\/home$/);
-    await page.getByRole("heading", { name: "No meetings awaiting review" }).waitFor();
+    await page
+      .getByRole("heading", { name: "No meetings awaiting review" })
+      .or(page.getByRole("heading", { name: "Turn your first meeting into reviewed next steps" }))
+      .waitFor();
     await page.getByRole("link", { name: "Review inbox", exact: true }).click();
     await page.getByRole("heading", { name: "Review inbox", exact: true }).waitFor();
     await page.getByRole("link", { name: "Meetings", exact: true }).click();

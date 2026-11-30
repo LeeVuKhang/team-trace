@@ -28,9 +28,10 @@
     />
   </app-list-toolbar>
   @if (meetings.isLoading()) {
-    <p class="tt-collection-message" role="status">
-      {{ search().trim() ? 'Searching meetings…' : 'Loading meetings…' }}
-    </p>
+    <app-loading
+      [label]="search().trim() ? 'Searching meetings…' : 'Loading meetings…'"
+      [rows]="search().trim() ? 0 : 4"
+    />
   } @else if (meetings.error()) {
     <div class="tt-collection-message">
       <app-feedback tone="error" [message]="readError()" />
@@ -95,10 +96,16 @@
                   : state() === 'archived'
                     ? 'Archived meetings are collected here.'
                     : space.access()?.canWrite
-                      ? 'Create a meeting to add its transcript and start review.'
+                      ? 'Create a meeting, upload its transcript and TeamTrace drafts the decisions and tasks for review.'
                       : 'Meetings appear here when someone adds them to the workspace.'
               "
-            />
+            >
+              @if (!page() && state() === 'active' && space.access()?.canWrite) {
+                <button ttButton type="button" (click)="createDialog()">
+                  <app-icon name="plus" /> Create your first meeting
+                </button>
+              }
+            </app-empty-state>
           }
         </li>
       }
@@ -130,13 +137,20 @@
   <app-dialog title="Create meeting" (closed)="!saving() && creating.set(false)">
     <form class="tt-form" (ngSubmit)="create()">
       <app-feedback [message]="error()" tone="error" [focusOnShow]="true" />
-      <app-form-field fieldId="meeting-title" label="Meeting title">
+      <app-form-field
+        fieldId="meeting-title"
+        label="Meeting title"
+        hint="Next you will upload the meeting's VTT transcript."
+      >
         <input
           class="tt-input"
           id="meeting-title"
           name="title"
           required
           maxlength="300"
+          placeholder="e.g. Sprint planning – week 48"
+          aria-describedby="meeting-title-hint"
+          autofocus
           [(ngModel)]="title"
           [disabled]="saving()"
         />

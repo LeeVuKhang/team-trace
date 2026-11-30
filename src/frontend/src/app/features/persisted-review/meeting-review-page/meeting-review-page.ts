@@ -4,7 +4,9 @@ import { Icon } from '../../../shared/icon/icon';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
 import { StatusTag } from '../../../shared/ui/status-tag/status-tag';
-import { Component, DestroyRef, inject, signal, effect, untracked } from '@angular/core';
+import { Loading } from '../../../shared/ui/loading/loading';
+import { ProgressStep, ProgressSteps } from '../../../shared/ui/progress-steps/progress-steps';
+import { Component, DestroyRef, computed, inject, signal, effect, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -54,6 +56,8 @@ import { MemberPicker } from '../member-picker/member-picker';
     EmptyState,
     PageHeader,
     StatusTag,
+    Loading,
+    ProgressSteps,
     NgTemplateOutlet,
   ],
   templateUrl: './meeting-review-page.html',
@@ -82,6 +86,17 @@ export class MeetingReviewPage {
   readonly loading = signal(false);
   readonly outputsLoading = signal(false);
   readonly pending = signal<RunRequest | null>(null);
+  /** Workflow position shown under the title; review/hand-off are guidance, not authorization. */
+  readonly progress = computed<ProgressStep[]>(() => {
+    const hasSource = this.context.sources().length > 0;
+    const analysed = this.run()?.status === 'Succeeded';
+    return [
+      { label: 'Transcript', state: hasSource ? 'done' : 'current' },
+      { label: 'Analysis', state: analysed ? 'done' : hasSource ? 'current' : 'upcoming' },
+      { label: 'Review drafts', state: analysed ? 'current' : 'upcoming' },
+      { label: 'Confirm and hand off', state: 'upcoming' },
+    ];
+  });
   readonly manualDraft = signal<DraftContent>(emptyDraft());
   readonly manualSource = signal<string | null>(null);
   readonly manualKind = signal<Kind>('Task');

@@ -188,7 +188,7 @@
           <a ttButton routerLink="/login" [queryParams]="{ returnUrl: signInReturn() }">Sign in</a>
         </app-empty-state>
       } @else if (session?.loading()) {
-        <p role="status">Loading workspace…</p>
+        <app-loading label="Loading workspace…" [rows]="3" />
       } @else if (session?.error(); as message) {
         <app-empty-state
           title="Workspace unavailable"
