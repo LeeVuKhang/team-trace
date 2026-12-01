@@ -65,7 +65,7 @@ public sealed class AnalysisStore(TeamTraceDbContext db, IWorkspaceAuthorization
     {
         await Authorize(user, workspace, false, ct);
         var row = await db.AnalysisRuns.AsNoTracking().SingleOrDefaultAsync(x => x.WorkspaceId == workspace && x.MeetingId == meeting && x.Id == run, ct) ?? throw new AnalysisException(404, "RunUnavailable");
-        return await View(row, ct);
+        return await View(row, ct, includeProgress: true);
     }
     public async Task<RunPage> ListAsync(Guid user, Guid workspace, Guid meeting, Guid? source, string? cursor, int limit, CancellationToken ct)
     {
@@ -87,9 +87,29 @@ public sealed class AnalysisStore(TeamTraceDbContext db, IWorkspaceAuthorization
     }
     private static ModelReference Model(AnalysisRun run) => JsonSerializer.Deserialize<ModelReference>(run.ModelConfiguration, AnalysisContract.Json)!;
     private Task<Guid?> CurrentSource(Guid meeting, CancellationToken ct) => db.Revisions.Where(x => x.MeetingId == meeting).OrderByDescending(x => x.RevisionNo).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
-    private async Task<RunView> View(AnalysisRun run, CancellationToken ct) => new(run.Id, run.TranscriptRevisionId, run.Status.ToString(), run.Version,
+    private async Task<RunView> View(AnalysisRun run, CancellationToken ct, bool includeProgress = false) => new(run.Id, run.TranscriptRevisionId, run.Status.ToString(), run.Version,
         await CurrentSource(run.MeetingId, ct) != run.TranscriptRevisionId, run.RequestedAt, run.CompletedAt, run.AttemptCount, run.NextAttemptAt,
-        run.SummaryCount, run.TaskCount, run.DecisionCount, run.ErrorCode, Model(run));
+        run.SummaryCount, run.TaskCount, run.DecisionCount, run.ErrorCode, Model(run),
+        includeProgress && run.TotalChunks.HasValue ? await ProgressAsync(run, ct) : null);
+
+    private async Task<RunProgress> ProgressAsync(AnalysisRun run, CancellationToken ct)
+    {
+        var chunks = db.Set<AnalysisCheckpoint>().AsNoTracking().Where(x => x.RunId == run.Id && x.Stage == "extract");
+        var count = await chunks.CountAsync(ct);
+        if (run.Status == AnalysisStatus.Succeeded) return new(count, run.TotalChunks!.Value, []);
+        var recent = await chunks.Where(x => x.Number <= count).OrderByDescending(x => x.Number).Take(3).Select(x => x.Output).ToListAsync(ct);
+        var preview = new List<AnalysisPreviewItem>();
+        foreach (var raw in recent)
+        {
+            using var document = JsonDocument.Parse(raw);
+            foreach (var item in document.RootElement.GetProperty("outcomes").EnumerateArray())
+            {
+                preview.Add(new(item.GetProperty("kind").GetString()!, item.GetProperty("title").GetString()!, item.GetProperty("body").GetString()!));
+                if (preview.Count == 5) return new(count, run.TotalChunks!.Value, preview);
+            }
+        }
+        return new(count, run.TotalChunks!.Value, preview);
+    }
     private Task<int> LockWorkspace(Guid id, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM workspace WHERE id = {id} FOR UPDATE", ct);
     private Task<Meeting?> LockMeeting(Guid workspace, Guid id, CancellationToken ct) => db.Meetings.FromSqlInterpolated($"SELECT * FROM meeting WHERE workspace_id = {workspace} AND id = {id} FOR UPDATE").SingleOrDefaultAsync(ct);
     private Task<AnalysisRun?> LockRun(Guid id, CancellationToken ct) => db.AnalysisRuns.FromSqlInterpolated($"SELECT * FROM analysis_run WHERE id = {id} FOR UPDATE").SingleOrDefaultAsync(ct);
@@ -136,10 +156,13 @@ public sealed class AnalysisStore(TeamTraceDbContext db, IWorkspaceAuthorization
         var run = await LockRun(envelope.RunId, ct);
         if (run is null || run.WorkspaceId != envelope.WorkspaceId || run.TranscriptRevisionId != envelope.SourceId || !await db.Outbox.AnyAsync(x => x.Id == envelope.MessageId && x.AnalysisRunId == run.Id, ct)) throw new ModelException("InvalidEnvelope");
         // Early/duplicate deliveries can be acknowledged: their pending outbox or recovery scan is durable.
-        if (!run.CanClaim(Now)) return null;
-        var token = run.Claim(Now, Lease);
+        var now = Now;
+        if (!run.CanClaim(now)) return null;
+        var token = run.Claim(now, Lease);
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
-        return new(run.Id, token, Model(run));
+        var readyAt = run.AttemptCount == 1 ? run.RequestedAt : run.NextAttemptAt;
+        return new(run.Id, token, Model(run), run.AttemptCount,
+            (now - readyAt).TotalMilliseconds, (now - run.RequestedAt).TotalMilliseconds);
     }
     public async Task<AnalysisInput> LoadInputAsync(RunClaim claim, CancellationToken ct)
     {
@@ -149,6 +172,57 @@ public sealed class AnalysisStore(TeamTraceDbContext db, IWorkspaceAuthorization
             .OrderBy(x => x.SequenceNo).Select(x => new AnalysisSegment(x.Id, x.SequenceNo, x.SpeakerLabel, x.StartMs, x.EndMs, x.Content)).ToListAsync(ct);
         return new(meeting.HeldAt, meeting.TimeZone, segments);
     }
+    public async Task PlanChunksAsync(RunClaim claim, int total, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var run = await LockRun(claim.RunId, ct);
+        var now = Now;
+        if (run is null || !run.Owns(claim.Token, now)) throw new ModelException("AnalysisLeaseLost", true);
+        if (run.TotalChunks.HasValue && run.TotalChunks != total) throw new ModelException("AnalysisInputChanged");
+        run.PlanChunks(claim.Token, now, total);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
+    public async Task<CheckpointHit?> ReadCheckpointAsync(RunClaim claim, string stage, int number, string inputHash, CancellationToken ct)
+    {
+        var row = await db.Set<AnalysisCheckpoint>().AsNoTracking().SingleOrDefaultAsync(
+            x => x.RunId == claim.RunId && x.Stage == stage && x.Number == number, ct);
+        if (row is not null)
+        {
+            if (row.InputHash != inputHash) throw new ModelException("AnalysisInputChanged");
+            return new(row.Output, true);
+        }
+        if (stage != "extract") return null;
+
+        // A deliberate new run can resume extraction from a failed run of the same source and configuration.
+        var output = await (from saved in db.Set<AnalysisCheckpoint>().AsNoTracking()
+                            join previous in db.AnalysisRuns.AsNoTracking() on saved.RunId equals previous.Id
+                            join current in db.AnalysisRuns.AsNoTracking() on previous.TranscriptRevisionId equals current.TranscriptRevisionId
+                            where current.Id == claim.RunId && previous.WorkspaceId == current.WorkspaceId
+                                && previous.Status == AnalysisStatus.Failed && saved.Stage == stage && saved.InputHash == inputHash
+                            orderby previous.CompletedAt descending
+                            select saved.Output).FirstOrDefaultAsync(ct);
+        return output is null ? null : new(output, false);
+    }
+
+    public async Task SaveCheckpointAsync(RunClaim claim, string stage, int number, string inputHash, string output, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var run = await LockRun(claim.RunId, ct);
+        if (run is null || !run.Owns(claim.Token, Now)) throw new ModelException("AnalysisLeaseLost", true);
+        db.Set<AnalysisCheckpoint>().Add(new AnalysisCheckpoint
+        {
+            RunId = run.Id,
+            Stage = stage,
+            Number = number,
+            InputHash = inputHash,
+            Output = output
+        });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
     public async Task<bool> RenewAsync(RunClaim claim, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);

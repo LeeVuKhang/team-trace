@@ -34,13 +34,14 @@ try
         throw new ArgumentException("Evaluation endpoint must be an explicitly configured loopback HTTP Ollama origin.");
     var options = new AnalysisOptions
     {
-        ContextWindow = Setting("Analysis__ContextWindow", 32768),
+        ContextWindow = Setting("Analysis__ContextWindow", 12288),
         MaxInputBytes = Setting("Analysis__MaxInputBytes", 16000),
         MaxResponseBytes = Setting("Analysis__MaxResponseBytes", 8000),
+        MaxOutputTokens = Setting("Analysis__MaxOutputTokens", 2048),
         TimeoutSeconds = Setting("Analysis__TimeoutSeconds", 90)
     };
     if (options.MaxInputBytes <= 0 || options.MaxResponseBytes <= 0 || options.TimeoutSeconds <= 0
-        || (long)options.MaxInputBytes + options.MaxResponseBytes > options.ContextWindow) throw new ArgumentException("Invalid generation limits.");
+        || options.MaxOutputTokens <= 0 || (long)options.MaxOutputTokens + AnalysisContract.ChatTemplateReserveTokens >= options.ContextWindow) throw new ArgumentException("Invalid generation limits.");
     using var handler = new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false };
     using var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
     var adapter = new OllamaAnalysisAdapter(client, Options.Create(new OllamaOptions { BaseUrl = url, Model = modelName }), Options.Create(options));

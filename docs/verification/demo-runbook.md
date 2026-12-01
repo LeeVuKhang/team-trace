@@ -55,7 +55,7 @@ docker exec teamtrace-phase5-postgres psql -U postgres -d postgres -At -c "SELEC
 ./scripts/verify-backup-restore.ps1 -Container teamtrace-phase5-postgres -SourceDatabase review_browser_REPLACE_WITH_THIS_RUN_32_HEX
 ```
 
-The script accepts only the dedicated test container (or an explicit CI service container ID) and a browser fixture DB. It dumps inside the disposable container, restores to a freshly generated `acceptance_restore_*` database, compares row counts and sorted whole-row checksums for all 15 tables plus migration history, then reads confirmed revision/evidence/source/history joins. It checks the source was unchanged during the dump and removes only its own generated restore database and dump. It never writes raw backup content into the repository. This SQL read smoke verifies restoration; it does not claim production disaster recovery, encryption, RPO/RTO or browser login after a restore.
+The script accepts only the dedicated test container (or an explicit CI service container ID) and a browser fixture DB. It dumps inside the disposable container, restores to a freshly generated `acceptance_restore_*` database, compares row counts and sorted whole-row checksums for all 16 tables plus migration history, then reads confirmed revision/evidence/source/history joins. It checks the source was unchanged during the dump and removes only its own generated restore database and dump. It never writes raw backup content into the repository. This SQL read smoke verifies restoration; it does not claim production disaster recovery, encryption, RPO/RTO or browser login after a restore.
 
 After inspecting evidence, close the harness gracefully so it disposes hosts and removes its unique fixture DB:
 

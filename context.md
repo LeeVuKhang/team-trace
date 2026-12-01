@@ -87,6 +87,8 @@ The [phase plans/status](docs/implementation/README.md) explain dependencies and
 
 The following dated descriptions and test counts record earlier work; later implementation status above takes precedence. In particular, their statements about missing persistence/membership and an undefined permission matrix are historical, not instructions to recreate or redesign the merged intake slice.
 
+Long transcript analysis adds sequential extraction and reconciliation, persisted checkpoints, and upload-triggered jobs with progress and an unreconciled preview. The draft/evidence and human review boundaries still apply. See the [analysis contract](docs/architecture/analysis-contract.md) and [operations runbook](docs/architecture/analysis-development.md).
+
 Snapshot: 2026-09-28. The layered .NET 8 scaffold has API and worker hosts. Angular 22 provides the landing page, Microsoft/Google sign-in, a workspace directory, and lazy routes under `/w/:workspaceId` for Home, meetings, transcript preview, evidence review, confirmed outcomes, handoff, and history.
 
 The approved UI extension adds workspace details, sample membership/invitations, Jira/Teams configuration previews, personal profile/preferences/security status, in-app sample notifications, workspace search, and help. Shared presentation components provide consistent forms, feedback, lists, menus, dialogs, and actions. Workspace management and these supporting pages are UI proposals, not additional mandatory requirements inferred from the source document. Role labels still do not establish a permission matrix.

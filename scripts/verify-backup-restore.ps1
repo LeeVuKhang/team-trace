@@ -15,7 +15,7 @@ function Invoke-TestDocker([string[]]$DockerArguments) {
 function Read-Signature([string]$Database) {
     $tables = @('app_user','external_identity','workspace','workspace_member','meeting',
         'transcript_revision','transcript_segment','activity_event','analysis_run','outcome',
-        'outcome_revision','outcome_evidence','outbox_message','integration_connection','task_handoff','__EFMigrationsHistory')
+        'outcome_revision','outcome_evidence','analysis_checkpoint','outbox_message','integration_connection','task_handoff','__EFMigrationsHistory')
     foreach ($table in $tables) {
         $sql = 'SELECT ''{0}'', count(*), md5(coalesce(string_agg(md5(row_to_json(t)::text), '''' ORDER BY row_to_json(t)::text), '''')) FROM "{0}" t' -f $table
         Invoke-TestDocker @('exec',$Container,'psql','-X','-v','ON_ERROR_STOP=1','-U','postgres','-d',$Database,'-At','-c',$sql)
@@ -42,7 +42,7 @@ WHERE o.review_status='Confirmed';
     $smoke = Invoke-TestDocker @('exec',$Container,'psql','-X','-v','ON_ERROR_STOP=1','-U','postgres','-d',$restoreDatabase,'-At','-c',$sql)
     if ([int]$smoke -lt 1) { throw 'Restored fixture has no readable confirmed revision/evidence/source/history chain.' }
     $restored
-    "PASS: all 15 business tables and migration history match; confirmed source/evidence/history read smoke returned $smoke rows. Dump remained inside disposable test container."
+    "PASS: all 16 business tables and migration history match; confirmed source/evidence/history read smoke returned $smoke rows. Dump remained inside disposable test container."
 }
 finally {
     if ($created) { Invoke-TestDocker @('exec',$Container,'dropdb','-U','postgres','--force',$restoreDatabase) | Out-Null }

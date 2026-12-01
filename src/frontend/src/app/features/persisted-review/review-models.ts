@@ -107,6 +107,11 @@ export interface Run {
   taskCount: number | null;
   decisionCount: number | null;
   errorCode: string | null;
+  progress?: {
+    completedChunks: number;
+    totalChunks: number;
+    unreconciledPreview: { kind: string; title: string; body: string }[];
+  } | null;
 }
 export interface RunRequest {
   transcriptRevisionId: string;
