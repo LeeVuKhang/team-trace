@@ -29,6 +29,16 @@ internal static class AnalysisMapping
         run.HasIndex(x => x.LeaseUntil).HasFilter("status = 'Running'");
         run.HasOne<TranscriptRevision>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MeetingId, x.TranscriptRevisionId }).HasPrincipalKey(x => new { x.WorkspaceId, x.MeetingId, x.Id });
         run.HasOne<AppUser>().WithMany().HasForeignKey(x => x.RequestedByUserId);
+        var checkpoint = m.Entity<AnalysisCheckpoint>();
+        checkpoint.ToTable("analysis_checkpoint", t => t.HasCheckConstraint("analysis_checkpoint_stage",
+            "stage IN ('extract', 'reconcile') AND number > 0"));
+        checkpoint.HasIndex(x => new { x.Stage, x.InputHash });
+        checkpoint.HasKey(x => new { x.RunId, x.Stage, x.Number });
+        checkpoint.Property(x => x.Stage).HasMaxLength(16);
+        checkpoint.Property(x => x.InputHash).HasMaxLength(64);
+        checkpoint.Property(x => x.Output).HasColumnType("text");
+        checkpoint.HasOne<AnalysisRun>().WithMany().HasForeignKey(x => x.RunId);
+
         m.Entity<TranscriptSegment>().HasAlternateKey(x => new { x.WorkspaceId, x.MeetingId, x.TranscriptRevisionId, x.Id });
         var outcome = m.Entity<Outcome>();
         outcome.ToTable("outcome", t =>

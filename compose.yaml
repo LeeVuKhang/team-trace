@@ -53,9 +53,13 @@ services:
       Ollama__BaseUrl: http://ollama:11434
       Ollama__Model: ${OLLAMA_MODEL:-}
       Analysis__Provider: ${ANALYSIS_PROVIDER:-ollama}
-      Analysis__ContextWindow: ${ANALYSIS_CONTEXT_WINDOW:-32768}
+      Analysis__ContextWindow: ${ANALYSIS_CONTEXT_WINDOW:-12288}
       Analysis__MaxInputBytes: ${ANALYSIS_MAX_INPUT_BYTES:-16000}
       Analysis__MaxResponseBytes: ${ANALYSIS_MAX_RESPONSE_BYTES:-8000}
+      Analysis__MaxOutputTokens: ${ANALYSIS_MAX_OUTPUT_TOKENS:-2048}
+      Analysis__MapParallelism: ${ANALYSIS_MAP_PARALLELISM:-1}
+      Analysis__Think: ${ANALYSIS_THINK:-}
+      Analysis__EnableLongTranscripts: ${ANALYSIS_ENABLE_LONG_TRANSCRIPTS:-true}
       Analysis__TimeoutSeconds: ${ANALYSIS_TIMEOUT_SECONDS:-90}
       Analysis__MaxAttempts: ${ANALYSIS_MAX_ATTEMPTS:-3}
       Analysis__RetrySeconds: ${ANALYSIS_RETRY_SECONDS:-10}
@@ -94,9 +98,13 @@ services:
       Ollama__BaseUrl: http://ollama:11434
       Ollama__Model: ${OLLAMA_MODEL:-}
       Analysis__Provider: ${ANALYSIS_PROVIDER:-ollama}
-      Analysis__ContextWindow: ${ANALYSIS_CONTEXT_WINDOW:-32768}
+      Analysis__ContextWindow: ${ANALYSIS_CONTEXT_WINDOW:-12288}
       Analysis__MaxInputBytes: ${ANALYSIS_MAX_INPUT_BYTES:-16000}
       Analysis__MaxResponseBytes: ${ANALYSIS_MAX_RESPONSE_BYTES:-8000}
+      Analysis__MaxOutputTokens: ${ANALYSIS_MAX_OUTPUT_TOKENS:-2048}
+      Analysis__MapParallelism: ${ANALYSIS_MAP_PARALLELISM:-1}
+      Analysis__Think: ${ANALYSIS_THINK:-}
+      Analysis__EnableLongTranscripts: ${ANALYSIS_ENABLE_LONG_TRANSCRIPTS:-true}
       Analysis__TimeoutSeconds: ${ANALYSIS_TIMEOUT_SECONDS:-90}
       Analysis__MaxAttempts: ${ANALYSIS_MAX_ATTEMPTS:-3}
       Analysis__RetrySeconds: ${ANALYSIS_RETRY_SECONDS:-10}

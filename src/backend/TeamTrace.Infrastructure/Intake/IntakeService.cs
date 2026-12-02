@@ -155,7 +155,7 @@ public sealed class IntakeService(TeamTraceDbContext db, IConfiguration config, 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
-    public async Task<object> ImportAsync(Guid user, Guid workspace, Guid meeting, int version, string source, string? reason, CancellationToken ct)
+    public async Task<TranscriptImportResult> ImportAsync(Guid user, Guid workspace, Guid meeting, int version, string source, string? reason, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await Lock(workspace, ct);
@@ -173,7 +173,7 @@ public sealed class IntakeService(TeamTraceDbContext db, IConfiguration config, 
         Event(user, workspace, number == 1 ? "TranscriptImported" : "TranscriptRevised", meeting, revision.Id, reason: reason);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return new { revision.Id, revision.RevisionNo, MeetingVersion = row.Version };
+        return new(revision.Id, revision.RevisionNo, row.Version);
     }
 }
 

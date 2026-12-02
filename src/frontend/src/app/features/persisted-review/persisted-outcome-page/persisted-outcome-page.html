@@ -90,9 +90,15 @@
                   <summary>Unverified suggestions</summary>
                   @if (snap.proposedOwnerText) {
                     <p>Owner · {{ snap.proposedOwnerText }}</p>
+                    @if (snap.normalizedHints?.owner; as member) {
+                      <p>Workspace match · {{ member.displayName }}</p>
+                    }
                   }
                   @if (snap.proposedDueText) {
                     <p>Due date · {{ snap.proposedDueText }}</p>
+                    @if (snap.normalizedHints?.dueDate; as date) {
+                      <p>Calendar date · {{ date }}</p>
+                    }
                   }
                 </details>
               }

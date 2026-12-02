@@ -46,6 +46,7 @@ export interface DraftContent {
   evidence: Evidence[];
 }
 export interface Snapshot extends DraftContent {
+  normalizedHints?: { owner: Member | null; dueDate: string | null } | null;
   id: string;
   revisionNo: number;
   transcriptRevisionId: string;
@@ -107,6 +108,11 @@ export interface Run {
   taskCount: number | null;
   decisionCount: number | null;
   errorCode: string | null;
+  progress?: {
+    completedChunks: number;
+    totalChunks: number;
+    unreconciledPreview: { kind: string; title: string; body: string }[];
+  } | null;
 }
 export interface RunRequest {
   transcriptRevisionId: string;

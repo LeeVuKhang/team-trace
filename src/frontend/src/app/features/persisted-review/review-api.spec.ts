@@ -82,7 +82,7 @@ describe('persisted review HTTP boundary', () => {
     },
   );
 });
-describe('analysis request identity and bounded polling', () => {
+describe('analysis request identity and polling', () => {
   it('retains exact request input/key across ambiguous retries, then creates a new deliberate key', () => {
     const pending = new PendingAnalysis();
     const first = pending.begin('source-a', 3);
@@ -105,7 +105,7 @@ describe('analysis request identity and bounded polling', () => {
     });
     expect(calls).toBe(3);
   });
-  it('stops after the check limit and cancels on route/visibility teardown', () => {
+  it('keeps polling long runs and cancels on route or visibility teardown', () => {
     const scheduler = new TestScheduler((a, b) => expect(a).toEqual(b));
     let bounded = 0,
       cancelled = 0;
@@ -113,7 +113,9 @@ describe('analysis request identity and bounded polling', () => {
       pollRun(() => {
         bounded++;
         return of({ status: 'Running' } as Run);
-      }, 1).subscribe();
+      }, 1)
+        .pipe(takeUntil(hot('230000ms x')))
+        .subscribe();
       const run = { status: 'Queued' } as Run;
       expectObservable(
         pollRun(() => {
@@ -122,7 +124,7 @@ describe('analysis request identity and bounded polling', () => {
         }, 1).pipe(takeUntil(hot('--x'))),
       ).toBe('aa|', { a: run });
     });
-    expect(bounded).toBe(20);
+    expect(bounded).toBeGreaterThan(20);
     expect(cancelled).toBe(2);
   });
 });

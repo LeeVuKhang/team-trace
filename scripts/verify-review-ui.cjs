@@ -158,6 +158,7 @@ async function fixtureReady() {
           `00:00.000 --> 00:01.000\n<v Speaker>Segment ${i + 1}: check fixtures &lt;img src=x onerror=window.__fixtureInjection=true&gt;\n\n`,
       ).join("");
     await page.getByRole("button", { name: "Add transcript", exact: true }).click();
+    await control({ model: "unconfigured" });
     await page.getByLabel("VTT file").setInputFiles({
       name: "synthetic.vtt",
       mimeType: "text/vtt",
@@ -168,6 +169,8 @@ async function fixtureReady() {
       .click();
     const transcriptSegments = page.getByRole("list", { name: "Transcript segments" });
     await transcriptSegments.getByText(/Segment 1: check fixtures/).waitFor();
+    await page.getByText("Analysis could not start.", { exact: false }).waitFor();
+    await control({ model: "valid" });
     await page.goto(meetingsUrl);
     const meetingSearch = page.getByRole("searchbox", { name: "Search meetings" });
     await meetingSearch.fill("%");
@@ -812,14 +815,37 @@ async function fixtureReady() {
       mimeType: "text/vtt",
       buffer: Buffer.from(`WEBVTT\n\n00:00.000 --> 00:02.000\n${content}\n`),
     });
-    await upload("original.vtt", "Original transcript");
+    await control({ model: "chunked" });
+    const padding = Array.from({ length: 80 }, (_, i) =>
+      `\n\n00:00.000 --> 00:02.000\nCue ${i + 2}: This is synthetic context for transcript chunk browser verification.`
+    ).join("");
+    await upload("original.vtt", "Original transcript" + padding);
     await page.getByRole("button", { name: "Save transcript revision", exact: true }).click();
+    await page.waitForURL(/\/runs\/[0-9a-f-]+$/);
+    const chunkProgress = page.getByRole("progressbar", { name: "Transcript chunks processed" });
+    await page.getByText(/Processed 1 of \d+ chunks/).waitFor();
+    assert.equal(await chunkProgress.getAttribute("value"), "1");
+    assert.ok(Number(await chunkProgress.getAttribute("max")) > 1);
+    await page.getByText("Unreconciled preview", { exact: true }).click();
+    await page.getByText("Synthetic chunk evidence", { exact: true }).waitFor();
+    assert.equal(await page.getByRole("link", { name: "Synthetic chunk evidence" }).count(), 0);
+    await page.setViewportSize({ width: 375, height: 812 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.screenshot({ path: `${artifacts}/analysis-progress-375.png` });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.screenshot({ path: `${artifacts}/analysis-progress-1440.png` });
+    await control({ model: "valid" });
+    await page.getByRole("link", { name: "Reconciled chunks", exact: true }).waitFor();
+    assert.equal(await page.getByText("Unreconciled preview", { exact: true }).count(), 0);
+    await page.getByRole("link", { name: "Transcript", exact: true }).first().click();
     await page.getByRole("button", { name: "Replace transcript", exact: true }).click();
     await upload("replacement.vtt", "Updated transcript");
     const replace = page.getByRole("dialog", { name: "Replace transcript" }).getByRole("button", { name: "Replace transcript", exact: true });
     assert.equal(await replace.isEnabled(), false);
     await page.getByLabel("Reason for replacing the transcript").fill("Correct the meeting record");
     await replace.click();
+    await page.waitForURL(/\/runs\/[0-9a-f-]+$/);
+    await page.getByRole("link", { name: "Transcript", exact: true }).first().click();
     await transcriptSegments.getByText("Updated transcript", { exact: true }).waitFor();
     await page.getByText("Transcript revisions", { exact: true }).click();
     await page.getByRole("button", { name: "Revision 1", exact: true }).click();
@@ -861,7 +887,7 @@ async function fixtureReady() {
     );
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: production UI, synthetic OIDC/model/Jira with real API/PostgreSQL/RabbitMQ/analysis and handoff workers; exact handoff preview; Failed/retry; Unknown/reconcile/reload; three deliberate creates without duplicate delivery; lost-response requestKey retry; segment 201; member page 2; two-tab conflict; exact confirmation/rejection/history/reload; manual draft; Decision Ledger filters/replacement conflict/reload/evidence/history/Viewer; 503/Failed/empty; role/source changes; archive/isolation/logout; safe text; keyboard focus; 320/768/1440px.",
+      "PASS: production UI, synthetic OIDC/model/Jira with real API/PostgreSQL/RabbitMQ/analysis and handoff workers; exact handoff preview; Failed/retry; Unknown/reconcile/reload; three deliberate creates without duplicate delivery; lost-response requestKey retry; upload job, chunk progress and unreconciled preview; segment 201; member page 2; two-tab conflict; exact confirmation/rejection/history/reload; manual draft; Decision Ledger filters/replacement conflict/reload/evidence/history/Viewer; 503/Failed/empty; role/source changes; archive/isolation/logout; safe text; keyboard focus; 320/768/1440px.",
     );
   } catch (e) {
     for (const [index, failedPage] of context.pages().entries()) {

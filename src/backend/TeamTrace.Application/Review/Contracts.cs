@@ -21,9 +21,10 @@ public sealed record EvidenceKey(Guid SegmentId, EvidencePurpose Purpose);
 public sealed record MemberView(Guid Id, Guid UserId, string? DisplayName, string Status, bool UserActive);
 public sealed record EvidenceView(Guid SegmentId, string Purpose, int SequenceNo, string? SpeakerLabel, long StartMs, long EndMs, string Content);
 public sealed record SegmentView(Guid Id, Guid TranscriptRevisionId, int SequenceNo, string? SpeakerLabel, long StartMs, long EndMs, string Content);
+public sealed record NormalizedDraftHints(MemberView? Owner, DateOnly? DueDate);
 public sealed record RevisionView(Guid Id, int RevisionNo, Guid TranscriptRevisionId, string Title, string Body,
     string? ProposedOwnerText, string? ProposedDueText, Guid? OwnerMemberId, MemberView? Owner, DateOnly? DueDate,
-    Guid? ActorUserId, DateTimeOffset CreatedAt, IReadOnlyList<EvidenceView> Evidence);
+    Guid? ActorUserId, DateTimeOffset CreatedAt, IReadOnlyList<EvidenceView> Evidence, NormalizedDraftHints? NormalizedHints = null);
 public sealed record ReviewActions(bool Correct, bool Confirm, bool Reject);
 public sealed record OutcomeView(Guid Id, Guid WorkspaceId, Guid MeetingId, Guid TranscriptRevisionId, Guid? AnalysisRunId,
     string Origin, string Kind, string ReviewStatus, int Version, bool IsOutdated, RevisionView LatestRevision,

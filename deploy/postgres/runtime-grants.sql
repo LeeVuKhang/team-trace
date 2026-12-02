@@ -6,7 +6,7 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM :"runtime_role";
 GRANT USAGE ON SCHEMA public TO :"runtime_role";
 GRANT SELECT, INSERT ON
-    transcript_revision, transcript_segment, outcome_revision, outcome_evidence, activity_event
+    transcript_revision, transcript_segment, outcome_revision, outcome_evidence, activity_event, analysis_checkpoint
     TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON
     app_user, external_identity, workspace, workspace_member, meeting,

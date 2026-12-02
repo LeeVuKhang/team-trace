@@ -1,16 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import {
-  Observable,
-  EMPTY,
-  defer,
-  expand,
-  switchMap,
-  take,
-  throwError,
-  timeout,
-  timer,
-} from 'rxjs';
+import { Observable, EMPTY, defer, expand, switchMap, throwError, timeout, timer } from 'rxjs';
 import { API_ORIGIN } from '../../core/auth/auth';
 import { CsrfResponse } from '../../core/auth/auth-models';
 import { Run, RunRequest } from './review-models';
@@ -60,7 +50,6 @@ export function pollRun(read: () => Observable<Run>, delay = 1000): Observable<R
         ? EMPTY
         : timer(Math.min(10000, delay * 2 ** attempt)).pipe(switchMap(read)),
     ),
-    take(20),
   );
 }
 // A network retry reuses this immutable request, including the originally viewed source/version.

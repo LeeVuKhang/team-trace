@@ -29,7 +29,7 @@ public static class AnalysisContract
         Return only the requested JSON object with schemaVersion as the string "1". Keep all outcomes as proposals for human review.
         """;
     public static JsonSerializerOptions Json { get; } = CreateJson();
-    private static readonly JsonSerializerOptions StructuredInputJson = new(Json)
+    internal static readonly JsonSerializerOptions StructuredInputJson = new(Json)
     {
         Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
     };
@@ -54,13 +54,23 @@ public static class AnalysisContract
         JsonSerializer.Serialize(input, promptVersion == StructuredPromptVersion ? StructuredInputJson : Json);
     public static void CheckInput(ModelReference model, AnalysisInput input)
     {
-        // Conservative byte budget: reserve response + prompt space, at least one token per UTF-8 byte.
-        var bytes = Encoding.UTF8.GetByteCount(SerializeInput(input, model.PromptVersion))
-            + Encoding.UTF8.GetByteCount(GetSystemPrompt(model.PromptVersion));
-        if (bytes > model.MaxInputBytes || bytes + model.MaxResponseBytes > model.ContextWindow)
+        if (!FitsInput(model, GetSystemPrompt(model.PromptVersion), SerializeInput(input, model.PromptVersion)))
             throw new ModelException("InputTooLargeForModel");
     }
-    public static ModelOutput Validate(string json, ModelReference model, AnalysisInput input)
+
+    public const int ChatTemplateReserveTokens = 512;
+
+    public static bool FitsInput(ModelReference model, string prompt, string payload)
+    {
+        var bytes = (long)Encoding.UTF8.GetByteCount(prompt) + Encoding.UTF8.GetByteCount(payload);
+        // UTF-8 bytes give a conservative estimate for byte-based tokenizers. Allow for chat framing.
+        var estimatedPromptTokens = bytes + (model.MaxOutputTokens.HasValue ? ChatTemplateReserveTokens : 0);
+        return bytes <= model.MaxInputBytes &&
+            estimatedPromptTokens + (model.MaxOutputTokens ?? model.MaxResponseBytes) <= model.ContextWindow;
+    }
+    public static ModelOutput Validate(string json, ModelReference model, AnalysisInput input) => Validate(json, model, input, Json);
+
+    internal static ModelOutput Validate(string json, ModelReference model, AnalysisInput input, JsonSerializerOptions options)
     {
         if (Encoding.UTF8.GetByteCount(json) > model.MaxResponseBytes) throw new ModelException("ResponseTooLarge");
         ModelOutput output;
@@ -75,27 +85,27 @@ public static class AnalysisContract
                 if (outcome.GetProperty("kind").GetString() is not ("Summary" or "Task" or "Decision")) throw new JsonException();
                 CheckObject(outcome.GetProperty("evidence"), ["contentSegmentIds", "ownerSegmentIds", "dueDateSegmentIds"]);
             }
-            output = JsonSerializer.Deserialize<ModelOutput>(json, Json) ?? throw new JsonException();
+            output = JsonSerializer.Deserialize<ModelOutput>(json, options) ?? throw new JsonException();
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException)
-        { throw new ModelException("InvalidModelOutput"); }
-        if (output.SchemaVersion != "1" || output.Outcomes is null || output.Outcomes.Length > MaxOutcomes) throw new ModelException("InvalidModelOutput");
+        { throw new ModelException("InvalidModelOutput", diagnostic: "JsonShape"); }
+        if (output.SchemaVersion != "1" || output.Outcomes is null || output.Outcomes.Length > MaxOutcomes) throw new ModelException("InvalidModelOutput", diagnostic: "SchemaOrOutcomeCount");
         var ids = input.Segments.Select(s => s.Id).ToHashSet();
         foreach (var item in output.Outcomes)
         {
             if (item is null || !Enum.IsDefined(item.Kind) || !Text(item.Title, MaxTitle) || !Text(item.Body, MaxBody)
                 || item.ProposedOwnerText?.Length > MaxSuggestion || item.ProposedDueText?.Length > MaxSuggestion
-                || item.Evidence is null) throw new ModelException("InvalidModelOutput");
+                || item.Evidence is null) throw new ModelException("InvalidModelOutput", diagnostic: "OutcomeFields");
             var evidence = item.Evidence;
             if (!Evidence(evidence.ContentSegmentIds, ids, true) || !Evidence(evidence.OwnerSegmentIds, ids, false) || !Evidence(evidence.DueDateSegmentIds, ids, false)) throw new ModelException("InvalidEvidence");
-            if (item.Kind != OutcomeKind.Task && (item.ProposedOwnerText is not null || item.ProposedDueText is not null || evidence.OwnerSegmentIds.Length > 0 || evidence.DueDateSegmentIds.Length > 0)) throw new ModelException("InvalidModelOutput");
+            if (item.Kind != OutcomeKind.Task && (item.ProposedOwnerText is not null || item.ProposedDueText is not null || evidence.OwnerSegmentIds.Length > 0 || evidence.DueDateSegmentIds.Length > 0)) throw new ModelException("InvalidModelOutput", diagnostic: "NonTaskAssignment");
             if ((evidence.OwnerSegmentIds.Length > 0 && string.IsNullOrWhiteSpace(item.ProposedOwnerText)) || (evidence.DueDateSegmentIds.Length > 0 && string.IsNullOrWhiteSpace(item.ProposedDueText))) throw new ModelException("InvalidEvidence");
         }
         return output;
     }
     private static bool Text(string? value, int max) => !string.IsNullOrWhiteSpace(value) && value.Length <= max;
     private static bool Evidence(Guid[]? values, HashSet<Guid> ids, bool required) => values is not null && values.Length <= MaxEvidence && (!required || values.Length > 0) && values.All(ids.Contains) && values.Distinct().Count() == values.Length;
-    private static void CheckObject(JsonElement element, string[] fields)
+    internal static void CheckObject(JsonElement element, string[] fields)
     {
         if (element.ValueKind != JsonValueKind.Object) throw new JsonException();
         var names = element.EnumerateObject().Select(x => x.Name).ToArray();

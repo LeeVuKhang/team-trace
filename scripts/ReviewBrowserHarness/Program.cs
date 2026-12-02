@@ -175,11 +175,39 @@ namespace TeamTrace.BrowserReviewFixtures
         }
         public Task<DestinationResult> ReconcileAsync(HandoffClaim claim, string? candidateKey, CancellationToken ct) => Task.FromResult(new DestinationResult(HandoffStatus.Succeeded, ExternalId: "10001", ExternalUrl: claim.Connection.BaseUrl + "/browse/TEST-1"));
     }
-    public sealed class BrowserModel : IAnalysisModelAdapter
+    public sealed class BrowserModel : ILongTranscriptAdapter
     {
         public string Provider => "browser-synthetic";
-        public string Mode { get; set; } = "valid";
-        public Task<ModelReference> ResolveAsync(CancellationToken ct) => Mode == "unconfigured" ? throw new ModelException("ConfigurationUnavailable") : Task.FromResult(new ModelReference(Provider, "browser-fixture-v1", "synthetic", 200000, 16000, 262144, 10));
+        private volatile string mode = "valid";
+        public string Mode { get => mode; set => mode = value; }
+        public Task<ModelReference> ResolveAsync(CancellationToken ct) => Mode == "unconfigured" ? throw new ModelException("ConfigurationUnavailable") : Task.FromResult(Mode == "chunked"
+            ? new ModelReference(Provider, "browser-fixture-v1", "synthetic", 6500, 8000, 12288, 30,
+                AnalysisContract.StructuredPromptVersion, MaxOutputTokens: 2048, LongTranscriptVersion: LongTranscriptAnalysis.LegacyVersion)
+            : new ModelReference(Provider, "browser-fixture-v1", "synthetic", 200000, 16000, 262144, 10));
+
+        public async Task<string> GenerateAsync(ModelReference model, string stage, string prompt, string payload,
+            IReadOnlyCollection<string> evidenceIds, CancellationToken ct)
+        {
+            using var request = JsonDocument.Parse(payload);
+            var root = request.RootElement;
+            var extracting = stage == "extract";
+            if (extracting && root.GetProperty("contextThroughSequenceNo").ValueKind != JsonValueKind.Null)
+                while (Mode == "chunked") await Task.Delay(50, ct);
+            if (!extracting && root.GetProperty("priorDrafts").GetArrayLength() > 0)
+                return """{"schemaVersion":"1","changes":[]}""";
+            var outcome = new
+            {
+                kind = "Summary",
+                title = extracting ? "Synthetic chunk evidence" : "Reconciled chunks",
+                body = "Synthetic transcript summary for browser QA.",
+                proposedOwnerText = (string?)null,
+                proposedDueText = (string?)null,
+                evidence = new { contentSegmentIds = new[] { evidenceIds.Last() }, ownerSegmentIds = Array.Empty<string>(), dueDateSegmentIds = Array.Empty<string>() }
+            };
+            return extracting
+                ? JsonSerializer.Serialize(new { schemaVersion = "1", outcomes = new[] { outcome } })
+                : JsonSerializer.Serialize(new { schemaVersion = "1", changes = new[] { new { draftId = (string?)null, sourceSegmentIds = new[] { evidenceIds.Last() }, outcome } } });
+        }
         public Task<string> AnalyzeAsync(ModelReference model, AnalysisInput input, CancellationToken ct)
         {
             if (Mode == "failed") return Task.FromResult("invalid JSON");
