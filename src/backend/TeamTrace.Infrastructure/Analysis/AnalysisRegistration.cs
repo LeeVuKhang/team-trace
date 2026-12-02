@@ -16,7 +16,7 @@ public static class AnalysisRegistration
             .Validate(o => o.MaxAttempts is >= 1 and <= 10 && o.RetrySeconds is >= 1 and <= 3600 && o.PollMilliseconds is >= 10 and <= 60000
                 && o.HeartbeatSeconds >= 1 && o.LeaseSeconds > 2 * o.HeartbeatSeconds && o.TimeoutSeconds is >= 1 and <= 3600
                 && o.MaxInputBytes is >= 1 and <= 2097152 && o.MaxResponseBytes is >= 1 and <= 1048576 && o.MaxOutputTokens is >= 1 and <= 1048576
-                && o.ContextWindow > o.MaxOutputTokens + AnalysisContract.ChatTemplateReserveTokens,
+                && o.MapParallelism is >= 1 and <= 4 && o.ContextWindow > o.MaxOutputTokens + AnalysisContract.ChatTemplateReserveTokens,
                 "Invalid analysis limits, retries or lease configuration.").ValidateOnStart();
         services.AddScoped<IAnalysisStore, AnalysisStore>();
         services.AddScoped<IAnalysisService, AnalysisService>();

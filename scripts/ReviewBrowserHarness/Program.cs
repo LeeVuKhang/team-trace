@@ -182,7 +182,7 @@ namespace TeamTrace.BrowserReviewFixtures
         public string Mode { get => mode; set => mode = value; }
         public Task<ModelReference> ResolveAsync(CancellationToken ct) => Mode == "unconfigured" ? throw new ModelException("ConfigurationUnavailable") : Task.FromResult(Mode == "chunked"
             ? new ModelReference(Provider, "browser-fixture-v1", "synthetic", 6500, 8000, 12288, 30,
-                AnalysisContract.StructuredPromptVersion, MaxOutputTokens: 2048, LongTranscriptVersion: LongTranscriptAnalysis.Version)
+                AnalysisContract.StructuredPromptVersion, MaxOutputTokens: 2048, LongTranscriptVersion: LongTranscriptAnalysis.LegacyVersion)
             : new ModelReference(Provider, "browser-fixture-v1", "synthetic", 200000, 16000, 262144, 10));
 
         public async Task<string> GenerateAsync(ModelReference model, string stage, string prompt, string payload,

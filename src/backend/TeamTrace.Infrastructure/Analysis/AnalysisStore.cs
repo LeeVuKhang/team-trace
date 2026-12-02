@@ -97,7 +97,7 @@ public sealed class AnalysisStore(TeamTraceDbContext db, IWorkspaceAuthorization
         var chunks = db.Set<AnalysisCheckpoint>().AsNoTracking().Where(x => x.RunId == run.Id && x.Stage == "extract");
         var count = await chunks.CountAsync(ct);
         if (run.Status == AnalysisStatus.Succeeded) return new(count, run.TotalChunks!.Value, []);
-        var recent = await chunks.Where(x => x.Number <= count).OrderByDescending(x => x.Number).Take(3).Select(x => x.Output).ToListAsync(ct);
+        var recent = await chunks.OrderByDescending(x => x.Number).Take(3).Select(x => x.Output).ToListAsync(ct);
         var preview = new List<AnalysisPreviewItem>();
         foreach (var raw in recent)
         {

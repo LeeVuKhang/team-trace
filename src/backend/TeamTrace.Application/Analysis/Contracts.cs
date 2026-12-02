@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using TeamTrace.Domain.Analysis;
 using TeamTrace.Domain.Outcomes;
 
@@ -16,7 +17,9 @@ public sealed class ModelException(string code, bool transient = false, string? 
 }
 // Captured once per run. Configuration changes only affect new requests.
 public sealed record ModelReference(string Provider, string Model, string? Digest, int MaxInputBytes,
-    int MaxResponseBytes, int ContextWindow, int TimeoutSeconds, string PromptVersion = "1", string SchemaVersion = "1", int? MaxOutputTokens = null, int? LongTranscriptVersion = null);
+    int MaxResponseBytes, int ContextWindow, int TimeoutSeconds, string PromptVersion = "1", string SchemaVersion = "1", int? MaxOutputTokens = null, int? LongTranscriptVersion = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MapParallelism = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Think = null);
 public sealed record AnalysisSegment(Guid Id, int SequenceNo, string? SpeakerLabel, long StartMs, long EndMs, string Content);
 public sealed record AnalysisInput(DateTimeOffset? HeldAt, string TimeZone, IReadOnlyList<AnalysisSegment> Segments);
 public sealed record ProposedEvidence(Guid[] ContentSegmentIds, Guid[] OwnerSegmentIds, Guid[] DueDateSegmentIds);

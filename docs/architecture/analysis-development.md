@@ -17,7 +17,9 @@ Start PostgreSQL and RabbitMQ with `docker compose up -d postgres rabbitmq`. The
 | `Analysis__MaxInputBytes` / `ANALYSIS_MAX_INPUT_BYTES` | 16000 | Conservative whole-input UTF-8 budget, including prompt |
 | `Analysis__MaxResponseBytes` / `ANALYSIS_MAX_RESPONSE_BYTES` | 8000 | Hard limit on output UTF-8 bytes |
 | `Analysis__MaxOutputTokens` / `ANALYSIS_MAX_OUTPUT_TOKENS` | 2048 | Generation token budget reserved within context |
-| `Analysis__EnableLongTranscripts` / `ANALYSIS_ENABLE_LONG_TRANSCRIPTS` | true | Enable sequential processing for new Ollama runs that exceed the single-call budget |
+| `Analysis__EnableLongTranscripts` / `ANALYSIS_ENABLE_LONG_TRANSCRIPTS` | true | Enable the long-transcript pipeline for new Ollama runs that exceed the single-call budget |
+| `Analysis__MapParallelism` / `ANALYSIS_MAP_PARALLELISM` | 1 | Maximum concurrent extraction calls per run. Match available Ollama slots and GPU memory. |
+| `Analysis__Think` / `ANALYSIS_THINK` | unset | Optional Ollama thinking override. Set false for a thinking-capable model after verifying the extract and summary contracts. |
 | `Analysis__TimeoutSeconds` / `ANALYSIS_TIMEOUT_SECONDS` | 90 | Inference deadline per model call, saved on run |
 | `Analysis__MaxAttempts` / `ANALYSIS_MAX_ATTEMPTS` | 3 | Total model attempts, not retries after the first |
 | `Analysis__RetrySeconds` / `ANALYSIS_RETRY_SECONDS` | 10 | Exponential retry base; broker dispatch retries use this delay |
@@ -29,7 +31,7 @@ Start PostgreSQL and RabbitMQ with `docker compose up -d postgres rabbitmq`. The
 | `RabbitMq__Exchange`, `Queue` | `teamtrace.analysis`, `teamtrace.analysis.requests` | Durable direct exchange/queue |
 | `RabbitMq__DeadLetterExchange`, `DeadLetterQueue` | `teamtrace.analysis.dead`, `teamtrace.analysis.quarantine` | Durable fanout DLX and quarantine queue |
 
-Limits are technical defaults, not a quality/performance SLA. The worker checks each request against the input byte and context budgets. Setting EnableLongTranscripts=false disables chunking for newly requested runs. Apply AddAnalysisCheckpoints and AddAnalysisProgress, then reapply deploy/postgres/runtime-grants.sql before starting upgraded workers. Keep upgraded workers until runs that have captured the new pipeline version finish. With a replacement adapter, register its `IAnalysisModelAdapter` alongside existing adapters and choose its provider; changing that option never redirects old runs.
+Limits are technical defaults, not a quality/performance SLA. The worker checks each request against the input byte and context budgets. Setting EnableLongTranscripts=false disables chunking for newly requested runs. Before deploying a database that lacks checkpoint tables, apply AddAnalysisCheckpoints and AddAnalysisProgress, then reapply deploy/postgres/runtime-grants.sql before starting upgraded workers. Keep upgraded workers until runs that have captured the new pipeline version finish. With a replacement adapter, register its `IAnalysisModelAdapter` alongside existing adapters and choose its provider; changing that option never redirects old runs.
 
 Run API and worker in separate terminals:
 
@@ -50,7 +52,7 @@ Dispatcher retries broker failures without losing the Pending row. A crash after
 
 `/health` remains liveness and `/health/ready` remains **database/migration readiness only**. They do not establish model/broker/worker readiness. Inspect worker `AnalysisDependencyUnavailable` events, RabbitMQ queue/DLQ and consumer connection state, pending/expired `outbox_message` rows, and analysis status/error/attempt/lease metadata separately. The worker logs safe event codes without exception payloads. No model means inference is unverified even when database readiness is green.
 
-For timing analysis, use the worker events for queue wait, run age, attempt duration and checkpoint reuse. The Ollama event records configured context, output token budget, model digest, token counts and nanoseconds for load, prompt evaluation and generation. Ollama's reported allocated context and processor split can also be checked with `ollama ps`. [Ollama chat API](https://docs.ollama.com/api/chat)
+For timing analysis, use the worker events for queue wait, run age, attempt duration and checkpoint reuse. The Ollama event identifies extract, reconcile and summarize calls and records configured context, output token budget, model digest, token counts and nanoseconds for load, prompt evaluation and generation. Ollama's reported allocated context and processor split can also be checked with `ollama ps`. [Ollama chat API](https://docs.ollama.com/api/chat)
 
 ## Verification
 
@@ -73,6 +75,8 @@ dotnet test tests/backend/TeamTrace.Api.IntegrationTests -c Release --filter Ful
 ```
 
 The test uploads the file through the API using synthetic OIDC, then reports the file size, cue count, checkpoint count, wall time, attempts and final draft counts. Run it separately for each approved benchmark input. Verify evidence and outcomes against the source manually before comparing model quality.
+
+The [long transcript performance report](../verification/long-transcript-performance.md) records the 1,944-cue end-to-end run and the pipeline 1 comparison.
 
 The [Phase 5 local model report](../verification/real-model.md) records real inference with the installed Qwen3 tag, captured digest, hardware, limits and remaining quality review. To evaluate another installed tag, repeat the [local demonstration](../verification/demo-runbook.md#local-real-model-demonstration) and record the same evidence. Choosing the model for a deployment still requires explicit configuration and capacity testing on that target.
 

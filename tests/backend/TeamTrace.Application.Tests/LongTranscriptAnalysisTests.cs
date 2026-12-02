@@ -12,7 +12,7 @@ public sealed class LongTranscriptAnalysisTests
             Guid.NewGuid(), i, "speaker", i * 1000, (i + 1) * 1000, new string('a', 4000))).ToArray();
         var input = new AnalysisInput(null, "Asia/Ho_Chi_Minh", segments);
         var model = new ModelReference("test", "fixed", "digest", 6100, 8000, 7200, 5,
-            AnalysisContract.StructuredPromptVersion, MaxOutputTokens: 256, LongTranscriptVersion: LongTranscriptAnalysis.Version);
+            AnalysisContract.StructuredPromptVersion, MaxOutputTokens: 256, LongTranscriptVersion: LongTranscriptAnalysis.LegacyVersion);
         var reconciliations = 0;
         var chunks = 0;
         var result = await LongTranscriptAnalysis.RunAsync(model, input, Generate,

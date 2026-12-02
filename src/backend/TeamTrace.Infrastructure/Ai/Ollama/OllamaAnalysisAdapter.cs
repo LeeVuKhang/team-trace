@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TeamTrace.Application.Analysis;
@@ -48,6 +49,11 @@ public sealed partial class OllamaAnalysisAdapter(HttpClient http, IOptions<Olla
     private static partial void LogInference(ILogger logger, string stage, string model, string? digest, int contextTokens, int outputTokens,
         long? totalNs, long? loadNs, long? promptTokens, long? promptNs, long? generatedTokens, long? generatedNs);
 
+    private static readonly JsonSerializerOptions ChatJson = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
+
     public string Provider => "ollama";
     public async Task<ModelReference> ResolveAsync(CancellationToken ct)
     {
@@ -58,7 +64,8 @@ public sealed partial class OllamaAnalysisAdapter(HttpClient http, IOptions<Olla
         var digest = await DigestAsync(ollama.Value.Model, timeout.Token);
         return new(Provider, ollama.Value.Model, digest, o.MaxInputBytes, o.MaxResponseBytes, o.ContextWindow, o.TimeoutSeconds,
             AnalysisContract.StructuredPromptVersion, MaxOutputTokens: o.MaxOutputTokens,
-            LongTranscriptVersion: o.EnableLongTranscripts ? LongTranscriptAnalysis.Version : null);
+            LongTranscriptVersion: o.EnableLongTranscripts ? LongTranscriptAnalysis.Version : null,
+            MapParallelism: o.EnableLongTranscripts ? o.MapParallelism : null, Think: o.Think);
     }
     public Task<string> AnalyzeAsync(ModelReference model, AnalysisInput input, CancellationToken ct)
     {
@@ -83,7 +90,10 @@ public sealed partial class OllamaAnalysisAdapter(HttpClient http, IOptions<Olla
             draftIds = input.RootElement.GetProperty("priorDrafts").EnumerateArray()
                 .Select(draft => draft.GetProperty("draftId").GetString()).Append(null).ToArray();
         }
-        return ChatAsync(model, stage, prompt, payload, SchemaFor(evidenceIds, enforceAssignments: true, draftIds, newEvidence, maxChanges), ct);
+        var format = SchemaFor(evidenceIds, enforceAssignments: true, draftIds, newEvidence, maxChanges,
+            extractChanges: stage == "extract" && model.LongTranscriptVersion == LongTranscriptAnalysis.Version,
+            summaryOnly: stage == "summarize");
+        return ChatAsync(model, stage, prompt, payload, format, ct);
     }
 
     private async Task<string> ChatAsync(ModelReference model, string stage, string prompt, string payload, object format, CancellationToken ct)
@@ -96,10 +106,11 @@ public sealed partial class OllamaAnalysisAdapter(HttpClient http, IOptions<Olla
         {
             model = model.Model,
             stream = false,
+            think = model.Think,
             format,
             options = new { temperature = 0, num_ctx = model.ContextWindow, num_predict = model.MaxOutputTokens ?? model.MaxResponseBytes },
             messages = new[] { new { role = "system", content = prompt }, new { role = "user", content = payload } }
-        });
+        }, options: ChatJson);
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         CheckStatus(response);
         var bytes = await ReadBoundedAsync(response, model.MaxResponseBytes * 8 + 16384, ct);
@@ -123,7 +134,8 @@ public sealed partial class OllamaAnalysisAdapter(HttpClient http, IOptions<Olla
     private static long? Metric(JsonElement root, string name) =>
         root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number) ? number : null;
 
-    private static JsonNode SchemaFor(IReadOnlyCollection<string> ids, bool enforceAssignments = false, string?[]? draftIds = null, string?[]? newEvidence = null, int maxChanges = 0)
+    private static JsonNode SchemaFor(IReadOnlyCollection<string> ids, bool enforceAssignments = false, string?[]? draftIds = null, string?[]? newEvidence = null, int maxChanges = 0,
+        bool extractChanges = false, bool summaryOnly = false)
     {
         var schema = OutcomeSchema.DeepClone();
         if (ids.Count > 0) schema["$defs"]!["segmentId"] = JsonSerializer.SerializeToNode(new { @enum = ids });
@@ -141,6 +153,35 @@ public sealed partial class OllamaAnalysisAdapter(HttpClient http, IOptions<Olla
             evidence["ownerSegmentIds"]!["maxItems"] = 0;
             evidence["dueDateSegmentIds"]!["maxItems"] = 0;
             outcomes["items"] = new JsonObject { ["anyOf"] = new JsonArray(task, nonTask) };
+            if (extractChanges || summaryOnly)
+            {
+                foreach (var variant in new[] { task, nonTask })
+                {
+                    var fields = variant["properties"]!;
+                    fields["title"]!["maxLength"] = 90;
+                    fields["body"]!["maxLength"] = summaryOnly ? 950 : 200;
+                    var refs = fields["evidence"]!["properties"]!;
+                    refs["contentSegmentIds"]!["maxItems"] = summaryOnly ? 12 : 4;
+                    if (variant == task)
+                    {
+                        refs["ownerSegmentIds"]!["maxItems"] = 2;
+                        refs["dueDateSegmentIds"]!["maxItems"] = 2;
+                    }
+                }
+                var summary = nonTask.DeepClone();
+                summary["properties"]!["kind"] = JsonNode.Parse("""{"const":"Summary"}""");
+                if (extractChanges)
+                {
+                    schema["required"] = new JsonArray("schemaVersion", "outcomes", "changes");
+                    schema["properties"]!["changes"] = new JsonObject { ["type"] = "array", ["items"] = summary };
+                }
+                if (summaryOnly)
+                {
+                    outcomes["items"] = summary;
+                    outcomes["minItems"] = 1;
+                    outcomes["maxItems"] = 1;
+                }
+            }
             if (draftIds is not null)
             {
                 var changes = JsonNode.Parse("""

@@ -24,7 +24,7 @@ public sealed class LongTranscriptTests(ITestOutputHelper output)
         await using var f = await AnalysisFixture.CreateAsync(transcript: await File.ReadAllTextAsync(fixture));
         f.Adapter.Reference = f.Adapter.Reference with
         {
-            LongTranscriptVersion = LongTranscriptAnalysis.Version,
+            LongTranscriptVersion = LongTranscriptAnalysis.LegacyVersion,
             MaxOutputTokens = 2048,
             PromptVersion = AnalysisContract.StructuredPromptVersion
         };
@@ -96,7 +96,7 @@ public sealed class LongTranscriptTests(ITestOutputHelper output)
         await using var f = await AnalysisFixture.CreateAsync(transcript: await File.ReadAllTextAsync(fixture));
         f.Adapter.Reference = f.Adapter.Reference with
         {
-            LongTranscriptVersion = LongTranscriptAnalysis.Version,
+            LongTranscriptVersion = LongTranscriptAnalysis.LegacyVersion,
             MaxOutputTokens = 2048,
             PromptVersion = AnalysisContract.StructuredPromptVersion
         };
@@ -133,6 +133,49 @@ public sealed class LongTranscriptTests(ITestOutputHelper output)
         await f.RequestAsync();
         await f.Tick();
         Assert.Equal(firstChunk, extractCalls[0]);
+    }
+
+    [Fact]
+    public async Task ParallelMapCompletesOutOfOrderAndPublishesEvidenceBackedDrafts()
+    {
+        var fixture = Path.Combine(AppContext.BaseDirectory, "EvaluationFixtures", "overlap-long-source.vtt");
+        await using var f = await AnalysisFixture.CreateAsync(transcript: await File.ReadAllTextAsync(fixture));
+        f.Adapter.Reference = f.Adapter.Reference with
+        {
+            LongTranscriptVersion = LongTranscriptAnalysis.Version,
+            MapParallelism = 2,
+            MaxInputBytes = 5000,
+            MaxOutputTokens = 2048,
+            PromptVersion = AnalysisContract.StructuredPromptVersion
+        };
+        var secondFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var mapCalls = 0;
+        var summaryCalls = 0;
+        f.Adapter.GenerateStage = async (stage, payload, ids, ct) =>
+        {
+            if (stage == "extract")
+            {
+                var call = Interlocked.Increment(ref mapCalls);
+                if (call == 1) await secondFinished.Task.WaitAsync(TimeSpan.FromSeconds(4), ct);
+                if (call == 2) secondFinished.TrySetResult();
+                var raw = await Json("Task", "Task " + ids.Last(), "Check the fixtures.", null, null, ids.Last());
+                return raw.Insert(raw.Length - 1, ",\"changes\":[]");
+            }
+
+            Assert.Equal("summarize", stage);
+            summaryCalls++;
+            return await Json("Summary", "Meeting summary", "Tasks were discussed.", null, null, ids.First());
+        };
+
+        var run = (await f.RequestAsync()).Run;
+        await f.Tick();
+        var final = await f.Store(s => s.GetAsync(f.User, f.Workspace, f.Meeting, run.Id, default));
+        Assert.Equal("Succeeded", final.Status);
+        Assert.True(mapCalls > 1);
+        Assert.Equal(mapCalls, final.Progress!.CompletedChunks);
+        Assert.Equal(mapCalls, final.Progress.TotalChunks);
+        Assert.Equal(mapCalls, final.TaskCount);
+        Assert.True(summaryCalls >= 1);
     }
 
     [LocalTranscriptFact]

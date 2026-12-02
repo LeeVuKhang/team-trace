@@ -12,6 +12,8 @@ public sealed class AnalysisOptions
     public int MaxInputBytes { get; set; } = 16000;
     public int MaxResponseBytes { get; set; } = 8000;
     public int MaxOutputTokens { get; set; } = 2048;
+    public int MapParallelism { get; set; } = 1;
+    public bool? Think { get; set; }
     public bool EnableLongTranscripts { get; set; } = true;
     public int ContextWindow { get; set; } = 12288;
 }

@@ -46,6 +46,7 @@ export interface DraftContent {
   evidence: Evidence[];
 }
 export interface Snapshot extends DraftContent {
+  normalizedHints?: { owner: Member | null; dueDate: string | null } | null;
   id: string;
   revisionNo: number;
   transcriptRevisionId: string;
