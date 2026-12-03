@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -22,13 +23,13 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../../core/auth/auth';
-import { accountReturnUrl } from '../../core/auth/auth-models';
+import { AccountSection, accountReturnUrl, accountSection } from '../../core/auth/auth-models';
 import { WorkspaceSession } from '../../core/state/workspace-session';
 import { Button } from '../../shared/ui/button';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { SampleWorkspace } from '../../core/state/sample-workspace';
 import { Icon, IconName } from '../../shared/icon/icon';
-import { SessionAccountPage } from '../../features/auth/pages/session-account-page/session-account-page';
+import { SessionAccountPanel } from '../../features/auth/session-account-panel/session-account-panel';
 import { Dialog } from '../../shared/ui/dialog/dialog';
 import { Menu } from '../../shared/ui/menu/menu';
 import { Feedback } from '../../shared/ui/feedback/feedback';
@@ -45,7 +46,7 @@ import { Loading } from '../../shared/ui/loading/loading';
     Button,
     EmptyState,
     Dialog,
-    SessionAccountPage,
+    SessionAccountPanel,
   ],
   selector: 'app-shell',
   styleUrl: './app-shell.scss',
@@ -54,6 +55,7 @@ import { Loading } from '../../shared/ui/loading/loading';
 export class AppShell {
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly injector = inject(Injector);
   private readonly route = inject(ActivatedRoute);
   protected readonly production = this.route.snapshot.data['production'] === true;
@@ -96,6 +98,19 @@ export class AppShell {
     ),
     { initialValue: this.router.url },
   );
+  protected readonly panelSection = computed(() =>
+    this.production
+      ? accountSection(this.router.parseUrl(this.currentUrl()).queryParams['account'])
+      : null,
+  );
+  protected readonly visiblePanel = computed(() =>
+    !this.session || this.session.workspace() ? this.panelSection() : null,
+  );
+  protected readonly profileLink = computed(() =>
+    this.production ? this.accountUrl('profile') : this.router.parseUrl('/demo/account/profile'),
+  );
+  protected readonly profileHistory = { accountOpenedHere: true };
+
   protected readonly pageLabel = computed(() => {
     const current = this.currentUrl().split(/[?#]/)[0];
     if (this.production) {
@@ -169,8 +184,18 @@ export class AppShell {
       effect(() => {
         if (this.signedOut()) this.menuOpen.set(false);
       });
+      effect(() => {
+        const section = this.panelSection();
+        if (section && this.session?.error()) {
+          void this.router.navigate(['/app/workspaces'], {
+            queryParams: { account: section },
+            replaceUrl: true,
+          });
+        }
+      });
     }
     let previousPath = this.router.url.split(/[?#]/)[0];
+    let previousPanel = this.panelSection();
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -178,6 +203,11 @@ export class AppShell {
       )
       .subscribe((event) => {
         const path = event.urlAfterRedirects.split(/[?#]/)[0];
+        const panel = this.panelSection();
+        if (previousPanel && !panel && path === previousPath && this.mobile()) {
+          this.focusAfterRender('trigger');
+        }
+        previousPanel = panel;
         if (path === previousPath) return;
         previousPath = path;
         this.menuOpen.set(false);
@@ -198,23 +228,42 @@ export class AppShell {
       update();
     });
   }
-  protected readonly accountOpen = signal(false);
-
   protected openProfile(event: MouseEvent): void {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    if (!this.production) {
-      this.closeMenu();
-      void this.router.navigateByUrl('/demo/account/profile');
-      return;
-    }
-    this.menuOpen.set(false);
-    this.accountOpen.set(true);
+    if (this.production) this.menuOpen.set(false);
+    else this.closeMenu();
+  }
+
+  protected selectAccountSection(section: AccountSection): void {
+    void this.router.navigateByUrl(this.accountUrl(section), {
+      replaceUrl: true,
+      state: this.openedAccountHere() ? this.profileHistory : undefined,
+    });
   }
 
   protected closeAccount(): void {
-    this.accountOpen.set(false);
-    if (this.mobile()) this.focusAfterRender('trigger');
+    if (this.openedAccountHere()) {
+      this.location.back();
+    } else {
+      void this.router.navigateByUrl(this.accountUrl(null), { replaceUrl: true });
+    }
+  }
+
+  private accountUrl(section: AccountSection | null) {
+    const url = this.router.parseUrl(this.currentUrl());
+    if (this.session && !this.session.workspace()) {
+      return this.router.createUrlTree(['/app/workspaces'], { queryParams: { account: section } });
+    }
+    if (section) url.queryParams['account'] = section;
+    else delete url.queryParams['account'];
+    return url;
+  }
+
+  private openedAccountHere(): boolean {
+    return (
+      (this.location.getState() as { accountOpenedHere?: boolean } | null)?.accountOpenedHere ===
+      true
+    );
   }
 
   protected toggleMenu(): void {

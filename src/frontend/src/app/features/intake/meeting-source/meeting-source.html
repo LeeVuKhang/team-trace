@@ -228,27 +228,31 @@
           (drop)="drop($event, fileInput)"
         >
           <app-icon name="upload" />
-          <p class="drop-copy">
+          <p class="drop-copy tt-file-selection" role="status">
             @if (file(); as chosen) {
               <strong>{{ chosen.name }}</strong> · {{ fileSize(chosen.size) }}
             } @else {
               Drag a <strong>.vtt</strong> file here, or choose one below.
             }
           </p>
-          <input
-            #fileInput
-            id="transcript-file"
-            type="file"
-            accept=".vtt"
-            class="tt-input"
-            required
-            [disabled]="busy()"
-            [attr.aria-invalid]="fileError() ? 'true' : null"
-            [attr.aria-describedby]="
-              fileError() ? 'transcript-file-hint transcript-file-error' : 'transcript-file-hint'
-            "
-            (change)="choose($event)"
-          />
+          <span class="tt-file-picker">
+            <span class="tt-button" aria-hidden="true">
+              <app-icon name="upload" /> {{ file() ? 'Change file' : 'Choose file' }}
+            </span>
+            <input
+              #fileInput
+              id="transcript-file"
+              type="file"
+              accept=".vtt"
+              required
+              [disabled]="busy()"
+              [attr.aria-invalid]="fileError() ? 'true' : null"
+              [attr.aria-describedby]="
+                fileError() ? 'transcript-file-hint transcript-file-error' : 'transcript-file-hint'
+              "
+              (change)="choose($event)"
+            />
+          </span>
         </div>
       </app-form-field>
       @if (replacing) {

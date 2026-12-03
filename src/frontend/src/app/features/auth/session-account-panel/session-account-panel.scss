@@ -1,0 +1,52 @@
+:host {
+  display: block;
+}
+nav {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 20px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--wash);
+}
+nav button {
+  min-height: 38px;
+  padding: 8px 13px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--body);
+  text-decoration: none;
+}
+nav .active {
+  background: var(--surface);
+  color: var(--primary);
+  font-weight: 750;
+  box-shadow: var(--panel-shadow);
+}
+dl {
+  margin: 0;
+}
+dl div {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+dd {
+  margin: 8px 0 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.account-note {
+  margin: 24px 0;
+  color: var(--body);
+  font-size: 13px;
+  line-height: 1.8;
+}

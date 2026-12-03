@@ -3,6 +3,7 @@ import { WorkspaceSession } from './core/state/workspace-session';
 import { workspaceGuard, unsavedChangesGuard } from './core/guards/workspace-guards';
 import { inject } from '@angular/core';
 import { Router, Routes } from '@angular/router';
+import { accountPanelEntry } from './core/auth/account-panel-entry';
 import { authGuard } from './core/auth/auth-guard';
 import { LandingPage } from './features/landing/pages/landing-page/landing-page';
 
@@ -334,13 +335,9 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'profile' },
       ...['profile', 'security'].map((mode) => ({
         path: mode,
-        title: mode === 'profile' ? 'Your profile | TeamTrace' : 'Account security | TeamTrace',
         data: { mode },
-        canActivate: [authGuard],
-        loadComponent: () =>
-          import('./features/auth/pages/session-account-page/session-account-page').then(
-            (m) => m.SessionAccountPage,
-          ),
+        canActivate: [accountPanelEntry],
+        loadComponent: () => import('./layout/app-shell/app-shell').then((m) => m.AppShell),
       })),
     ],
   },

@@ -35,15 +35,15 @@ export class TranscriptPage {
   });
   protected readonly error = signal('');
   protected readonly busy = signal(false);
-  protected selectedFile?: File;
+  protected readonly selectedFile = signal<File | undefined>(undefined);
 
   protected chooseFile(event: Event): void {
-    this.selectedFile = (event.target as HTMLInputElement).files?.[0];
+    this.selectedFile.set((event.target as HTMLInputElement).files?.[0]);
     this.error.set('');
   }
 
   protected async previewTranscript(): Promise<void> {
-    const file = this.selectedFile;
+    const file = this.selectedFile();
     if (!file) return this.error.set('Choose a transcript to preview.');
     if (!/\.(txt|vtt|srt)$/i.test(file.name)) {
       return this.error.set('Choose a TXT, VTT, or SRT file.');

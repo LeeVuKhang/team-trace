@@ -109,7 +109,8 @@
       }
       <a
         class="profile"
-        [attr.href]="production ? '/account/profile' : '/demo/account/profile'"
+        [routerLink]="profileLink()"
+        [state]="production && (!session || session.workspace()) ? profileHistory : undefined"
         [attr.aria-haspopup]="production ? 'dialog' : null"
         (click)="openProfile($event)"
       >
@@ -218,8 +219,13 @@
   </div>
 </div>
 
-@if (accountOpen()) {
-  <app-dialog title="Your account" placement="side" (closed)="closeAccount()">
-    <app-session-account-page [embedded]="true" />
-  </app-dialog>
+@defer (when visiblePanel()) {
+  @if (visiblePanel(); as section) {
+    <app-dialog title="Your account" placement="side" (closed)="closeAccount()">
+      <app-session-account-panel
+        [section]="section"
+        (sectionChange)="selectAccountSection($event)"
+      />
+    </app-dialog>
+  }
 }

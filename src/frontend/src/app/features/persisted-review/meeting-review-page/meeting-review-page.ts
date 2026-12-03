@@ -97,6 +97,20 @@ export class MeetingReviewPage {
       { label: 'Confirm and hand off', state: 'upcoming' },
     ];
   });
+  readonly transcriptPercent = computed(() => {
+    const progress = this.run()?.progress;
+    if (
+      !progress ||
+      !Number.isSafeInteger(progress.totalChunks) ||
+      !Number.isSafeInteger(progress.completedChunks) ||
+      progress.totalChunks <= 0 ||
+      progress.completedChunks < 0 ||
+      progress.completedChunks > progress.totalChunks
+    ) {
+      return null;
+    }
+    return Math.floor((progress.completedChunks / progress.totalChunks) * 100);
+  });
   readonly manualDraft = signal<DraftContent>(emptyDraft());
   readonly manualSource = signal<string | null>(null);
   readonly manualKind = signal<Kind>('Task');

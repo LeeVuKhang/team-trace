@@ -42,15 +42,23 @@
   </app-page-header>
   <form class="import-form" (submit)="previewTranscript(); $event.preventDefault()">
     <app-form-field fieldId="transcript-file" label="Meeting transcript">
-      <input
-        id="transcript-file"
-        class="tt-input"
-        [attr.aria-invalid]="error() ? 'true' : null"
-        type="file"
-        accept=".txt,.vtt,.srt"
-        [attr.aria-describedby]="error() ? 'file-help import-error' : 'file-help'"
-        (change)="chooseFile($event)"
-      />
+      <span class="tt-file-picker">
+        <span class="tt-button" aria-hidden="true">
+          <app-icon name="upload" /> {{ selectedFile() ? 'Change file' : 'Choose file' }}
+        </span>
+        <input
+          id="transcript-file"
+          [attr.aria-invalid]="error() ? 'true' : null"
+          type="file"
+          accept=".txt,.vtt,.srt"
+          [disabled]="busy()"
+          [attr.aria-describedby]="error() ? 'file-help import-error' : 'file-help'"
+          (change)="chooseFile($event)"
+        />
+      </span>
+      <p class="tt-file-selection" role="status">
+        {{ selectedFile()?.name || 'No file selected' }}
+      </p>
     </app-form-field>
     <p class="file-help" id="file-help">
       TXT, VTT, or SRT · up to 2 MB. The file stays in this browser session. This preview does not

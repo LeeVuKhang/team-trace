@@ -822,10 +822,11 @@ async function fixtureReady() {
     await upload("original.vtt", "Original transcript" + padding);
     await page.getByRole("button", { name: "Save transcript revision", exact: true }).click();
     await page.waitForURL(/\/runs\/[0-9a-f-]+$/);
-    const chunkProgress = page.getByRole("progressbar", { name: "Transcript chunks processed" });
-    await page.getByText(/Processed 1 of \d+ chunks/).waitFor();
-    assert.equal(await chunkProgress.getAttribute("value"), "1");
-    assert.ok(Number(await chunkProgress.getAttribute("max")) > 1);
+    const transcriptProgress = page.getByRole("progressbar", { name: "Transcript processing" });
+    await page.getByText(/Transcript processing · \d+%/).waitFor();
+    const percent = Number(await transcriptProgress.getAttribute("value"));
+    assert.ok(percent > 0 && percent < 100);
+    assert.equal(await transcriptProgress.getAttribute("max"), "100");
     await page.getByText("Unreconciled preview", { exact: true }).click();
     await page.getByText("Synthetic chunk evidence", { exact: true }).waitFor();
     assert.equal(await page.getByRole("link", { name: "Synthetic chunk evidence" }).count(), 0);
