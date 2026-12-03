@@ -97,9 +97,40 @@
               [label]="
                 selected.status === 'Queued'
                   ? 'Waiting to start analysis…'
-                  : 'Analyzing transcript… This can take a few minutes; you can leave this page meanwhile.'
+                  : selected.progress &&
+                      selected.progress.completedChunks === selected.progress.totalChunks
+                    ? 'Reconciling extracted results…'
+                    : 'Analyzing transcript… You can leave this page and return for updates.'
               "
             />
+          }
+          @if (selected.progress; as progress) {
+            @if (selected.status !== 'Succeeded') {
+              <p aria-live="polite">
+                Processed {{ progress.completedChunks }} of {{ progress.totalChunks }} chunks
+              </p>
+              <progress
+                aria-label="Transcript chunks processed"
+                [value]="progress.completedChunks"
+                [max]="progress.totalChunks"
+              ></progress>
+              @if (progress.unreconciledPreview.length) {
+                <details>
+                  <summary>Unreconciled preview</summary>
+                  <p class="muted">
+                    These excerpts may change after the remaining chunks are reconciled.
+                  </p>
+                  <ul>
+                    @for (item of progress.unreconciledPreview; track $index) {
+                      <li>
+                        <strong>{{ item.title }}</strong>
+                        <p>{{ item.body }}</p>
+                      </li>
+                    }
+                  </ul>
+                </details>
+              }
+            }
           }
           @if (selected.status === 'Failed') {
             <p class="error" role="status">

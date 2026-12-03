@@ -13,10 +13,14 @@ Start PostgreSQL and RabbitMQ with `docker compose up -d postgres rabbitmq`. The
 | `Analysis__Provider` / `ANALYSIS_PROVIDER` | `ollama` | Registered adapter name |
 | `Ollama__BaseUrl` | `http://localhost:11434` outside Compose | Trusted configured endpoint; never supplied by API callers |
 | `Ollama__Model` / `OLLAMA_MODEL` | empty | Explicit installed exact model tag |
-| `Analysis__ContextWindow` / `ANALYSIS_CONTEXT_WINDOW` | 32768 | Capacity configured from model measurements |
+| `Analysis__ContextWindow` / `ANALYSIS_CONTEXT_WINDOW` | 12288 | Configured context token capacity. Verify allocation on the target model and GPU. |
 | `Analysis__MaxInputBytes` / `ANALYSIS_MAX_INPUT_BYTES` | 16000 | Conservative whole-input UTF-8 budget, including prompt |
-| `Analysis__MaxResponseBytes` / `ANALYSIS_MAX_RESPONSE_BYTES` | 8000 | Output bytes and conservative reserved output tokens |
-| `Analysis__TimeoutSeconds` / `ANALYSIS_TIMEOUT_SECONDS` | 90 | Inference deadline saved on run |
+| `Analysis__MaxResponseBytes` / `ANALYSIS_MAX_RESPONSE_BYTES` | 8000 | Hard limit on output UTF-8 bytes |
+| `Analysis__MaxOutputTokens` / `ANALYSIS_MAX_OUTPUT_TOKENS` | 2048 | Generation token budget reserved within context |
+| `Analysis__EnableLongTranscripts` / `ANALYSIS_ENABLE_LONG_TRANSCRIPTS` | true | Enable the long-transcript pipeline for new Ollama runs that exceed the single-call budget |
+| `Analysis__MapParallelism` / `ANALYSIS_MAP_PARALLELISM` | 1 | Maximum concurrent extraction calls per run. Match available Ollama slots and GPU memory. |
+| `Analysis__Think` / `ANALYSIS_THINK` | unset | Optional Ollama thinking override. Set false for a thinking-capable model after verifying the extract and summary contracts. |
+| `Analysis__TimeoutSeconds` / `ANALYSIS_TIMEOUT_SECONDS` | 90 | Inference deadline per model call, saved on run |
 | `Analysis__MaxAttempts` / `ANALYSIS_MAX_ATTEMPTS` | 3 | Total model attempts, not retries after the first |
 | `Analysis__RetrySeconds` / `ANALYSIS_RETRY_SECONDS` | 10 | Exponential retry base; broker dispatch retries use this delay |
 | `Analysis__LeaseSeconds` / `ANALYSIS_LEASE_SECONDS` | 120 | Run/outbox claim lifetime |
@@ -27,7 +31,7 @@ Start PostgreSQL and RabbitMQ with `docker compose up -d postgres rabbitmq`. The
 | `RabbitMq__Exchange`, `Queue` | `teamtrace.analysis`, `teamtrace.analysis.requests` | Durable direct exchange/queue |
 | `RabbitMq__DeadLetterExchange`, `DeadLetterQueue` | `teamtrace.analysis.dead`, `teamtrace.analysis.quarantine` | Durable fanout DLX and quarantine queue |
 
-Limits are technical defaults, not a quality/performance SLA. Input+response budgets must not exceed the configured context window. With a replacement adapter, register its `IAnalysisModelAdapter` alongside existing adapters and choose its provider; changing that option never redirects old runs.
+Limits are technical defaults, not a quality/performance SLA. The worker checks each request against the input byte and context budgets. Setting EnableLongTranscripts=false disables chunking for newly requested runs. Before deploying a database that lacks checkpoint tables, apply AddAnalysisCheckpoints and AddAnalysisProgress, then reapply deploy/postgres/runtime-grants.sql before starting upgraded workers. Keep upgraded workers until runs that have captured the new pipeline version finish. With a replacement adapter, register its `IAnalysisModelAdapter` alongside existing adapters and choose its provider; changing that option never redirects old runs.
 
 Run API and worker in separate terminals:
 
@@ -36,7 +40,7 @@ dotnet run --project src/backend/TeamTrace.Api --configuration Release --no-buil
 dotnet run --project src/backend/TeamTrace.Worker --configuration Release --no-build
 ```
 
-Use the HTTPS auth profile for real browser cookie sessions. After authenticating, obtain a CSRF token, import VTT through intake, and POST an analysis request using that exact source ID and meeting version. Poll its Location. Retain the request key across network retries; use a new key only for deliberate regeneration.
+Use the HTTPS auth profile for real browser cookie sessions. After authenticating, obtain a CSRF token. Import with startAnalysis=true to receive a jobId and poll its Location. For source-only uploads, POST a separate analysis request using the exact source ID and meeting version. Retain the request key across network retries; use a new key only for deliberate regeneration.
 
 The worker alone dispatches and consumes; API startup never registers a consumer. Each process uses one confirmed publisher channel and one manual-ack polling consumer channel, processes one run at a time, and renews its run lease independently. BasicGet polling is intentionally bounded to one outstanding inference per worker; QoS is set to 1, without claiming that it controls BasicGet. Scale with additional workers after measuring model capacity. Queue is durable, messages persistent, and publishing uses confirms/mandatory routing. Topology names must match between workers.
 
@@ -47,6 +51,8 @@ New requests without an installed selected model return 503 and save nothing. Em
 Dispatcher retries broker failures without losing the Pending row. A crash after publish before DB mark may publish duplicates; consumer run state deduplicates them. A crash after commit before ack does not rerun inference. Malformed/unknown-version/unknown-target envelopes go to quarantine, never a hot requeue loop. Inspect and repair the producer/configuration before an operator redrives quarantine; do not copy payloads into logs. Envelope contains IDs/version only, not transcript or credentials.
 
 `/health` remains liveness and `/health/ready` remains **database/migration readiness only**. They do not establish model/broker/worker readiness. Inspect worker `AnalysisDependencyUnavailable` events, RabbitMQ queue/DLQ and consumer connection state, pending/expired `outbox_message` rows, and analysis status/error/attempt/lease metadata separately. The worker logs safe event codes without exception payloads. No model means inference is unverified even when database readiness is green.
+
+For timing analysis, use the worker events for queue wait, run age, attempt duration and checkpoint reuse. The Ollama event identifies extract, reconcile and summarize calls and records configured context, output token budget, model digest, token counts and nanoseconds for load, prompt evaluation and generation. Ollama's reported allocated context and processor split can also be checked with `ollama ps`. [Ollama chat API](https://docs.ollama.com/api/chat)
 
 ## Verification
 
@@ -61,6 +67,16 @@ docker compose --env-file .env.example config --quiet
 ```
 
 Coverage includes clean/upgrade migrations with populated intake, authorization/CSRF/configuration failure, request-key concurrency/replay, source change/archive, actual broker confirms and duplicates, before-mark/before-ack crash boundaries, host stop/restart during model IO, lease renewal/fencing/recovery, durable backoff/exhaustion, poison quarantine, atomic DB failure rollback, strict schema/evidence validation and Ollama HTTP protocol/digest/size handling.
+
+To check a long VTT through the actual API, worker, PostgreSQL, RabbitMQ and loopback Ollama, set `TEAMTRACE_PIPELINE_VTT` to an approved local file and `TEAMTRACE_PIPELINE_MODEL` to an exact installed tag. Set `TEAMTRACE_PIPELINE_CONTEXT` to override the configured context for the benchmark. Run the opt-in integration test with the disposable services above.
+
+```powershell
+dotnet test tests/backend/TeamTrace.Api.IntegrationTests -c Release --filter FullyQualifiedName~LocalOllamaAnalyzesSuppliedTranscriptThroughApiAndWorker --logger 'console;verbosity=detailed'
+```
+
+The test uploads the file through the API using synthetic OIDC, then reports the file size, cue count, checkpoint count, wall time, attempts and final draft counts. Run it separately for each approved benchmark input. Verify evidence and outcomes against the source manually before comparing model quality.
+
+The [long transcript performance report](../verification/long-transcript-performance.md) records the 1,944-cue end-to-end run and the pipeline 1 comparison.
 
 The [Phase 5 local model report](../verification/real-model.md) records real inference with the installed Qwen3 tag, captured digest, hardware, limits and remaining quality review. To evaluate another installed tag, repeat the [local demonstration](../verification/demo-runbook.md#local-real-model-demonstration) and record the same evidence. Choosing the model for a deployment still requires explicit configuration and capacity testing on that target.
 

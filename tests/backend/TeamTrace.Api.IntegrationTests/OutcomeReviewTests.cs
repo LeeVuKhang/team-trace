@@ -44,6 +44,32 @@ public sealed class OutcomeReviewTests
         await f.Db(async db => { db.Users.Add(user); db.Members.Add(member); await db.SaveChangesAsync(); }); return member;
     }
     [Fact]
+    public async Task DraftHintsMatchOnlyAUniqueActiveWorkspaceMemberAndKeepReviewRequired()
+    {
+        await using var f = await AnalysisFixture.CreateAsync();
+        var person = await AddOwnerCandidate(f);
+        var original = await Content(f);
+        var segment = original.Evidence[0].SegmentId;
+        var row = await Create(f, original with
+        {
+            ProposedOwnerText = "  synthetic  Owner ",
+            ProposedDueText = "2026-12-17",
+            Evidence = [new(segment, "Content"), new(segment, "Owner"), new(segment, "DueDate")]
+        });
+
+        var view = await Detail(f, row.Id);
+        Assert.Equal(person.Id, view.LatestRevision.NormalizedHints?.Owner?.Id);
+        Assert.Equal(new DateOnly(2026, 12, 17), view.LatestRevision.NormalizedHints?.DueDate);
+        Assert.Equal("  synthetic  Owner ", view.LatestRevision.ProposedOwnerText);
+        Assert.Null(view.LatestRevision.OwnerMemberId);
+        Assert.Null(view.LatestRevision.DueDate);
+        Assert.False(view.PermittedActions.Confirm);
+
+        await AddOwnerCandidate(f);
+        Assert.Null((await Detail(f, row.Id)).LatestRevision.NormalizedHints?.Owner);
+    }
+
+    [Fact]
     public async Task WorkspaceInboxCountsOnlyCurrentDraftsAndOpensARemainingOutcome()
     {
         await using var f = await AnalysisFixture.CreateAsync();

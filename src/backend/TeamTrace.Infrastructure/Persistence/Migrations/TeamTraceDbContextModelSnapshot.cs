@@ -97,6 +97,10 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("task_count");
 
+                    b.Property<int?>("TotalChunks")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_chunks");
+
                     b.Property<Guid>("TranscriptRevisionId")
                         .HasColumnType("uuid")
                         .HasColumnName("transcript_revision_id");
@@ -1035,6 +1039,42 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TeamTrace.Infrastructure.Persistence.AnalysisCheckpoint", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<string>("Stage")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("stage");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<string>("InputHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("input_hash");
+
+                    b.Property<string>("Output")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("output");
+
+                    b.HasKey("RunId", "Stage", "Number");
+
+                    b.HasIndex("Stage", "InputHash");
+
+                    b.ToTable("analysis_checkpoint", null, t =>
+                        {
+                            t.HasCheckConstraint("analysis_checkpoint_stage", "stage IN ('extract', 'reconcile') AND number > 0");
+                        });
+                });
+
             modelBuilder.Entity("TeamTrace.Domain.Analysis.AnalysisRun", b =>
                 {
                     b.HasOne("TeamTrace.Domain.Intake.AppUser", null)
@@ -1290,6 +1330,15 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("WorkspaceId", "MeetingId", "TranscriptRevisionId", "OutcomeId")
                         .HasPrincipalKey("WorkspaceId", "MeetingId", "TranscriptRevisionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TeamTrace.Infrastructure.Persistence.AnalysisCheckpoint", b =>
+                {
+                    b.HasOne("TeamTrace.Domain.Analysis.AnalysisRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

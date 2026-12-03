@@ -190,6 +190,7 @@ export class MeetingSource {
     form.append('file', file);
     form.append('expectedVersion', String(current.meeting.version));
     form.append('reason', this.reason().trim());
+    form.append('startAnalysis', 'true');
     await this.save(
       '/transcript-revisions',
       form,
@@ -213,18 +214,27 @@ export class MeetingSource {
     this.error.set('');
     this.message.set('');
     try {
-      await this.api.write(path + endpoint, body);
+      const result = await this.api.write<{ jobId?: string; analysisErrorCode?: string } | null>(
+        path + endpoint,
+        body,
+      );
       if (this.destroy.destroyed || path !== this.path()) return;
       this.uploading.set(false);
       this.archiving.set(false);
       this.revisionPage.set(0);
       if (endpoint === '/transcript-revisions') {
         this.segmentPage.set(null);
+        if (result?.jobId) {
+          await this.router.navigate([...this.meetingLink(), 'runs', result.jobId]);
+          return;
+        }
         await this.router.navigate([], { relativeTo: this.activeRoute, replaceUrl: true });
         if (this.destroy.destroyed || path !== this.path()) return;
       }
       this.meetingData.reload();
       this.message.set(success);
+      if (result?.analysisErrorCode)
+        this.error.set('Analysis could not start. Open the meeting to request analysis again.');
     } catch (error) {
       if (this.destroy.destroyed || path !== this.path()) return;
       this.error.set(intakeError(error));

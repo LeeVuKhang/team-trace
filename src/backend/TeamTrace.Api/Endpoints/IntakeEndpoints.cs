@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.EntityFrameworkCore;
+using TeamTrace.Application.Analysis;
 using TeamTrace.Application.Intake;
 using TeamTrace.Infrastructure.Persistence;
 
@@ -47,7 +48,7 @@ public static class IntakeEndpoints
         });
     }
     private static Guid User(HttpContext h) => Guid.Parse(h.User.FindFirst("internal_user_id")!.Value);
-    private static async Task<IResult> ImportAsync(Guid workspaceId, Guid meetingId, HttpContext h, IIntakeService service)
+    private static async Task<IResult> ImportAsync(Guid workspaceId, Guid meetingId, HttpContext h, IIntakeService service, IAnalysisService analysis)
     {
         if (h.Request.ContentLength > VttParser.MaxBytes + 65536) return Results.StatusCode(413);
         if (!h.Request.HasFormContentType) return Results.StatusCode(415);
@@ -64,7 +65,25 @@ public static class IntakeEndpoints
             source = new UTF8Encoding(false, true).GetString(bytes, offset, bytes.Length - offset);
         }
         catch (DecoderFallbackException) { return Results.Problem(statusCode: 422, title: "VTT must be UTF-8."); }
-        return Results.Ok(await service.ImportAsync(User(h), workspaceId, meetingId, version, source, form["reason"], h.RequestAborted));
+        var user = User(h);
+        var ct = h.RequestAborted;
+        var imported = await service.ImportAsync(user, workspaceId, meetingId, version, source, form["reason"], ct);
+        if (!bool.TryParse(form["startAnalysis"], out var startAnalysis) || !startAnalysis) return Results.Ok(imported);
+
+        try
+        {
+            var request = new RequestAnalysis(imported.Id, imported.MeetingVersion, $"import:{imported.Id:N}");
+            using var scheduling = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            scheduling.CancelAfter(TimeSpan.FromSeconds(5));
+            var job = await analysis.RequestAsync(user, workspaceId, meetingId, request, scheduling.Token);
+            return Results.Accepted($"/api/workspaces/{workspaceId}/meetings/{meetingId}/analysis-runs/{job.Run.Id}",
+                imported with { JobId = job.Run.Id });
+        }
+        catch (AnalysisException e) { return Results.Ok(imported with { AnalysisErrorCode = e.Code }); }
+        catch (DbUpdateConcurrencyException) { return Results.Ok(imported with { AnalysisErrorCode = "VersionConflict" }); }
+        catch (HttpRequestException) { return Results.Ok(imported with { AnalysisErrorCode = "ModelUnavailable" }); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        { return Results.Ok(imported with { AnalysisErrorCode = "ModelUnavailable" }); }
     }
     public sealed record ArchiveRequest(int ExpectedVersion);
 }

@@ -21,6 +21,9 @@
     }
   </app-page-header>
   <app-feedback tone="success" [message]="message()" />
+  @if (!uploading() && !archiving()) {
+    <app-feedback tone="error" [message]="error()" />
+  }
   @if (data.meeting.archivedAt) {
     <app-feedback message="This meeting is archived. Its transcript and results are read-only." />
   }

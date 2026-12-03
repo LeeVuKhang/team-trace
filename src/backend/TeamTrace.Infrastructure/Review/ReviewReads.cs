@@ -114,6 +114,11 @@ public sealed class ReviewReads(TeamTraceDbContext db, IWorkspaceAuthorization a
         var scope = await Scope(user, workspace, meeting, ct); var pair = await db.Outcomes.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.MeetingId == meeting && x.Id == outcome)
             .Select(x => new { Outcome = x, Revision = db.OutcomeRevisions.Where(r => r.OutcomeId == x.Id).OrderByDescending(r => r.RevisionNo).First() }).SingleOrDefaultAsync(ct) ?? throw new ReviewException(404, "OutcomeUnavailable");
         var view = await View(pair.Outcome, pair.Revision, scope.Member, scope.Source, scope.Archived, ct);
+        if (pair.Outcome.Kind == OutcomeKind.Task && pair.Outcome.ReviewStatus == ReviewStatus.Draft)
+        {
+            var hints = await NormalizeDraftAsync(workspace, scope.Meeting, view.LatestRevision, ct);
+            return view with { LatestRevision = view.LatestRevision with { NormalizedHints = hints } };
+        }
         if (pair.Outcome.Kind != OutcomeKind.Decision || pair.Outcome.ReviewStatus != ReviewStatus.Confirmed) return view;
 
         var links = await ConfirmedDecisions(workspace)
@@ -125,6 +130,34 @@ public sealed class ReviewReads(TeamTraceDbContext db, IWorkspaceAuthorization a
             SupersededBy = links.SingleOrDefault(x => x.SupersedesOutcomeId == outcome)?.Link
         };
     }
+    private async Task<NormalizedDraftHints?> NormalizeDraftAsync(Guid workspace, Meeting meeting, RevisionView revision, CancellationToken ct)
+    {
+        var dueDate = !revision.DueDate.HasValue && !string.IsNullOrWhiteSpace(revision.ProposedDueText) &&
+            revision.Evidence.Any(e => e.Purpose == "DueDate")
+            ? DraftNormalization.ResolveDate(revision.ProposedDueText, meeting.HeldAt, meeting.TimeZone) : null;
+
+        MemberView? owner = null;
+        if (!revision.OwnerMemberId.HasValue && !string.IsNullOrWhiteSpace(revision.ProposedOwnerText)
+            && revision.Evidence.Any(e => e.Purpose == "Owner"))
+        {
+            var key = DraftNormalization.NameKey(revision.ProposedOwnerText);
+            var members = db.Members.AsNoTracking().Where(m => m.WorkspaceId == workspace && m.Status == MemberStatus.Active)
+                .Join(db.Users.AsNoTracking().Where(u => u.DisabledAt == null && u.DisplayName != null), m => m.UserId, u => u.Id,
+                    (m, u) => new MemberView(m.Id, u.Id, u.DisplayName, "Active", true));
+            await foreach (var member in members.AsAsyncEnumerable().WithCancellation(ct))
+            {
+                if (!string.Equals(DraftNormalization.NameKey(member.DisplayName!), key, StringComparison.OrdinalIgnoreCase)) continue;
+                if (owner is not null)
+                {
+                    owner = null;
+                    break;
+                }
+                owner = member;
+            }
+        }
+        return owner is null && dueDate is null ? null : new(owner, dueDate);
+    }
+
     public async Task<ReviewPage<OutcomeView>> ListAsync(Guid user, Guid workspace, Guid meeting, OutcomeFilter filter, CancellationToken ct)
     {
         var scope = await Scope(user, workspace, meeting, ct); Limit(filter.Limit);

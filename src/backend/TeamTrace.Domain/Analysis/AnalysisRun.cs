@@ -17,6 +17,7 @@ public sealed class AnalysisRun
     public DateTimeOffset NextAttemptAt { get; private set; }
     public DateTimeOffset? LeaseUntil { get; private set; }
     public Guid? LeaseToken { get; private set; }
+    public int? TotalChunks { get; private set; }
     public int AttemptCount { get; private set; }
     public int Version { get; private set; } = 1;
     public int? SummaryCount { get; private set; }
@@ -32,6 +33,16 @@ public sealed class AnalysisRun
         return LeaseToken.Value;
     }
     public bool Owns(Guid token, DateTimeOffset now) => Status == AnalysisStatus.Running && LeaseToken == token && LeaseUntil > now;
+    public void PlanChunks(Guid token, DateTimeOffset now, int total)
+    {
+        EnsureOwner(token, now);
+        if (total <= 0 || (TotalChunks.HasValue && TotalChunks != total))
+            throw new InvalidOperationException("Chunk plan has changed.");
+        if (TotalChunks == total) return;
+        TotalChunks = total;
+        Version++;
+    }
+
     public void Renew(Guid token, DateTimeOffset now, TimeSpan lease)
     {
         EnsureOwner(token, now); LeaseUntil = now + lease; Version++;
