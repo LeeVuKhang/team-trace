@@ -135,8 +135,8 @@ export class AppShell {
       return base
         ? [
             { label: 'Home', path: base + '/home', icon: 'home' },
-            { label: 'Review inbox', path: base + '/review', icon: 'inbox' },
             { label: 'Meetings', path: base + '/meetings', icon: 'meeting' },
+            { label: 'Review inbox', path: base + '/review', icon: 'inbox' },
             { label: 'Decision Ledger', path: base + '/decisions', icon: 'checkCircle' },
             { label: 'History', path: base + '/history', icon: 'clock' },
             { label: 'Integrations', path: base + '/integrations', icon: 'link' },
@@ -146,13 +146,13 @@ export class AppShell {
     const workspace = this.sample!;
     return [
       { label: 'Home', path: workspace.path('/home'), icon: 'home' },
+      { label: 'Meetings', path: workspace.path('/meetings'), icon: 'meeting' },
       {
         label: 'Review inbox',
         path: workspace.path('/review'),
         icon: 'inbox',
         count: workspace.pendingMeetings().length,
       },
-      { label: 'Meetings', path: workspace.path('/meetings'), icon: 'meeting' },
       { label: 'Confirmed', path: workspace.path('/confirmed'), icon: 'checkCircle' },
       { label: 'History', path: workspace.path('/history'), icon: 'clock' },
     ];

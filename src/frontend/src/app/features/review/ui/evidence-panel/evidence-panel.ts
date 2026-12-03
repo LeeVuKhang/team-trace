@@ -24,7 +24,7 @@ import { Icon } from '../../../../shared/icon/icon';
       min-width: 0;
       overflow-wrap: anywhere;
       padding: 25px;
-      border: 1px solid #ceddd4;
+      border: 1px solid var(--line);
       border-radius: 12px;
       background: var(--tint);
     }

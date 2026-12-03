@@ -15,21 +15,21 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   styles: `
     :host {
       display: block;
-      margin-bottom: 32px;
+      margin-bottom: 23px;
     }
     header {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       flex-wrap: wrap;
       justify-content: space-between;
-      gap: 24px;
+      gap: 12px;
     }
     header > div:first-child {
       min-width: 0;
       flex: 1 1 280px;
     }
     .eyebrow {
-      margin: 0 0 10px;
+      margin: 0 0 7px;
       color: var(--teal);
       font-size: 10px;
       font-weight: 750;
@@ -38,15 +38,17 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     }
     h1 {
       margin: 0;
-      font-size: clamp(27px, 3vw, 34px);
-      line-height: 1.3;
+      font-size: clamp(29px, 3.15vw, 46px);
+      line-height: 1.12;
+      letter-spacing: -0.055em;
+      text-wrap: wrap;
       overflow-wrap: anywhere;
     }
     .description {
-      margin: 12px 0 0;
+      margin: 8px 0 0;
       color: var(--body);
       font-size: 14px;
-      line-height: 1.7;
+      line-height: 1.55;
       max-width: 560px;
     }
     .description:empty {
@@ -66,7 +68,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       header {
         align-items: flex-start;
         flex-direction: column;
-        gap: 20px;
+        gap: 12px;
       }
     }
   `,

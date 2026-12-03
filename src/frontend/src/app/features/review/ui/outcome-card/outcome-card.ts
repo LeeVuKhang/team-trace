@@ -49,7 +49,7 @@ import { StatusTag, StatusTone } from '../../../../shared/ui/status-tag/status-t
     }
     .outcome-card:hover {
       border-color: var(--strong-line);
-      background: #fbfdfc;
+      background: var(--canvas);
     }
     .kind-icon {
       display: grid;

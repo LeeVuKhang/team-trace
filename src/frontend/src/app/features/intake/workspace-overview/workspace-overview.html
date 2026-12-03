@@ -1,13 +1,17 @@
 <app-page-header
-  [eyebrow]="inbox ? (space.workspace()?.name ?? '') : 'Workspace'"
-  [title]="inbox ? 'Review inbox' : (space.workspace()?.name ?? 'Home')"
+  [eyebrow]="space.workspace()?.name ?? ''"
+  [title]="inbox ? 'Review inbox' : 'Workspace overview'"
   [description]="
     inbox
       ? 'Meetings with drafts on their current transcript, oldest meeting first.'
-      : 'Pick up the next review or add a new meeting transcript.'
+      : 'Track transcripts, review drafts, and follow confirmed outcomes.'
   "
 >
-  @if (canAddMeeting()) {
+  @if (!inbox) {
+    <span class="tt-date-chip"
+      ><app-icon name="calendar" /> {{ today | date: 'EEEE, MMMM d' }}</span
+    >
+  } @else if (canAddMeeting()) {
     <a ttButton [routerLink]="[space.route(), 'meetings']" [queryParams]="{ create: 1 }"
       ><app-icon name="plus" /> Create meeting</a
     >
@@ -31,7 +35,8 @@
           @for (item of data.items; track item.meetingId) {
             <li>
               <a class="record" [routerLink]="outcomeLink(item)">
-                <app-icon name="meeting" /><span
+                <span class="tt-record-icon"><app-icon name="meeting" /></span
+                ><span class="record-copy"
                   ><strong>{{ item.title }}</strong
                   ><small>{{ item.date | date: 'mediumDate' }}</small></span
                 >
@@ -44,7 +49,7 @@
         </ul>
       </section>
     } @else {
-      <section class="next-review" aria-labelledby="next-heading">
+      <section class="next-review tt-feature-banner" aria-labelledby="next-heading">
         <div class="next-copy">
           <span class="section-label"><app-icon name="inbox" /> Next meeting for review</span>
           <h2 id="next-heading">{{ next.title }}</h2>
@@ -53,13 +58,13 @@
             {{ next.draftCount === 1 ? 'draft' : 'drafts' }} awaiting review
           </p>
           <div class="tt-actions">
-            <a ttButton [routerLink]="outcomeLink(next)"
+            <a ttButton="secondary" [routerLink]="outcomeLink(next)"
               >{{ space.access()?.canReview ? 'Review next draft' : 'View next draft' }}
               <app-icon name="arrow"
             /></a>
-            <a ttButton="secondary" [routerLink]="[space.route(), 'review']"
-              >Review inbox ({{ data.totalMeetings }})</a
-            >
+            <a ttButton="quiet" [routerLink]="[space.route(), 'review']"
+              >Review inbox ({{ data.totalMeetings }}) <app-icon name="arrow"
+            /></a>
           </div>
         </div>
         @if (preview.isLoading()) {
@@ -155,41 +160,113 @@
   }
 }
 @if (!inbox) {
-  <section class="recent" aria-labelledby="recent-heading">
-    <header>
-      <h2 id="recent-heading">Recent meetings</h2>
-      <a [routerLink]="[space.route(), 'meetings']">All meetings</a>
-    </header>
-    @if (recent.isLoading()) {
-      <div class="tt-panel"><app-loading label="Loading meetings…" [rows]="3" /></div>
-    } @else if (recent.error()) {
-      <app-feedback tone="error" [message]="errorText(recent.error())" />
-      <button ttButton="secondary" (click)="recent.reload()">Retry meetings</button>
-    } @else if (recent.hasValue()) {
-      <ul class="tt-panel tt-list">
-        @for (item of recent.value().slice(0, 5); track item.id) {
-          <li>
-            <a class="record" [routerLink]="[space.route(), 'meetings', item.id]">
-              <app-icon name="meeting" /><span
-                ><strong>{{ item.title }}</strong
-                ><small>{{ item.heldAt || item.createdAt | date: 'mediumDate' }}</small></span
-              ><app-status-tag
-                [label]="item.hasTranscript ? 'Transcript added' : 'Needs transcript'"
-                [tone]="item.hasTranscript ? 'confirmed' : 'draft'"
-              /><app-icon name="chevron" />
-            </a>
-          </li>
-        } @empty {
-          <li class="list-heading empty-recent">
-            No meetings yet.
-            @if (canAddMeeting()) {
-              <a [routerLink]="[space.route(), 'meetings']" [queryParams]="{ create: 1 }"
-                >Create one</a
-              >
+  @if (!firstRun() && (queue.hasValue() || recent.hasValue())) {
+    <section class="metrics" aria-label="Workspace at a glance">
+      @if (recent.hasValue()) {
+        <a class="tt-panel metric" [routerLink]="[space.route(), 'meetings']">
+          <span class="tt-record-icon"><app-icon name="meeting" /></span>
+          <span class="metric-label">Recent meetings</span>
+          <strong>{{ recentMeetings().length }}</strong>
+          <small>Up to five active meetings</small>
+        </a>
+      }
+      @if (queue.hasValue()) {
+        <a class="tt-panel metric metric-review" [routerLink]="[space.route(), 'review']">
+          <span class="tt-record-icon"><app-icon name="inbox" /></span>
+          <span class="metric-label">Awaiting review</span>
+          <strong>{{ queue.value().totalMeetings }}</strong>
+          <small>Meetings with drafts to verify</small>
+        </a>
+      }
+      @if (recent.hasValue()) {
+        <a class="tt-panel metric metric-transcript" [routerLink]="[space.route(), 'meetings']">
+          <span class="tt-record-icon"><app-icon name="checkCircle" /></span>
+          <span class="metric-label">Transcripts added</span>
+          <strong>{{ transcriptsAdded() }}</strong>
+          <small>Across the recent meetings below</small>
+        </a>
+      }
+    </section>
+  }
+  <div class="home-panels">
+    <section aria-labelledby="recent-heading">
+      <header class="panel-heading">
+        <h2 id="recent-heading">Recent meetings</h2>
+        <a class="text-link" [routerLink]="[space.route(), 'meetings']">
+          All meetings <app-icon name="arrow" />
+        </a>
+      </header>
+      @if (recent.isLoading()) {
+        <div class="tt-panel"><app-loading label="Loading meetings…" [rows]="3" /></div>
+      } @else if (recent.error()) {
+        <app-feedback tone="error" [message]="errorText(recent.error())" />
+        <button ttButton="secondary" (click)="recent.reload()">Retry meetings</button>
+      } @else if (recent.hasValue()) {
+        <ul class="tt-panel tt-list">
+          @for (item of recentMeetings(); track item.id) {
+            <li>
+              <a class="record" [routerLink]="[space.route(), 'meetings', item.id]">
+                <span class="tt-record-icon"><app-icon name="meeting" /></span>
+                <span class="record-copy">
+                  <strong>{{ item.title }}</strong>
+                  <small>{{ item.heldAt || item.createdAt | date: 'mediumDate' }}</small>
+                </span>
+                <app-status-tag
+                  [label]="item.hasTranscript ? 'Transcript added' : 'Needs transcript'"
+                  [tone]="item.hasTranscript ? 'confirmed' : 'draft'"
+                />
+                <app-icon name="chevron" />
+              </a>
+            </li>
+          } @empty {
+            <li class="list-heading empty-recent">
+              No meetings yet.
+              @if (canAddMeeting()) {
+                <a [routerLink]="[space.route(), 'meetings']" [queryParams]="{ create: 1 }"
+                  >Create one</a
+                >
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+    <section aria-labelledby="activity-heading">
+      <header class="panel-heading">
+        <h2 id="activity-heading">Activity</h2>
+        <a class="text-link" [routerLink]="[space.route(), 'history']">
+          View history <app-icon name="arrow" />
+        </a>
+      </header>
+      <div class="tt-panel activity-panel">
+        @if (activity.isLoading()) {
+          <app-loading label="Loading activity…" [rows]="3" />
+        } @else if (activity.error()) {
+          <app-feedback tone="error" [message]="errorText(activity.error())" />
+          <button ttButton="secondary" (click)="activity.reload()">Retry activity</button>
+        } @else if (activity.hasValue()) {
+          <ol class="tt-list activity-list">
+            @for (event of activity.value().slice(0, 4); track event.id) {
+              <li>
+                <span class="tt-record-icon">
+                  <app-icon [name]="event.outcomeId ? 'checkCircle' : 'clock'" />
+                </span>
+                <div>
+                  <strong>{{ activityLabel(event.action) }}</strong>
+                  @if (event.meetingTitle) {
+                    <span>{{ event.meetingTitle }}</span>
+                  }
+                  <time [attr.datetime]="event.occurredAt">{{
+                    event.occurredAt | date: 'MMM d, h:mm a'
+                  }}</time>
+                </div>
+              </li>
+            } @empty {
+              <li class="empty-recent">No activity yet.</li>
             }
-          </li>
+          </ol>
         }
-      </ul>
-    }
-  </section>
+      </div>
+    </section>
+  </div>
 }

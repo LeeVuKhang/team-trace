@@ -18,31 +18,37 @@ export type StatusTone = 'draft' | 'confirmed' | 'rejected' | 'neutral';
     }
     .tag {
       display: inline-flex;
-      min-height: 26px;
+      min-height: 23px;
+      gap: 6px;
+      overflow-wrap: anywhere;
       align-items: center;
-      padding: 4px 9px;
-      border: 1px solid var(--line);
-      border-radius: 999px;
+      padding: 2px 8px;
+      border-radius: 5px;
       background: var(--wash);
       color: var(--body);
       font-size: 11px;
-      font-weight: 650;
+      font-weight: 750;
       letter-spacing: 0.02em;
       text-transform: capitalize;
     }
+    .tag::before {
+      content: '';
+      width: 5px;
+      height: 5px;
+      flex: 0 0 5px;
+      border-radius: 50%;
+      background: currentColor;
+    }
     .draft {
-      border-color: #e2d5b7;
       background: var(--amber-bg);
       color: var(--amber);
     }
     .confirmed {
-      border-color: #bdd7c5;
-      background: var(--tint);
-      color: var(--teal);
+      background: var(--success-bg);
+      color: var(--success);
     }
     .rejected {
-      border-color: #e4c5c2;
-      background: #fbefee;
+      background: var(--danger-bg);
       color: var(--danger);
     }
   `,

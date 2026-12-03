@@ -1,15 +1,16 @@
 :host {
   display: block;
-  background: var(--wash);
+  background: var(--canvas);
 }
 .account-topbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 24px max(24px, calc((100vw - 1000px) / 2));
+  min-height: 70px;
+  padding: 12px max(24px, calc((100vw - 1000px) / 2));
   gap: 20px;
   border-bottom: 1px solid var(--line);
-  background: white;
+  background: var(--surface);
 }
 a:where(:not(.tt-button)) {
   color: var(--teal);
@@ -29,26 +30,37 @@ a:where(:not(.tt-button)) {
 }
 nav {
   display: flex;
-  gap: 12px;
-  margin-bottom: 24px;
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 20px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--wash);
 }
 nav button,
 nav a {
-  color: var(--teal);
+  min-height: 38px;
+  padding: 8px 13px;
+  border-radius: 6px;
   background: transparent;
-  padding: 12px 18px;
-  border-radius: 7px;
+  color: var(--body);
   text-decoration: none;
 }
 nav .active {
-  background: var(--tint);
-  font-weight: 650;
+  background: var(--surface);
+  color: var(--primary);
+  font-weight: 750;
+  box-shadow: var(--panel-shadow);
 }
 section {
-  background: white;
+  background: var(--surface);
   padding: 28px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-panel);
+  box-shadow: var(--panel-shadow);
 }
 dl {
   margin: 0;
@@ -89,8 +101,5 @@ dd {
 .embedded section {
   padding: 0;
   border: 0;
-}
-.embedded nav {
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
+  box-shadow: none;
 }

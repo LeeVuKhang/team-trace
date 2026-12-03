@@ -1,24 +1,46 @@
+@use '@fontsource-variable/plus-jakarta-sans';
 @use 'workspace-ui';
 
 :root {
   color-scheme: light;
-  --canvas: #f8faf9;
-  --surface: #ffffff;
-  --ink: #203b37;
-  --body: #465c57;
-  --muted: #596d65;
-  --line: #e3eae6;
-  --strong-line: #b5c5bd;
-  --control-line: #73877d;
-  --teal: #126454;
-  --teal-hover: #0c5143;
-  --tint: #eaf3ed;
-  --wash: #f1f6f2;
-  --amber: #866322;
-  --amber-bg: #faf2df;
-  --danger: #a33832;
-  --heading: Manrope, 'Segoe UI', sans-serif;
-  --font: 'DM Sans', 'Segoe UI', sans-serif;
+  --canvas: #f6f8fc;
+  --surface: #fff;
+  --ink: #14213b;
+  --body: #52627c;
+  --muted: #5b6b83;
+  --line: #e1e7f0;
+  --strong-line: #c4cfe0;
+  --control-line: #75859f;
+  --primary: #244fd4;
+  --primary-hover: #1c3eac;
+  --teal: var(--primary);
+  --teal-hover: var(--primary-hover);
+  --tint: #e9efff;
+  --wash: #eef2f9;
+  --amber: #843f12;
+  --amber-bg: #fff1e1;
+  --success: #156342;
+  --success-bg: #e7f6ee;
+  --success-line: #c0e1d0;
+  --danger: #a5302b;
+  --danger-bg: #fbefee;
+  --danger-line: #e4c5c2;
+  --radius-control: 8px;
+  --radius-panel: 12px;
+  --panel-shadow: 0 2px 9px #23335407;
+  --overlay-shadow: 0 12px 32px #14213b26;
+  --scrim: #101b3266;
+  --sidebar: #101b32;
+  --sidebar-text: #f4f7ff;
+  --sidebar-muted: #b5c2dc;
+  --sidebar-control: #1a2844;
+  --sidebar-line: #34405c;
+  --sidebar-hover: #22304b;
+  --sidebar-active: #253b74;
+  --banner: #111e48;
+  --banner-muted: #d2dcf9;
+  --font: 'Plus Jakarta Sans Variable', 'Segoe UI', sans-serif;
+  --heading: var(--font);
   --fast: 160ms;
   background: var(--canvas);
   color: var(--ink);
@@ -49,7 +71,7 @@ body {
   min-width: 320px;
   background: var(--canvas);
   color: var(--ink);
-  font: 15px/1.55 var(--font);
+  font: 14px/1.5 var(--font);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -81,7 +103,7 @@ input,
 textarea,
 select,
 summary {
-  outline-offset: 4px;
+  outline-offset: 3px;
 }
 
 button:focus-visible,
@@ -91,7 +113,7 @@ textarea:focus-visible,
 select:focus-visible,
 summary:focus-visible,
 [tabindex='0']:focus-visible {
-  outline: 3px solid var(--teal);
+  outline: 2px solid var(--primary);
   box-shadow: 0 0 0 2px var(--surface);
 }
 
@@ -101,7 +123,7 @@ h3 {
   color: var(--ink);
   font-family: var(--heading);
   overflow-wrap: anywhere;
-  font-weight: 650;
+  font-weight: 800;
   letter-spacing: -0.04em;
   text-wrap: balance;
 }

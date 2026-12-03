@@ -11,11 +11,11 @@
       Your reviews are up to date. Everything has a clear next step.
     }
   </span>
-  <p class="date"><app-icon name="calendar" /> {{ today }}</p>
+  <p class="date tt-date-chip"><app-icon name="calendar" /> {{ today }}</p>
 </app-page-header>
 
 @if (nextMeeting(); as next) {
-  <section class="focus-card" aria-labelledby="next-title">
+  <section class="focus-card tt-feature-banner" aria-labelledby="next-title">
     <div class="focus-copy">
       <p class="eyebrow"><span></span>Your next step</p>
       <h2 id="next-title">{{ next.title }}</h2>
@@ -30,7 +30,7 @@
         ><i></i>
         <span>{{ next.participants }} people</span>
       </div>
-      <a ttButton [routerLink]="[workspace.path('/review'), next.id]">
+      <a ttButton="secondary" [routerLink]="[workspace.path('/review'), next.id]">
         Review meeting <app-icon name="arrow" />
       </a>
       <p class="cta-helper"><app-icon name="clock" /> One task at a time. You make the call.</p>
