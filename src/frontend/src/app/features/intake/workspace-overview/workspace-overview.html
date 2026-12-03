@@ -140,7 +140,7 @@
       icon="checkCircle"
     >
       <a ttButton="secondary" [routerLink]="[space.route(), 'meetings']">Browse meetings</a>
-      @if (canAddMeeting() && !page()) {
+      @if (!inbox && canAddMeeting() && !page()) {
         <a ttButton="quiet" [routerLink]="[space.route(), 'meetings']" [queryParams]="{ create: 1 }"
           ><app-icon name="plus" /> Create meeting</a
         >

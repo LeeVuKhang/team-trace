@@ -64,8 +64,12 @@
     cursor: pointer;
   }
 
-  &:has(input:enabled:hover) .tt-button {
+  &:has(input:enabled:hover) .tt-button[data-variant='primary'] {
     background: var(--teal-hover);
+  }
+
+  &:has(input:enabled:hover) .tt-button[data-variant='secondary'] {
+    background: var(--wash);
   }
 
   &:has(input:focus-visible) .tt-button {
@@ -82,10 +86,20 @@
   }
 }
 
-.tt-file-selection {
-  overflow-wrap: anywhere;
-  color: var(--body);
-  font-size: 13px;
+.tt-narrow {
+  inline-size: min(100%, 620px);
+  margin-inline: auto;
+}
+
+.tt-narrow-panel {
+  padding: clamp(16px, 4vw, 28px);
+}
+
+.tt-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .tt-input {

@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,6 +8,7 @@ import {
   viewChild,
   ElementRef,
   inject,
+  linkedSignal,
   resource,
   signal,
 } from '@angular/core';
@@ -25,6 +26,7 @@ import { FormField } from '../../../shared/ui/form-field/form-field';
 import { Loading } from '../../../shared/ui/loading/loading';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
 import { StatusTag } from '../../../shared/ui/status-tag/status-tag';
+import { TranscriptPicker } from '../../../shared/ui/transcript-picker/transcript-picker';
 import {
   IntakeApi,
   MeetingRecord,
@@ -35,9 +37,11 @@ import {
 
 @Component({
   selector: 'app-meeting-source',
+  host: { '[class.tt-narrow]': 'firstTranscript() || !!meetingData.error()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DatePipe,
+    NgTemplateOutlet,
     FormsModule,
     RouterLink,
     Icon,
@@ -49,6 +53,7 @@ import {
     Loading,
     PageHeader,
     StatusTag,
+    TranscriptPicker,
   ],
   templateUrl: './meeting-source.html',
   styleUrl: './meeting-source.scss',
@@ -130,50 +135,31 @@ export class MeetingSource {
       this.meetingData.hasValue() &&
       !this.meetingData.value().meeting.archivedAt,
   );
-  protected readonly uploading = signal(false);
+  protected readonly firstTranscript = computed(
+    () => this.meetingData.hasValue() && this.meetingData.value().revisions.length === 0,
+  );
+  protected readonly uploading = linkedSignal({ source: this.path, computation: () => false });
   protected readonly archiving = signal(false);
   protected readonly busy = signal(false);
-  protected readonly file = signal<File | null>(null);
-  protected readonly reason = signal('');
-  protected readonly message = signal('');
-  protected readonly error = signal('');
-  protected readonly fileError = signal('');
+  protected readonly file = linkedSignal<string, File | null>({
+    source: this.path,
+    computation: () => null,
+  });
+  protected readonly reason = linkedSignal({ source: this.path, computation: () => '' });
+  protected readonly message = linkedSignal({ source: this.path, computation: () => '' });
+  protected readonly error = linkedSignal({ source: this.path, computation: () => '' });
   protected readonly errorText = intakeError;
 
   protected openUpload(): void {
-    this.file.set(null);
-    this.reason.set('');
-    this.error.set('');
-    this.fileError.set('');
+    this.closeUpload();
     this.uploading.set(true);
   }
 
-  protected readonly dragging = signal(false);
-  protected dragOver(event: DragEvent): void {
-    if (this.busy()) return;
-    event.preventDefault();
-    this.dragging.set(true);
-  }
-  protected drop(event: DragEvent, input: HTMLInputElement): void {
-    event.preventDefault();
-    this.dragging.set(false);
-    const files = event.dataTransfer?.files;
-    if (this.busy() || !files?.length) return;
-    input.files = files;
-    this.pick(files.item(0));
-  }
-  protected fileSize(bytes: number): string {
-    return bytes < 1024 ? bytes + ' B' : (bytes / 1024).toFixed(1) + ' KB';
-  }
-  protected choose(event: Event): void {
-    this.pick((event.target as HTMLInputElement).files?.item(0) ?? null);
-  }
-  private pick(file: File | null): void {
-    const valid =
-      !file ||
-      (file.size > 0 && file.size <= 2 * 1024 * 1024 && file.name.toLowerCase().endsWith('.vtt'));
-    this.file.set(valid ? file : null);
-    this.fileError.set(valid ? '' : 'Choose a non-empty VTT file of at most 2 MiB.');
+  protected closeUpload(): void {
+    this.file.set(null);
+    this.reason.set('');
+    this.error.set('');
+    this.uploading.set(false);
   }
 
   protected async upload(): Promise<void> {
@@ -181,6 +167,7 @@ export class MeetingSource {
     const file = this.file();
     if (
       !current ||
+      this.meetingData.isLoading() ||
       !file ||
       !this.canUpload() ||
       (current.revisions.length && !this.reason().trim())
@@ -223,6 +210,7 @@ export class MeetingSource {
       this.archiving.set(false);
       this.revisionPage.set(0);
       if (endpoint === '/transcript-revisions') {
+        this.closeUpload();
         this.segmentPage.set(null);
         if (result?.jobId) {
           await this.router.navigate([...this.meetingLink(), 'runs', result.jobId]);

@@ -2,6 +2,11 @@
 
 The real workflow starts at `/app/workspaces`. Open a workspace, create a meeting, add its WebVTT transcript, then open analysis and review. For an existing meeting, open **Transcript** from its analysis page to inspect or replace the source. Production uses the same shell and UI components as the sample. Its data and permissions come from the cookie-authenticated APIs described in [analysis v1](../architecture/analysis-contract.md) and [review v1](../architecture/outcome-review-contract.md). The sample remains available at `/workspaces` and `/w/...`.
 
+After meeting creation, the transcript page shows the upload form in the workspace shell. It accepts
+one WebVTT file of up to 2 MiB from the picker or drop area. Saving the revision requests analysis.
+The **Replace transcript** dialog uses the same picker and still requires a reason. The demo import
+accepts TXT, VTT, or SRT and previews the selected text in the browser.
+
 ## Routes and workflow
 
 | Route | Purpose |

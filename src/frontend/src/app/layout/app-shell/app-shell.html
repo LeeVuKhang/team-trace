@@ -194,6 +194,8 @@
       }
       @if (signedOut()) {
         <app-empty-state
+          class="tt-narrow"
+          [pageHeading]="true"
           title="Sign in to continue"
           description="Your session is no longer active."
           icon="shield"
@@ -204,12 +206,14 @@
         <app-loading label="Loading workspace…" [rows]="3" />
       } @else if (session?.error(); as message) {
         <app-empty-state
+          class="tt-narrow"
+          [pageHeading]="true"
           title="Workspace unavailable"
           [description]="message"
           icon="grid"
           appearance="panel"
         >
-          <a ttButton="secondary" [routerLink]="directoryPath">All workspaces</a>
+          <a ttButton [routerLink]="directoryPath">All workspaces</a>
           <button ttButton="quiet" type="button" (click)="session?.retry()">Try again</button>
         </app-empty-state>
       } @else {

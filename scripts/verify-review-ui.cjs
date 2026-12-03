@@ -157,7 +157,7 @@ async function fixtureReady() {
         (_, i) =>
           `00:00.000 --> 00:01.000\n<v Speaker>Segment ${i + 1}: check fixtures &lt;img src=x onerror=window.__fixtureInjection=true&gt;\n\n`,
       ).join("");
-    await page.getByRole("button", { name: "Add transcript", exact: true }).click();
+    await page.getByRole("heading", { name: "Add transcript", exact: true }).waitFor();
     await control({ model: "unconfigured" });
     await page.getByLabel("VTT file").setInputFiles({
       name: "synthetic.vtt",
@@ -809,7 +809,7 @@ async function fixtureReady() {
     await page.getByRole("button", { name: "Create meeting", exact: true }).click();
     await page.getByLabel("Meeting title", { exact: true }).fill("Transcript revision fixture");
     await page.getByRole("dialog", { name: "Create meeting" }).getByRole("button", { name: "Create meeting", exact: true }).click();
-    await page.getByRole("button", { name: "Add transcript", exact: true }).click();
+    await page.getByRole("heading", { name: "Add transcript", exact: true }).waitFor();
     const upload = (name, content) => page.getByLabel("VTT file", { exact: true }).setInputFiles({
       name,
       mimeType: "text/vtt",

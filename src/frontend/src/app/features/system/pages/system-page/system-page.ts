@@ -16,16 +16,13 @@ import { Button } from '../../../../shared/ui/button';
   },
   styles: `
     :host {
-      display: grid;
-      min-height: 60vh;
-      place-items: center;
-    }
-    app-empty-state {
-      inline-size: min(100%, 520px);
+      display: block;
+      padding: clamp(12px, 3vw, 28px) 12px 0;
     }
   `,
   template: `
     <app-empty-state
+      class="tt-narrow"
       icon="shield"
       [pageHeading]="true"
       [title]="content().title"

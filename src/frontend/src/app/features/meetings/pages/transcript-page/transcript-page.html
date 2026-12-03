@@ -27,46 +27,51 @@
     >Return to meeting <app-icon name="arrow"
   /></a>
 } @else if (previewMode()) {
-  <app-page-header title="Transcript not found" eyebrow="">
-    <span pageDescription>This source is not available in the sample workspace.</span>
-  </app-page-header>
-  <a ttButton [routerLink]="workspace.path('/meetings')"
-    >Return to meetings <app-icon name="arrow"
-  /></a>
-} @else {
-  <a class="text-link back-link" [routerLink]="workspace.path('/meetings')"
-    ><app-icon name="back" /> Back to meetings</a
+  <app-empty-state
+    class="tt-narrow"
+    [pageHeading]="true"
+    icon="meeting"
+    title="Transcript not found"
+    description="This source is not available in the sample workspace."
   >
-  <app-page-header title="Start with the conversation" eyebrow="">
-    <span pageDescription>Add a transcript to preview its original text.</span>
-  </app-page-header>
-  <form class="import-form" (submit)="previewTranscript(); $event.preventDefault()">
-    <app-form-field fieldId="transcript-file" label="Meeting transcript">
-      <span class="tt-file-picker">
-        <span class="tt-button" aria-hidden="true">
-          <app-icon name="upload" /> {{ selectedFile() ? 'Change file' : 'Choose file' }}
-        </span>
-        <input
-          id="transcript-file"
-          [attr.aria-invalid]="error() ? 'true' : null"
-          type="file"
-          accept=".txt,.vtt,.srt"
-          [disabled]="busy()"
-          [attr.aria-describedby]="error() ? 'file-help import-error' : 'file-help'"
-          (change)="chooseFile($event)"
-        />
-      </span>
-      <p class="tt-file-selection" role="status">
-        {{ selectedFile()?.name || 'No file selected' }}
+    <a ttButton [routerLink]="workspace.path('/meetings')"
+      >Return to meetings <app-icon name="arrow"
+    /></a>
+  </app-empty-state>
+} @else {
+  <div class="tt-narrow">
+    <a class="text-link back-link" [routerLink]="workspace.path('/meetings')"
+      ><app-icon name="back" /> Back to meetings</a
+    >
+    <app-page-header title="Start with the conversation" eyebrow="">
+      <span pageDescription>Add a transcript to preview its original text.</span>
+    </app-page-header>
+    <form
+      class="tt-form tt-panel tt-narrow-panel"
+      (submit)="$event.preventDefault(); previewTranscript()"
+      [attr.aria-busy]="busy()"
+    >
+      <app-transcript-picker
+        label="Meeting transcript"
+        accept=".txt,.vtt,.srt"
+        formats="TXT, VTT, or SRT"
+        [(file)]="selectedFile"
+        (fileChange)="error.set('')"
+        [disabled]="busy()"
+      />
+      <p class="import-note">
+        The file stays in this browser session. This preview does not run AI analysis.
       </p>
-    </app-form-field>
-    <p class="file-help" id="file-help">
-      TXT, VTT, or SRT · up to 2 MB. The file stays in this browser session. This preview does not
-      run AI analysis.
-    </p>
-    <app-feedback id="import-error" [message]="error()" tone="error" />
-    <button ttButton type="submit" [disabled]="busy()">
-      {{ busy() ? 'Reading transcript…' : 'Preview transcript' }} <app-icon name="arrow" />
-    </button>
-  </form>
+      @if (error()) {
+        <app-feedback [message]="error()" tone="error" [focusOnShow]="true" />
+      }
+      @if (selectedFile()) {
+        <div class="tt-form-actions">
+          <button ttButton type="submit" [disabled]="busy()">
+            {{ busy() ? 'Reading transcript…' : 'Preview transcript' }} <app-icon name="arrow" />
+          </button>
+        </div>
+      }
+    </form>
+  </div>
 }

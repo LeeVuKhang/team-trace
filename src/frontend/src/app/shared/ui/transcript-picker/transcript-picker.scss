@@ -1,0 +1,70 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+.drop-zone {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: clamp(17px, 4vw, 30px) clamp(12px, 4vw, 22px);
+  border: 1px dashed var(--control-line);
+  border-radius: var(--radius-panel);
+  background: var(--wash);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.drop-zone.dragging {
+  border-color: var(--teal);
+  background: var(--tint);
+}
+
+.drop-zone.has-file {
+  border-style: solid;
+}
+
+.upload-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: var(--radius-control);
+  background: var(--tint);
+  color: var(--teal);
+}
+
+.selection,
+.drop-title,
+.hint {
+  margin: 0;
+}
+
+.selection:empty {
+  position: absolute;
+}
+
+.error:empty {
+  margin: 0;
+}
+
+.selection,
+.drop-title {
+  font-weight: 650;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tt-file-picker {
+  margin-top: 6px;
+}
+
+.error {
+  margin: 8px 0 0;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
