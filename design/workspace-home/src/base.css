@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @import "./overview.css";
-@import "./desk.css";
 
 @theme inline {
   --color-background: var(--ui-bg, #fff);

@@ -70,6 +70,7 @@ const metricCards = [
     filter: "confirmed",
   },
 ];
+const featuredMeeting = meetings.find(({ id }) => id === "launch");
 const activityIcons = { check: Check, sparkles: Sparkles, upload: Upload };
 
 function meetingStatus(status) {
@@ -263,10 +264,11 @@ export function WorkspaceOverview({ open, selectMeeting }) {
               <h2>Q4 Launch Readiness</h2>
               <p>3 AI drafts are ready to check against the transcript.</p>
               <div className="banner-actions">
-                <Button className="banner-primary" asChild>
-                  <a href="/review-desk?meeting=launch">
-                    Review meeting <ArrowRight size={16} />
-                  </a>
+                <Button
+                  className="banner-primary"
+                  onClick={() => selectMeeting(featuredMeeting)}
+                >
+                  View meeting <ArrowRight size={16} />
                 </Button>
                 <button
                   className="banner-link"

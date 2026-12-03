@@ -3,15 +3,10 @@ import { createRoot } from "react-dom/client";
 import { ConfigProvider, Modal, Upload } from "antd";
 import { Bell, FileText, Search, UploadCloud } from "lucide-react";
 import "@fontsource-variable/plus-jakarta-sans";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/newsreader";
 import "./base.css";
 import { Button } from "./ui/button";
 import { meetings } from "./data";
 import { WorkspaceOverview } from "./overview";
-import { ReviewDesk } from "./desk";
-
-const desk = location.pathname.startsWith("/review-desk");
 
 function App() {
   const [dialog, setDialog] = useState(null);
@@ -20,15 +15,13 @@ function App() {
   const [meeting, setMeeting] = useState(meetings[0]);
   const selectMeeting = (next) => {
     setMeeting(next);
-    setDialog(desk ? null : "meeting");
+    setDialog("meeting");
   };
   const open = (next) => {
     setQuery("");
     setUploaded("");
     setDialog(next);
   };
-  const common = { open, meeting, selectMeeting };
-
   useEffect(() => {
     function onKeyDown(event) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -44,18 +37,16 @@ function App() {
     <ConfigProvider
       theme={{
         token: {
-          colorPrimary: desk ? "#a33d2b" : "#244fd4",
-          fontFamily: desk
-            ? "Inter Variable, sans-serif"
-            : "Plus Jakarta Sans Variable, sans-serif",
-          colorText: desk ? "#282820" : "#13213b",
-          colorTextSecondary: desk ? "#656258" : "#56647b",
-          borderRadius: desk ? 6 : 9,
+          colorPrimary: "#244fd4",
+          fontFamily: "Plus Jakarta Sans Variable, sans-serif",
+          colorText: "#13213b",
+          colorTextSecondary: "#56647b",
+          borderRadius: 9,
           fontSize: 14,
         },
       }}
     >
-      {desk ? <ReviewDesk {...common} /> : <WorkspaceOverview {...common} />}
+      <WorkspaceOverview open={open} selectMeeting={selectMeeting} />
       <Modal
         open={!!dialog}
         onCancel={() => setDialog(null)}
@@ -144,13 +135,6 @@ function App() {
                 <FileText size={16} /> {outcome.title}
               </p>
             ))}
-            {meeting.outcomes?.length > 0 && (
-              <Button asChild>
-                <a href={"/review-desk?meeting=" + meeting.id}>
-                  Open Review Desk
-                </a>
-              </Button>
-            )}
           </div>
         )}
         {dialog === "workspace" && (
