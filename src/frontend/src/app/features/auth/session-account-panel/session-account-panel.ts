@@ -6,34 +6,28 @@ import {
   computed,
   inject,
   input,
-  signal,
+  output,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { AuthService } from '../../../../core/auth/auth';
-import { accountReturnUrl, providerLabel } from '../../../../core/auth/auth-models';
-import { Button } from '../../../../shared/ui/button';
-import { Feedback } from '../../../../shared/ui/feedback/feedback';
-import { PageHeader } from '../../../../shared/ui/page-header/page-header';
+import { Router } from '@angular/router';
+import { AuthService } from '../../../core/auth/auth';
+import { AccountSection, providerLabel } from '../../../core/auth/auth-models';
+import { Button } from '../../../shared/ui/button';
+import { Feedback } from '../../../shared/ui/feedback/feedback';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive, Button, Feedback, PageHeader],
-  selector: 'app-session-account-page',
-  styleUrl: './session-account-page.scss',
-  templateUrl: './session-account-page.html',
+  imports: [Button, Feedback],
+  selector: 'app-session-account-panel',
+  styleUrl: './session-account-panel.scss',
+  templateUrl: './session-account-panel.html',
 })
-export class SessionAccountPage {
+export class SessionAccountPanel {
   protected readonly auth = inject(AuthService);
-  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly data = toSignal(this.route.data, { initialValue: this.route.snapshot.data });
-  readonly embedded = input(false);
-  protected readonly panelSection = signal<'profile' | 'security'>('profile');
-  protected readonly security = computed(() =>
-    this.embedded() ? this.panelSection() === 'security' : this.data()['mode'] === 'security',
-  );
+  readonly section = input.required<AccountSection>();
+  readonly sectionChange = output<AccountSection>();
+  protected readonly security = computed(() => this.section() === 'security');
   protected readonly providerLabel = providerLabel;
 
   @HostListener('window:focus')
@@ -53,7 +47,7 @@ export class SessionAccountPage {
       await this.router.navigate(['/login'], {
         queryParams: {
           notice: 'expired',
-          returnUrl: accountReturnUrl(this.router.url),
+          returnUrl: '/account/' + this.section(),
         },
         replaceUrl: true,
       });

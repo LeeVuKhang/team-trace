@@ -84,7 +84,7 @@ import { Icon } from '../../../../shared/icon/icon';
   `,
   styles: `
     .unread {
-      background: #f4f9f5;
+      background: var(--wash);
     }
     .notification-icon {
       display: grid;

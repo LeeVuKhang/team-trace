@@ -7,11 +7,10 @@
   font-size: 13px;
 }
 
-.import-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 620px;
-  margin-top: 25px;
+.import-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .file-help {
@@ -31,14 +30,4 @@
   font: 13px/1.7 var(--font);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-@media (max-width: 520px) {
-  .primary {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  input {
-    font-size: 16px;
-  }
 }

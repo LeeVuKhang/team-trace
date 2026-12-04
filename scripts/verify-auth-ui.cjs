@@ -65,14 +65,18 @@ async function main() {
     runtimeErrors: [],
   };
   try {
-    browser = await chromium.launch({ channel: "msedge", headless: true });
+    const executablePath = process.env.CHROME_BIN;
+    browser = await chromium.launch({
+      ...(executablePath ? { executablePath } : { channel: "msedge" }),
+      headless: true,
+    });
     const page = await browser.newPage({
       viewport: { width: 1440, height: 1000 },
     });
     page.on("pageerror", (error) => report.runtimeErrors.push(error.message));
     await page.goto(origin + "/login");
     await page
-      .getByText("Sign-in is not available yet.", { exact: false })
+      .getByText("Sign-in is temporarily unavailable.", { exact: false })
       .waitFor();
     assert.equal(await page.locator("input[type=password]").count(), 0);
     report.checks.push(
@@ -105,6 +109,9 @@ async function main() {
       name: "Synthetic reviewer",
       email: null,
     };
+    await page.route("**/api/workspaces?page=0", (route) =>
+      route.fulfill({ json: [] }),
+    );
     await page.route("**/api/auth/**", async (route) => {
       const url = new URL(route.request().url());
       if (url.pathname.endsWith("/providers")) {
@@ -186,7 +193,7 @@ async function main() {
       "Continue",
     );
     await page.keyboard.press("Enter");
-    await page.waitForURL("**/account/profile");
+    await page.waitForURL("**/app/workspaces?account=profile");
     await page.getByText("Synthetic reviewer", { exact: true }).waitFor();
     assert.equal(
       lastLogin,
@@ -211,15 +218,13 @@ async function main() {
         fullPage: true,
       });
     }
-    await page.getByRole("link", { name: "Security", exact: true }).click();
-    await page
-      .getByRole("heading", { name: "Account security", exact: true })
-      .waitFor();
+    await page.getByRole("button", { name: "Security", exact: true }).click();
+    await page.waitForURL("**/app/workspaces?account=security");
     await page.getByText("Active in this browser", { exact: true }).waitFor();
     logoutStatus = 500;
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await page.getByText("Could not sign out.", { exact: false }).waitFor();
-    assert.ok(page.url().endsWith("/account/security"));
+    assert.ok(page.url().endsWith("/app/workspaces?account=security"));
     logoutStatus = 204;
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await page.waitForURL("**/login?notice=signed-out");

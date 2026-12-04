@@ -16,12 +16,10 @@
       <a ttButton [routerLink]="meetingLink()"
         >Open analysis and review <app-icon name="arrow"
       /></a>
-    } @else if (canUpload()) {
-      <button ttButton (click)="openUpload()"><app-icon name="upload" /> Add transcript</button>
     }
   </app-page-header>
   <app-feedback tone="success" [message]="message()" />
-  @if (!uploading() && !archiving()) {
+  @if (!canUpload() || (data.revisions.length && !uploading() && !file() && !archiving())) {
     <app-feedback tone="error" [message]="error()" />
   }
   @if (data.meeting.archivedAt) {
@@ -173,23 +171,21 @@
         }
       }
     </section>
+  } @else if (canUpload()) {
+    <section class="tt-panel tt-narrow-panel" aria-labelledby="add-transcript">
+      <h2 id="add-transcript" class="upload-heading">Add transcript</h2>
+      <ng-container
+        [ngTemplateOutlet]="uploadForm"
+        [ngTemplateOutletContext]="{ replacing: false }"
+      />
+    </section>
   } @else {
     <app-empty-state
       title="No transcript yet"
-      [description]="
-        canUpload()
-          ? 'Upload the WebVTT (.vtt) file exported from your meeting tool. TeamTrace then drafts the summary, decisions and tasks for your review.'
-          : 'The transcript appears here when it is added to the meeting.'
-      "
+      description="The transcript appears here when it is added to the meeting."
       icon="upload"
       appearance="panel"
-    >
-      @if (canUpload()) {
-        <button ttButton type="button" (click)="openUpload()">
-          <app-icon name="upload" /> Upload transcript
-        </button>
-      }
-    </app-empty-state>
+    />
   }
   @if (!data.meeting.archivedAt && space.access()?.canReview) {
     <details class="meeting-actions">
@@ -200,96 +196,63 @@
     </details>
   }
 }
-@if (uploading()) {
-  @let replacing = meetingData.hasValue() && meetingData.value().revisions.length > 0;
+@if (!firstTranscript() && canUpload() && (uploading() || file())) {
   <app-dialog
-    [title]="replacing ? 'Replace transcript' : 'Add transcript'"
-    [description]="
-      replacing
-        ? 'The new transcript becomes the source for future analyses. Earlier revisions remain in the meeting history.'
-        : ''
-    "
-    (closed)="!busy() && uploading.set(false)"
+    title="Replace transcript"
+    description="The new transcript becomes the source for future analyses. Earlier revisions remain in the meeting history."
+    (closed)="!busy() && closeUpload()"
   >
-    <form class="tt-form" (ngSubmit)="upload()">
-      <app-feedback tone="error" [message]="error()" [focusOnShow]="true" />
-      <app-form-field
-        fieldId="transcript-file"
-        label="VTT file"
-        hint="WebVTT file up to 2 MiB."
-        [error]="fileError()"
-      >
-        <div
-          class="drop-zone"
-          [class.dragging]="dragging()"
-          [class.has-file]="file()"
-          (dragover)="dragOver($event)"
-          (dragleave)="dragging.set(false)"
-          (drop)="drop($event, fileInput)"
-        >
-          <app-icon name="upload" />
-          <p class="drop-copy">
-            @if (file(); as chosen) {
-              <strong>{{ chosen.name }}</strong> · {{ fileSize(chosen.size) }}
-            } @else {
-              Drag a <strong>.vtt</strong> file here, or choose one below.
-            }
-          </p>
-          <input
-            #fileInput
-            id="transcript-file"
-            type="file"
-            accept=".vtt"
-            class="tt-input"
-            required
-            [disabled]="busy()"
-            [attr.aria-invalid]="fileError() ? 'true' : null"
-            [attr.aria-describedby]="
-              fileError() ? 'transcript-file-hint transcript-file-error' : 'transcript-file-hint'
-            "
-            (change)="choose($event)"
-          />
-        </div>
-      </app-form-field>
-      @if (replacing) {
-        <app-form-field fieldId="transcript-reason" label="Reason for replacing the transcript">
-          <textarea
-            id="transcript-reason"
-            name="reason"
-            class="tt-input"
-            required
-            maxlength="1000"
-            [(ngModel)]="reason"
-            [disabled]="busy()"
-          ></textarea>
-        </app-form-field>
-      }
-      <div class="tt-actions">
-        <button
-          ttButton
-          type="submit"
-          [disabled]="
-            busy() ||
-            !canUpload() ||
-            meetingData.isLoading() ||
-            !file() ||
-            (replacing && !reason().trim())
-          "
-        >
-          {{ busy() ? 'Saving…' : replacing ? 'Replace transcript' : 'Save transcript revision' }}
-        </button>
-        <button
-          ttButton="secondary"
-          type="button"
-          [disabled]="busy()"
-          (click)="uploading.set(false)"
-        >
-          Cancel
-        </button>
-      </div>
-    </form>
+    <ng-container [ngTemplateOutlet]="uploadForm" [ngTemplateOutletContext]="{ replacing: true }" />
   </app-dialog>
 }
+<ng-template #uploadForm let-replacing="replacing">
+  <form class="tt-form" (ngSubmit)="upload()" [attr.aria-busy]="busy()">
+    <app-transcript-picker
+      label="VTT file"
+      accept=".vtt"
+      formats="WebVTT (.vtt)"
+      [(file)]="file"
+      (fileChange)="error.set('')"
+      [disabled]="busy() || meetingData.isLoading()"
+    />
+    @if (replacing && file()) {
+      <app-form-field fieldId="transcript-reason" label="Reason for replacing the transcript">
+        <textarea
+          id="transcript-reason"
+          name="reason"
+          class="tt-input"
+          required
+          maxlength="1000"
+          [(ngModel)]="reason"
+          [disabled]="busy()"
+        ></textarea>
+      </app-form-field>
+    }
+    @if (error() && !archiving()) {
+      <app-feedback tone="error" [message]="error()" [focusOnShow]="true" />
+    }
+    @if (replacing || file()) {
+      <div class="tt-form-actions">
+        @if (replacing) {
+          <button ttButton="secondary" type="button" [disabled]="busy()" (click)="closeUpload()">
+            Cancel
+          </button>
+        }
+        @if (file()) {
+          <button
+            ttButton
+            type="submit"
+            [disabled]="
+              busy() || !canUpload() || meetingData.isLoading() || (replacing && !reason().trim())
+            "
+          >
+            {{ busy() ? 'Saving…' : replacing ? 'Replace transcript' : 'Save transcript revision' }}
+          </button>
+        }
+      </div>
+    }
+  </form>
+</ng-template>
 @if (archiving()) {
   <app-dialog
     title="Archive this meeting?"

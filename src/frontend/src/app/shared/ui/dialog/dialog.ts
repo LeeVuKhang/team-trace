@@ -50,7 +50,7 @@ import { Icon } from '../../icon/icon';
       border-radius: 16px;
       background: var(--surface);
       color: var(--ink);
-      box-shadow: 0 24px 100px #203b372a;
+      box-shadow: 0 24px 100px #14213b2a;
     }
     dialog.side-panel {
       box-sizing: border-box;
@@ -64,7 +64,7 @@ import { Icon } from '../../icon/icon';
       border-width: 0 0 0 1px;
     }
     dialog::backdrop {
-      background: #182e2966;
+      background: var(--scrim);
     }
     header {
       display: flex;

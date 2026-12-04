@@ -92,28 +92,28 @@
               >
             </p>
           }
-          @if (selected.status === 'Queued' || selected.status === 'Running') {
-            <app-loading
-              [label]="
-                selected.status === 'Queued'
-                  ? 'Waiting to start analysis…'
-                  : selected.progress &&
-                      selected.progress.completedChunks === selected.progress.totalChunks
-                    ? 'Reconciling extracted results…'
-                    : 'Analyzing transcript… You can leave this page and return for updates.'
-              "
-            />
+          @if (selected.status === 'Queued') {
+            <app-loading label="Waiting to start analysis…" />
+          } @else if (selected.status === 'Running') {
+            @let percent = transcriptPercent();
+            <p class="analysis-progress-label" role="status">
+              @if (percent === 100) {
+                Reconciling extracted results and finalizing analysis…
+              } @else if (percent !== null) {
+                Transcript processing · <strong>{{ percent }}%</strong>
+              } @else {
+                Analyzing transcript… You can leave this page and return for updates.
+              }
+            </p>
+            <progress
+              class="analysis-progress-bar"
+              [attr.aria-label]="percent === 100 ? 'Finalizing analysis' : 'Transcript processing'"
+              [attr.value]="percent === 100 ? null : percent"
+              max="100"
+            ></progress>
           }
           @if (selected.progress; as progress) {
             @if (selected.status !== 'Succeeded') {
-              <p aria-live="polite">
-                Processed {{ progress.completedChunks }} of {{ progress.totalChunks }} chunks
-              </p>
-              <progress
-                aria-label="Transcript chunks processed"
-                [value]="progress.completedChunks"
-                [max]="progress.totalChunks"
-              ></progress>
               @if (progress.unreconciledPreview.length) {
                 <details>
                   <summary>Unreconciled preview</summary>

@@ -56,11 +56,17 @@ import { Icon } from '../../icon/icon';
       background: var(--surface);
       border: 1px solid var(--strong-line);
       border-radius: 9px;
-      box-shadow: 0 10px 32px #203b3714;
+      box-shadow: var(--overlay-shadow);
     }
     button.full-width {
       width: 100%;
       justify-content: space-between;
+      background: var(--menu-trigger-background, transparent);
+      border-color: var(--menu-trigger-border, transparent);
+      color: var(--menu-trigger-color, var(--body));
+    }
+    button.full-width:hover {
+      background: var(--menu-trigger-hover, var(--wash));
     }
     .menu-panel.full-width {
       left: 0;

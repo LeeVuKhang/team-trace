@@ -35,18 +35,21 @@ export interface TabOption {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      min-height: 38px;
-      padding: 8px 13px;
+      min-height: 34px;
+      padding: 6px 12px;
       background: transparent;
       border-radius: 6px;
       color: var(--body);
       font-size: 12px;
     }
+    button:hover {
+      color: var(--primary);
+    }
     button[aria-pressed='true'] {
       background: var(--surface);
       color: var(--teal);
-      box-shadow: 0 1px 3px #203b3712;
-      font-weight: 650;
+      box-shadow: 0 1px 3px #14213b12;
+      font-weight: 750;
     }
     span {
       font-size: 11px;

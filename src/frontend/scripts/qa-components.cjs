@@ -146,12 +146,16 @@ fs.mkdirSync(output, { recursive: true });
     pass('Non-task editor retains hidden owner/date references and saves its draft');
 
     await go('/w/product-team/meetings/import');
-    await page.getByRole('button', { name: 'Preview transcript', exact: true }).click();
-    await page.getByText('Choose a transcript to preview.', { exact: true }).waitFor();
     assert.equal(
-      await page.locator('#import-error [role=alert]').innerText(),
-      'Choose a transcript to preview.',
+      await page.getByRole('button', { name: 'Preview transcript', exact: true }).count(),
+      0,
     );
+    await page.getByLabel('Meeting transcript', { exact: true }).setInputFiles({
+      name: 'wrong.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('unsupported'),
+    });
+    await page.getByText('Choose a supported file: TXT, VTT, or SRT.', { exact: true }).waitFor();
     await described();
     await page.getByLabel('Meeting transcript', { exact: true }).setInputFiles({
       name: 'preview.txt',

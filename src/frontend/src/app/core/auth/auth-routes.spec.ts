@@ -26,6 +26,20 @@ describe('real authentication and demo routes', () => {
   beforeEach(async () => {
     sessionStorage.clear();
     navigate.mockReset();
+    Object.defineProperties(HTMLDialogElement.prototype, {
+      showModal: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = true;
+        },
+      },
+      close: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = false;
+        },
+      },
+    });
     vi.stubGlobal('matchMedia', () => ({
       matches: false,
       addEventListener: vi.fn(),
@@ -45,6 +59,9 @@ describe('real authentication and demo routes', () => {
   });
   afterEach(() => {
     http.verify();
+    harness.fixture.destroy();
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
     vi.unstubAllGlobals();
     sessionStorage.clear();
   });
@@ -62,6 +79,11 @@ describe('real authentication and demo routes', () => {
     const request = await vi.waitFor(() => http.expectOne('/api/auth/me'));
     request.flush(identity);
     await navigation;
+    harness.detectChanges();
+    const workspaces = await vi.waitFor(() => http.expectOne('/api/workspaces?page=0'), {
+      timeout: 3500,
+    });
+    workspaces.flush([]);
     await harness.fixture.whenStable();
     harness.detectChanges();
   }
@@ -178,7 +200,10 @@ describe('real authentication and demo routes', () => {
     expect(harness.routeNativeElement!.textContent).toContain('Real identity');
     expect(harness.routeNativeElement!.textContent).toContain('Not provided');
     expect(harness.routeNativeElement!.querySelector('input')).toBeNull();
-    harness.routeNativeElement!.querySelector<HTMLButtonElement>('button')!.click();
+    const signOut = [...harness.routeNativeElement!.querySelectorAll('dialog button')].find(
+      (button) => button.textContent?.trim() === 'Sign out',
+    ) as HTMLButtonElement;
+    signOut.click();
     http.expectOne('/api/auth/csrf').flush({ token: 'test-csrf', headerName: 'X-CSRF-Token' });
     const logout = await vi.waitFor(() => http.expectOne('/api/auth/logout'));
     logout.flush(null, { status: 204, statusText: 'No Content' });
@@ -208,9 +233,12 @@ describe('real authentication and demo routes', () => {
     http.expectOne('/api/auth/me').error(new ProgressEvent('error'));
     await harness.fixture.whenStable();
     harness.detectChanges();
-    expect(TestBed.inject(Router).url).toBe('/account/profile');
+    expect(TestBed.inject(Router).url).toBe('/app/workspaces?account=profile');
     expect(harness.routeNativeElement!.textContent).toContain('could not verify your session');
-    harness.routeNativeElement!.querySelector<HTMLButtonElement>('button')!.click();
+    const retry = [...harness.routeNativeElement!.querySelectorAll('dialog button')].find(
+      (button) => button.textContent?.trim() === 'Try again',
+    ) as HTMLButtonElement;
+    retry.click();
     http.expectOne('/api/auth/me').flush(identity);
     await harness.fixture.whenStable();
     harness.detectChanges();

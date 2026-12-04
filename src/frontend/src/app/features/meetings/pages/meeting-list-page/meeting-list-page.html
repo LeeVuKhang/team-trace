@@ -5,7 +5,7 @@
   /></a>
 </app-page-header>
 
-<div class="tt-record-list">
+<section class="tt-record-list" aria-label="Meeting library">
   @for (meeting of workspace.meetings(); track meeting.id) {
     <a class="tt-record-row" [routerLink]="[workspace.path('/meetings'), meeting.id]">
       <span class="tt-record-icon"><app-icon name="meeting" /></span>
@@ -30,14 +30,11 @@
       <span class="tt-record-meta">Preview <app-icon name="chevron" /></span>
     </a>
   }
-</div>
-
-@if (!workspace.meetings().length && !workspace.importedTranscript()) {
-  <div class="tt-panel">
+  @if (!workspace.meetings().length && !workspace.importedTranscript()) {
     <app-empty-state
       title="Your first conversation starts here"
       description="Add a transcript to start bringing your team's meeting context together."
       icon="meeting"
     />
-  </div>
-}
+  }
+</section>

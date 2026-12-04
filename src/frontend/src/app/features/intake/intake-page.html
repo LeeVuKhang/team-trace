@@ -73,13 +73,9 @@
           @if (search().trim() && page() === 0) {
             <app-empty-state
               title="No matching meetings"
-              description="Try another title or search under a different status."
+              description="Edit or clear the search above, or choose a different status."
               icon="search"
-            >
-              <button ttButton="secondary" type="button" (click)="changeSearch('')">
-                Clear search
-              </button>
-            </app-empty-state>
+            />
           } @else {
             <app-empty-state
               icon="meeting"
@@ -100,11 +96,6 @@
                       : 'Meetings appear here when someone adds them to the workspace.'
               "
             >
-              @if (!page() && state() === 'active' && space.access()?.canWrite) {
-                <button ttButton type="button" (click)="createDialog()">
-                  <app-icon name="plus" /> Create your first meeting
-                </button>
-              }
             </app-empty-state>
           }
         </li>

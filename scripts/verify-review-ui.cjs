@@ -157,7 +157,7 @@ async function fixtureReady() {
         (_, i) =>
           `00:00.000 --> 00:01.000\n<v Speaker>Segment ${i + 1}: check fixtures &lt;img src=x onerror=window.__fixtureInjection=true&gt;\n\n`,
       ).join("");
-    await page.getByRole("button", { name: "Add transcript", exact: true }).click();
+    await page.getByRole("heading", { name: "Add transcript", exact: true }).waitFor();
     await control({ model: "unconfigured" });
     await page.getByLabel("VTT file").setInputFiles({
       name: "synthetic.vtt",
@@ -809,7 +809,7 @@ async function fixtureReady() {
     await page.getByRole("button", { name: "Create meeting", exact: true }).click();
     await page.getByLabel("Meeting title", { exact: true }).fill("Transcript revision fixture");
     await page.getByRole("dialog", { name: "Create meeting" }).getByRole("button", { name: "Create meeting", exact: true }).click();
-    await page.getByRole("button", { name: "Add transcript", exact: true }).click();
+    await page.getByRole("heading", { name: "Add transcript", exact: true }).waitFor();
     const upload = (name, content) => page.getByLabel("VTT file", { exact: true }).setInputFiles({
       name,
       mimeType: "text/vtt",
@@ -822,10 +822,11 @@ async function fixtureReady() {
     await upload("original.vtt", "Original transcript" + padding);
     await page.getByRole("button", { name: "Save transcript revision", exact: true }).click();
     await page.waitForURL(/\/runs\/[0-9a-f-]+$/);
-    const chunkProgress = page.getByRole("progressbar", { name: "Transcript chunks processed" });
-    await page.getByText(/Processed 1 of \d+ chunks/).waitFor();
-    assert.equal(await chunkProgress.getAttribute("value"), "1");
-    assert.ok(Number(await chunkProgress.getAttribute("max")) > 1);
+    const transcriptProgress = page.getByRole("progressbar", { name: "Transcript processing" });
+    await page.getByText(/Transcript processing · \d+%/).waitFor();
+    const percent = Number(await transcriptProgress.getAttribute("value"));
+    assert.ok(percent > 0 && percent < 100);
+    assert.equal(await transcriptProgress.getAttribute("max"), "100");
     await page.getByText("Unreconciled preview", { exact: true }).click();
     await page.getByText("Synthetic chunk evidence", { exact: true }).waitFor();
     assert.equal(await page.getByRole("link", { name: "Synthetic chunk evidence" }).count(), 0);

@@ -1,0 +1,122 @@
+@import "tailwindcss";
+@import "./overview.css";
+
+@theme inline {
+  --color-background: var(--ui-bg, #fff);
+  --color-foreground: var(--ui-fg, #15223c);
+  --color-primary: var(--ui-primary, #244fd4);
+  --color-primary-foreground: #fff;
+  --color-accent: var(--ui-accent, #eef2fd);
+  --color-accent-foreground: var(--ui-fg, #15223c);
+  --color-secondary: var(--ui-accent, #eef2fd);
+  --color-secondary-foreground: var(--ui-fg, #15223c);
+  --color-muted: var(--ui-accent, #eef2fd);
+  --color-muted-foreground: var(--ui-muted, #56647b);
+  --color-border: var(--ui-border, #e2e8f2);
+  --color-input: var(--ui-border, #e2e8f2);
+  --color-ring: var(--ui-primary, #244fd4);
+  --color-card: var(--ui-bg, #fff);
+  --color-card-foreground: var(--ui-fg, #15223c);
+  --color-destructive: #b0302c;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #17233b;
+  background: #fff;
+}
+button:not(:disabled),
+a[href] {
+  cursor: pointer;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--ui-primary, #244fd4);
+  outline-offset: 3px;
+}
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+svg {
+  flex-shrink: 0;
+}
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: -0.9px;
+  white-space: nowrap;
+}
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  background: var(--ui-primary);
+  color: white;
+  border-radius: 10px;
+}
+.brand-period {
+  margin-left: -8px;
+  color: var(--brand-dot, var(--ui-primary));
+}
+.profile-avatar.ant-avatar {
+  background: #e3eafe;
+  color: #284eb6;
+  font-size: 12px;
+  font-weight: 750;
+  flex: none;
+}
+.dialog-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 22px 0 12px;
+  padding: 10px;
+  border: 1px solid #dbe2eb;
+  border-radius: 8px;
+}
+.dialog-search input {
+  flex: 1;
+  min-width: 0;
+}
+.dialog-results {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+}
+.dialog-text {
+  margin: 12px 0;
+  line-height: 1.6;
+}
+.dialog-text p {
+  margin: 10px 0;
+}
+.dialog-text svg {
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: -3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

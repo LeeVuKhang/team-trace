@@ -1,5 +1,5 @@
 import { formatTimestamp } from '../../../shared/format-timestamp';
-import { Outcome } from '../../persisted-review/review-models';
+import { Activity, activityLabel, Outcome } from '../../persisted-review/review-models';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -71,6 +71,19 @@ export class WorkspaceOverview {
     stream: ({ params }) =>
       this.api.get<MeetingListItem[]>(params + '/meetings', { state: 'active' }),
   });
+  protected readonly activity = rxResource({
+    params: () => (this.inbox ? undefined : this.space.path()),
+    stream: ({ params }) =>
+      this.api.get<(Activity & { meetingTitle: string | null })[]>(params + '/activity'),
+  });
+  protected readonly activityLabel = activityLabel;
+  protected readonly today = new Date();
+  protected readonly recentMeetings = computed(() =>
+    this.recent.hasValue() ? this.recent.value().slice(0, 5) : [],
+  );
+  protected readonly transcriptsAdded = computed(
+    () => this.recentMeetings().filter((meeting) => meeting.hasTranscript).length,
+  );
   protected readonly errorText = intakeError;
   protected readonly canAddMeeting = computed(
     () => !!this.space.access()?.canWrite && !this.space.workspace()?.archivedAt,

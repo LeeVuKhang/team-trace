@@ -1,0 +1,70 @@
+<nav aria-label="Account settings">
+  <button
+    type="button"
+    [class.active]="!security()"
+    [attr.aria-pressed]="!security()"
+    (click)="sectionChange.emit('profile')"
+  >
+    Profile
+  </button>
+  <button
+    type="button"
+    [class.active]="security()"
+    [attr.aria-pressed]="security()"
+    (click)="sectionChange.emit('security')"
+  >
+    Security
+  </button>
+</nav>
+<section
+  aria-label="Session details"
+  [attr.aria-busy]="auth.session().status === 'checking' || auth.signingOut()"
+>
+  @if (auth.session().status === 'checking') {
+    <p role="status">Checking your session…</p>
+  } @else if (auth.session().status === 'unavailable') {
+    <app-feedback
+      tone="error"
+      message="We could not verify your session. Check your connection and try again."
+      [focusOnShow]="true"
+    />
+    <button ttButton (click)="checkSession()">Try again</button>
+  } @else if (auth.identity(); as identity) {
+    <dl>
+      <div>
+        <dt>Signed in with</dt>
+        <dd>{{ providerLabel(identity.provider) }}</dd>
+      </div>
+      @if (!security()) {
+        <div>
+          <dt>Name</dt>
+          <dd>{{ identity.name || 'Not provided' }}</dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd>{{ identity.email || 'Not provided' }}</dd>
+        </div>
+      } @else {
+        <div>
+          <dt>Session</dt>
+          <dd>Active in this browser</dd>
+        </div>
+        <div>
+          <dt>Password</dt>
+          <dd>Managed by {{ providerLabel(identity.provider) }}</dd>
+        </div>
+      }
+    </dl>
+    <p class="account-note">
+      {{
+        security()
+          ? 'Signing out ends your TeamTrace session in this browser.'
+          : 'These details come from your sign-in provider and are read-only here.'
+      }}
+    </p>
+    <button ttButton="secondary" type="button" [disabled]="auth.signingOut()" (click)="signOut()">
+      {{ auth.signingOut() ? 'Signing out…' : 'Sign out' }}
+    </button>
+  }
+  <app-feedback [message]="auth.logoutError()" tone="error" [focusOnShow]="true" />
+</section>

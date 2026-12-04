@@ -1,0 +1,45 @@
+<app-form-field fieldId="transcript-file" [label]="label()">
+  <div
+    class="drop-zone"
+    [class.dragging]="dragging()"
+    [class.has-file]="file()"
+    (dragover)="dragOver($event)"
+    (dragleave)="dragLeave($event)"
+    (drop)="drop($event)"
+  >
+    <span class="upload-icon"><app-icon name="upload" /></span>
+    <p id="transcript-file-selection" class="selection" role="status">
+      @if (file(); as selected) {
+        <strong>{{ selected.name }}</strong>
+      }
+    </p>
+    @if (!file()) {
+      <p class="drop-title">Drag and drop a transcript here</p>
+    }
+    <p id="transcript-file-hint" class="hint">{{ formats() }} · Up to 2 MiB · One file</p>
+
+    <span class="tt-file-picker">
+      <span
+        class="tt-button"
+        [attr.data-variant]="file() ? 'secondary' : 'primary'"
+        aria-hidden="true"
+      >
+        {{ file() ? 'Change file' : 'Choose file' }}
+      </span>
+      <input
+        id="transcript-file"
+        type="file"
+        [accept]="accept()"
+        [disabled]="disabled()"
+        [attr.aria-invalid]="error() ? 'true' : null"
+        [attr.aria-describedby]="
+          'transcript-file-hint' +
+          (file() ? ' transcript-file-selection' : '') +
+          (error() ? ' transcript-file-error' : '')
+        "
+        (change)="choose($event)"
+      />
+    </span>
+  </div>
+  <p id="transcript-file-error" class="error" role="alert">{{ error() }}</p>
+</app-form-field>

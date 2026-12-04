@@ -22,7 +22,7 @@
 }
 
 .task-option:has(input:checked) {
-  border-color: #b9d1c1;
+  border-color: var(--strong-line);
   background: var(--tint);
 }
 

@@ -1,52 +1,41 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { Icon } from '../../../../shared/icon/icon';
 import { Button } from '../../../../shared/ui/button';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, Icon, RouterLink],
+  imports: [Button, EmptyState, Icon, RouterLink],
   selector: 'app-system-page',
+  host: {
+    '[attr.id]': 'standalone() ? "main" : null',
+    '[attr.role]': 'standalone() ? "main" : null',
+    '[attr.tabindex]': 'standalone() ? -1 : null',
+  },
   styles: `
     :host {
-      display: grid;
-      min-height: 60vh;
-      place-items: center;
-      text-align: center;
-    }
-    section {
-      max-width: 520px;
-      padding: 40px 24px;
-    }
-    app-icon {
-      width: 40px;
-      height: 40px;
-      margin: 0 auto 20px;
-      color: var(--teal);
-    }
-    h1 {
-      margin: 0;
-      font-size: 31px;
-    }
-    p {
-      margin: 12px 0 26px;
-      color: var(--muted);
-      line-height: 1.65;
+      display: block;
+      padding: clamp(12px, 3vw, 28px) 12px 0;
     }
   `,
   template: `
-    <section>
-      <app-icon name="shield" />
-      <h1>{{ content().title }}</h1>
-      <p>{{ content().message }}</p>
+    <app-empty-state
+      class="tt-narrow"
+      icon="shield"
+      [pageHeading]="true"
+      [title]="content().title"
+      [description]="content().message"
+    >
       <a ttButton routerLink="/workspaces">View workspaces <app-icon name="arrow" /></a>
-    </section>
+    </app-empty-state>
   `,
 })
 export class SystemPage {
   private readonly route = inject(ActivatedRoute);
   private readonly data = toSignal(this.route.data, { initialValue: this.route.snapshot.data });
+  protected readonly standalone = computed(() => this.data()['mode'] === 'not-found');
   protected readonly content = computed(() =>
     this.data()['mode'] === 'workspace-unavailable'
       ? {

@@ -4,13 +4,14 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SampleWorkspace } from '../../../../core/state/sample-workspace';
 import { Icon } from '../../../../shared/icon/icon';
 import { Feedback } from '../../../../shared/ui/feedback/feedback';
-import { FormField } from '../../../../shared/ui/form-field/form-field';
+import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
+import { TranscriptPicker } from '../../../../shared/ui/transcript-picker/transcript-picker';
 import { PageHeader } from '../../../../shared/ui/page-header/page-header';
 import { Button } from '../../../../shared/ui/button';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Feedback, FormField, PageHeader, Button, Icon, RouterLink],
+  imports: [Feedback, EmptyState, TranscriptPicker, PageHeader, Button, Icon, RouterLink],
   selector: 'app-transcript-page',
   styleUrl: './transcript-page.scss',
   templateUrl: './transcript-page.html',
@@ -35,23 +36,13 @@ export class TranscriptPage {
   });
   protected readonly error = signal('');
   protected readonly busy = signal(false);
-  protected selectedFile?: File;
-
-  protected chooseFile(event: Event): void {
-    this.selectedFile = (event.target as HTMLInputElement).files?.[0];
-    this.error.set('');
-  }
+  protected readonly selectedFile = signal<File | null>(null);
 
   protected async previewTranscript(): Promise<void> {
-    const file = this.selectedFile;
-    if (!file) return this.error.set('Choose a transcript to preview.');
-    if (!/\.(txt|vtt|srt)$/i.test(file.name)) {
-      return this.error.set('Choose a TXT, VTT, or SRT file.');
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      return this.error.set('This file is too large. Choose a transcript smaller than 2 MB.');
-    }
+    const file = this.selectedFile();
+    if (!file || this.busy()) return;
 
+    this.error.set('');
     this.busy.set(true);
     try {
       const text = await file.text();

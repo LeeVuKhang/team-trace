@@ -22,10 +22,10 @@ import {
     .message {
       margin: 16px 0;
       padding: 13px 16px;
-      border: 1px solid #c2d9ca;
+      border: 1px solid var(--success-line);
       border-radius: 8px;
-      background: var(--tint);
-      color: var(--teal);
+      background: var(--success-bg);
+      color: var(--success);
       font-size: 13px;
       line-height: 1.65;
     }
@@ -33,8 +33,8 @@ import {
       margin: 0;
     }
     .error {
-      background: #fbefee;
-      border-color: #e4c5c2;
+      background: var(--danger-bg);
+      border-color: var(--danger-line);
       color: var(--danger);
     }
   `,

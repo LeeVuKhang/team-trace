@@ -116,3 +116,15 @@ a.tt-button {
 .meeting-progress {
   margin: -8px 0 24px;
 }
+
+.analysis-progress-label {
+  margin: 16px 0 6px;
+  color: var(--body);
+}
+
+.analysis-progress-bar {
+  display: block;
+  width: min(100%, 360px);
+  margin-bottom: 16px;
+  accent-color: var(--primary);
+}
