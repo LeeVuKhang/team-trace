@@ -5,7 +5,12 @@
 >
   @if (space.access()?.canWrite) {
     @if (auth.identity()?.microsoftGraphEnabled) {
-      <button ttButton="secondary" type="button" (click)="outlook.set(space.path())">
+      <button
+        #outlookTrigger
+        ttButton="secondary"
+        type="button"
+        (click)="openOutlook(outlookTrigger)"
+      >
         Import from Outlook
       </button>
     }
@@ -133,7 +138,7 @@
   <app-outlook-import
     [workspacePath]="space.path()"
     [workspaceName]="space.workspace()?.name ?? 'this workspace'"
-    (closed)="outlook.set(null)"
+    (closed)="closeOutlook()"
     (imported)="imported($event)"
   />
 }

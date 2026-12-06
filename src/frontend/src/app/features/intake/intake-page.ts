@@ -3,6 +3,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -57,9 +59,11 @@ export class IntakePage {
   private readonly readApi = inject(ReviewApi);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   protected readonly space = inject(WorkspaceSession);
   protected readonly auth = inject(AuthService);
   protected readonly outlook = signal<string | null>(null);
+  private outlookTrigger: HTMLButtonElement | null = null;
   protected readonly page = this.space.meetingPage;
   protected readonly search = this.space.meetingSearch;
   protected readonly state = this.space.meetingState;
@@ -105,6 +109,22 @@ export class IntakePage {
       });
       if (this.space.access()?.canWrite && !this.space.access()?.archivedAt) this.createDialog();
     }
+  }
+  protected openOutlook(trigger: HTMLButtonElement): void {
+    this.outlookTrigger = trigger;
+    trigger.focus();
+    this.outlook.set(this.space.path());
+  }
+  protected closeOutlook(): void {
+    this.outlook.set(null);
+    const trigger = this.outlookTrigger;
+    this.outlookTrigger = null;
+    afterNextRender(
+      () => {
+        if (trigger?.isConnected) trigger.focus();
+      },
+      { injector: this.injector },
+    );
   }
   protected async imported(meeting: string): Promise<void> {
     this.outlook.set(null);

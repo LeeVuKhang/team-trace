@@ -53,6 +53,7 @@ async function ready() {
     await page.goto(workspace + '/meetings');
     const importButton = page.getByRole('button', { name: 'Import from Outlook' });
     await importButton.click();
+    await expect(page.getByRole('dialog', { name: 'Import from Outlook' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(importButton).toBeFocused();
     await importButton.click();
