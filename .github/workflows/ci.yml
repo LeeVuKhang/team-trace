@@ -125,6 +125,16 @@ jobs:
           node scripts/verify-broker-recovery.cjs --accept-disposable-test-restart > "$RUNNER_TEMP/broker-recovery.log"
           source_database=$(docker exec "$POSTGRES_TEST_CONTAINER" psql -U postgres -d postgres -At -c "SELECT datname FROM pg_database WHERE datname LIKE 'review_browser_%'")
           pwsh -File scripts/verify-backup-restore.ps1 -Container "$POSTGRES_TEST_CONTAINER" -SourceDatabase "$source_database" > "$RUNNER_TEMP/backup-restore.log"
+      - name: Outlook calendar and export with synthetic OIDC and Graph
+        env:
+          NODE_PATH: ${{ runner.temp }}/browser-tools/node_modules
+          REVIEW_BROWSER_PORT: 18900
+          REVIEW_BROWSER_ORIGIN: http://localhost:18900
+        run: |
+          dotnet run --project scripts/ReviewBrowserHarness --configuration Release --no-build -- --outlook > "$RUNNER_TEMP/outlook-harness.log" 2>&1 &
+          outlook_harness_pid=$!
+          trap 'curl -fsS -X POST http://localhost:18900/__stop >/dev/null 2>&1 || true; kill "$outlook_harness_pid" 2>/dev/null || true' EXIT
+          node scripts/verify-outlook-ui.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -132,5 +142,6 @@ jobs:
           path: |
             ${{ runner.temp }}/review-browser-artifacts
             ${{ runner.temp }}/review-harness.log
+            ${{ runner.temp }}/outlook-harness.log
             ${{ runner.temp }}/backup-restore.log
             ${{ runner.temp }}/broker-recovery.log

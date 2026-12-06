@@ -214,3 +214,5 @@ at 320/768/1440px, plus a JSON report, are written to the ignored
 `tests/frontend/TestResults/auth-ui/` directory. The run passed with no JavaScript runtime
 errors or horizontal overflow. These checks do not validate real provider consent,
 secure cookies in a browser, screen-reader coverage, or production deployment.
+
+For optional personal calendar import and Outlook exports, see the separate [Microsoft Outlook consent and operations runbook](microsoft-outlook.md).
