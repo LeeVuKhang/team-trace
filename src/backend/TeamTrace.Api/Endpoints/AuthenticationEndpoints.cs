@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 using TeamTrace.Api.Authentication;
 using TeamTrace.Api.Errors;
+using TeamTrace.Application.MicrosoftGraph;
 
 namespace TeamTrace.Api.Endpoints;
 
@@ -22,14 +23,15 @@ public static class AuthenticationEndpoints
         group.MapGet("/login/{provider}", LoginAsync)
             .RequireRateLimiting(ApiAuthenticationExtensions.LoginRateLimit);
 
-        group.MapGet("/me", (HttpContext context) => TypedResults.Ok(new
+        group.MapGet("/me", (HttpContext context, IMicrosoftAccounts accounts) => TypedResults.Ok(new
         {
             userId = context.User.FindFirst("internal_user_id")?.Value,
             provider = context.User.FindFirst("provider")?.Value,
             issuer = context.User.FindFirst("iss")?.Value,
             subject = context.User.FindFirst("sub")?.Value,
             name = context.User.FindFirst("name")?.Value,
-            email = context.User.FindFirst("email")?.Value
+            email = context.User.FindFirst("email")?.Value,
+            microsoftGraphEnabled = accounts.Enabled
         })).RequireAuthorization();
 
         group.MapGet("/csrf", (HttpContext context, IAntiforgery antiforgery) =>

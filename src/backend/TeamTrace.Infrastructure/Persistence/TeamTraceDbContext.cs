@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Design;
 using TeamTrace.Domain.Intake;
 using TeamTrace.Domain.Analysis;
 using TeamTrace.Domain.Outcomes;
+using TeamTrace.Infrastructure.MicrosoftGraph;
 
 namespace TeamTrace.Infrastructure.Persistence;
 
@@ -23,6 +24,8 @@ public sealed class TeamTraceDbContext(DbContextOptions<TeamTraceDbContext> opti
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
     public DbSet<TeamTrace.Domain.Handoff.IntegrationConnection> Connections => Set<TeamTrace.Domain.Handoff.IntegrationConnection>();
     public DbSet<TeamTrace.Domain.Handoff.TaskHandoff> Handoffs => Set<TeamTrace.Domain.Handoff.TaskHandoff>();
+    public DbSet<MicrosoftExportOperation> MicrosoftExports => Set<MicrosoftExportOperation>();
+    public DbSet<MicrosoftConnection> MicrosoftConnections => Set<MicrosoftConnection>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<AppUser>().ToTable("app_user").HasKey(x => x.Id);
@@ -38,6 +41,7 @@ public sealed class TeamTraceDbContext(DbContextOptions<TeamTraceDbContext> opti
         modelBuilder.Entity<WorkspaceMember>().Property(x => x.Role).HasConversion<string>();
         modelBuilder.Entity<WorkspaceMember>().Property(x => x.Status).HasConversion<string>();
         modelBuilder.Entity<Meeting>().ToTable("meeting", t => t.HasCheckConstraint("meeting_version", "version > 0")).HasAlternateKey(x => new { x.WorkspaceId, x.Id });
+        modelBuilder.Entity<Meeting>().HasIndex(x => new { x.WorkspaceId, x.OutlookSourceKey }).IsUnique();
         modelBuilder.Entity<Meeting>().HasOne<Workspace>().WithMany().HasForeignKey(x => x.WorkspaceId);
         modelBuilder.Entity<Meeting>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.CreatedByUserId);
         modelBuilder.Entity<TranscriptRevision>().ToTable("transcript_revision", t => t.HasCheckConstraint("revision_positive", "revision_no > 0"));
@@ -55,6 +59,16 @@ public sealed class TeamTraceDbContext(DbContextOptions<TeamTraceDbContext> opti
         modelBuilder.Entity<ActivityEvent>().HasOne<WorkspaceMember>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MemberId }).HasPrincipalKey(x => new { x.WorkspaceId, x.Id });
         modelBuilder.Entity<ActivityEvent>().HasOne<TranscriptRevision>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MeetingId, x.TranscriptRevisionId }).HasPrincipalKey(x => new { x.WorkspaceId, x.MeetingId, x.Id });
         modelBuilder.Entity<ActivityEvent>().HasIndex(x => new { x.WorkspaceId, x.OccurredAt, x.Id });
+        modelBuilder.Entity<MicrosoftConnection>().ToTable("microsoft_connection").HasKey(x => x.UserId);
+        modelBuilder.Entity<MicrosoftConnection>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        var export = modelBuilder.Entity<MicrosoftExportOperation>();
+        export.ToTable("microsoft_export_operation", t =>
+        {
+            t.HasCheckConstraint("microsoft_export_kind", "kind IN ('draft','event')");
+            t.HasCheckConstraint("microsoft_export_status", "status IN ('pending','unknown','rejected','saved')");
+        });
+        export.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        export.HasOne<Meeting>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MeetingId }).HasPrincipalKey(x => new { x.WorkspaceId, x.Id });
         AnalysisMapping.Configure(modelBuilder);
         HandoffMapping.Configure(modelBuilder);
         foreach (var entity in modelBuilder.Model.GetEntityTypes())
