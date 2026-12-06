@@ -6,7 +6,21 @@
 @if (summaries.isLoading()) {
   <p role="status" class="sr-only">Checking integrations…</p>
 }
-<ul class="tt-list tt-panel" aria-label="Available integrations">
+@if (auth.identity()?.microsoftGraphEnabled) {
+  <section class="tt-panel tt-row" aria-label="Meeting sources">
+    <div class="tt-row-main">
+      <h2>Meeting sources</h2>
+      <p>Import selected Outlook calendar events. Manage access in your personal account.</p>
+    </div>
+    <a ttButton="secondary" routerLink="/account/profile">Configure Outlook</a>
+  </section>
+  <h2>Destinations</h2>
+  <p>
+    Export confirmed results to your personal Outlook Drafts or calendar from each meeting. Jira
+    connects to a workspace site and project.
+  </p>
+}
+<ul class="tt-list tt-panel" aria-label="Available workspace destinations">
   @for (entry of entries; track entry.id) {
     @let status = summaries.hasValue() ? summaries.value()[entry.id] : null;
     <li class="tt-row integration-row">

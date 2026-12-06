@@ -9,6 +9,7 @@ export interface ExternalIdentity {
   subject: string;
   name: string | null;
   email: string | null;
+  microsoftGraphEnabled?: boolean;
 }
 export type AuthSession =
   | { status: 'unknown' | 'checking' | 'anonymous' | 'unavailable' }

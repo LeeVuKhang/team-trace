@@ -1,0 +1,36 @@
+.outlook-form,
+.outlook-form label,
+.event-list {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.outlook-form > button,
+.outlook-form > a {
+  justify-self: start;
+}
+
+.outlook-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.outlook-form input,
+.outlook-form textarea {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+}
+
+.outlook-preview {
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.event-list button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
