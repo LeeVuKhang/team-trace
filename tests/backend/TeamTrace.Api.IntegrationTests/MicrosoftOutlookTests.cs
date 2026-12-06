@@ -143,11 +143,20 @@ public sealed class MicrosoftOutlookTests
         {
             var review = scope.ServiceProvider.GetRequiredService<IOutcomeReviewService>();
             var segment = await f.ReadDb(db => db.Segments.Where(x => x.TranscriptRevisionId == f.Source).Select(x => x.Id).SingleAsync());
-            foreach (var title in new[] { "Confirmed summary", "Private pending summary" })
+            var member = await f.ReadDb(db => db.Members.Where(x => x.UserId == user && x.WorkspaceId == f.Workspace)
+                .Select(x => x.Id).SingleAsync());
+            foreach (var (kind, title, confirm) in new[]
             {
-                var draft = await review.CreateAsync(user, f.Workspace, f.Meeting, new(f.Source, 2, "Summary",
-                    new(title, "Reviewed content", null, null, null, null, [new(segment, "Content")]), "Test draft"), default);
-                if (title == "Confirmed summary")
+                ("Summary", "Confirmed summary", true),
+                ("Decision", "Confirmed decision", true),
+                ("Task", "Confirmed follow-up", true),
+                ("Summary", "Private pending summary", false)
+            })
+            {
+                var draft = await review.CreateAsync(user, f.Workspace, f.Meeting, new(f.Source, 2, kind,
+                    new(title, "Reviewed content", null, null, kind == "Task" ? member : null,
+                        kind == "Task" ? new DateOnly(2026, 12, 12) : null, [new(segment, "Content")]), "Test draft"), default);
+                if (confirm)
                     await review.ConfirmAsync(user, f.Workspace, f.Meeting, draft.Id, new(draft.Version, draft.RevisionId, f.Source), default);
             }
         }
@@ -159,6 +168,10 @@ public sealed class MicrosoftOutlookTests
         var draftPreview = await PostAsync(client, path + "/preview", new { kind = "draft" });
         var body = draftPreview.GetProperty("body").GetString()!;
         Assert.Contains("Confirmed summary", body, StringComparison.Ordinal);
+        Assert.Contains("Confirmed decision", body, StringComparison.Ordinal);
+        Assert.Contains("Confirmed follow-up", body, StringComparison.Ordinal);
+        Assert.Contains("Owner: Synthetic User", body, StringComparison.Ordinal);
+        Assert.Contains("Due: 2026-12-12", body, StringComparison.Ordinal);
         Assert.DoesNotContain("Private", body, StringComparison.Ordinal);
         var draftRequest = new { ticket = draftPreview.GetProperty("ticket").GetString(), edit = new { title = "Edited", body, recipients = Array.Empty<string>() } };
         graph.Target = "different-folder";
@@ -191,6 +204,16 @@ public sealed class MicrosoftOutlookTests
         Assert.True(Guid.TryParse(calendar.Body.GetProperty("transactionId").GetString(), out _));
         Assert.Equal(2, graph.Writes.Count);
         Assert.Equal(1, await f.ReadDb(db => db.Activities.CountAsync(x => x.MeetingId == f.Meeting && x.Action == "OutlookFollowUpCreated")));
+        await f.Db(async db =>
+        {
+            var member = await db.Members.SingleAsync(x => x.UserId == user && x.WorkspaceId == f.Workspace);
+            member.Role = MemberRole.Viewer;
+            member.Version++;
+            await db.SaveChangesAsync();
+        });
+        using var viewer = await client.PostAsJsonAsync(path + "/preview", new { kind = "draft" });
+        Assert.Equal(HttpStatusCode.Forbidden, viewer.StatusCode);
+        Assert.Equal(2, graph.Writes.Count);
     }
 
     private static OidcApiFactory Factory(AnalysisFixture f, GraphFixture graph) =>
