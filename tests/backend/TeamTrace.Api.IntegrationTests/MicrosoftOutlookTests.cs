@@ -61,7 +61,7 @@ public sealed class MicrosoftOutlookTests
         Assert.NotNull(ciphertext);
         Assert.DoesNotContain("private-access-token", ciphertext, StringComparison.Ordinal);
         Assert.DoesNotContain("private-refresh-token", ciphertext, StringComparison.Ordinal);
-        foreach (var test in new[] { "wrong-account", "wrong-tenant", "wrong-nonce", "missing-scope", "cancelled" })
+        foreach (var test in new[] { "wrong-account", "wrong-tenant", "wrong-nonce", "expired", "missing-scope", "cancelled" })
         {
             Assert.NotEqual("connected", await ConsentAsync(factory, client, MicrosoftScopes.WriteDraft, test));
             Assert.Equal(initial, (await client.GetFromJsonAsync<JsonElement>(AccountPath)).GetProperty("connectionId").GetGuid());
@@ -99,6 +99,8 @@ public sealed class MicrosoftOutlookTests
         var cursor = Uri.EscapeDataString(page.GetProperty("nextCursor").GetString()!);
         var nextPage = await client.GetFromJsonAsync<JsonElement>(path + "/events" + period + "&cursor=" + cursor);
         Assert.Empty(nextPage.GetProperty("events").EnumerateArray());
+        using var denied = await client.GetAsync($"/api/workspaces/{Guid.NewGuid()}/outlook/events" + period);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
         var selection = entry.GetProperty("selection").GetString();
         var request = new { selection, timeZone = "Asia/Ho_Chi_Minh" };
         // The same signed selection cannot be replayed in a different workspace.
@@ -280,7 +282,7 @@ public sealed class MicrosoftOutlookTests
                 "/v1.0/me/mailFolders/drafts" => Json(new { id = fixture.Target, displayName = "Drafts" }),
                 "/v1.0/me/calendar" => Json(new { id = "calendar", name = "Calendar" }),
                 "/v1.0/me/calendarView" when uri.Query.Contains("skiptoken", StringComparison.Ordinal) => Json(new { value = Array.Empty<object>() }),
-                "/v1.0/me/calendarView" => Json(new Dictionary<string, object>
+                "/v1.0/me/calendar/calendarView" => Json(new Dictionary<string, object>
                 {
                     ["value"] = new[] { Item(false), Item(true) },
                     ["@odata.nextLink"] = "https://graph.microsoft.com/v1.0/me/calendarView?$skiptoken=fixture"

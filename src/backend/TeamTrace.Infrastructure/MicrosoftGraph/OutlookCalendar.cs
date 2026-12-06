@@ -12,7 +12,7 @@ public sealed class OutlookCalendar(MicrosoftAccountStore accounts, MicrosoftGra
     IWorkspaceAuthorization authorization, IntakeService intake) : IOutlookCalendar
 {
     private const string Fields = "id,iCalUId,changeKey,subject,start,end,isCancelled,type,onlineMeeting";
-    private const string ListPath = "me/calendarView";
+    private const string ListPath = "me/calendar/calendarView";
 
     public async Task<OutlookPage> ListAsync(MicrosoftIdentity identity, Guid workspace, DateTimeOffset start, DateTimeOffset rangeEnd,
         Guid? expectedConnection, string? nextPage, CancellationToken ct)
@@ -58,7 +58,8 @@ public sealed class OutlookCalendar(MicrosoftAccountStore accounts, MicrosoftGra
         if (next.Length > 8192 || !Uri.TryCreate(next, UriKind.Absolute, out var uri) ||
             uri.Scheme != "https" || uri.Host != "graph.microsoft.com" || !uri.IsDefaultPort ||
             uri.UserInfo.Length != 0 || uri.Fragment.Length != 0 ||
-            !uri.AbsolutePath.Equals("/v1.0/" + ListPath, StringComparison.OrdinalIgnoreCase))
+            !(uri.AbsolutePath.Equals("/v1.0/" + ListPath, StringComparison.OrdinalIgnoreCase) ||
+              uri.AbsolutePath.Equals("/v1.0/me/calendarView", StringComparison.OrdinalIgnoreCase)))
             throw new MicrosoftGraphException(503, "InvalidMicrosoftPagination");
         return uri.AbsoluteUri;
     }
