@@ -4,6 +4,16 @@
   description="Find a meeting and open its transcript or review."
 >
   @if (space.access()?.canWrite) {
+    @if (auth.identity()?.microsoftGraphEnabled) {
+      <button
+        #outlookTrigger
+        ttButton="secondary"
+        type="button"
+        (click)="openOutlook(outlookTrigger)"
+      >
+        Import from Outlook
+      </button>
+    }
     <button ttButton type="button" (click)="createDialog()">
       <app-icon name="plus" /> Create meeting
     </button>
@@ -124,6 +134,14 @@
     </nav>
   }
 </section>
+@if (outlook() === space.path() && space.access()?.canWrite) {
+  <app-outlook-import
+    [workspacePath]="space.path()"
+    [workspaceName]="space.workspace()?.name ?? 'this workspace'"
+    (closed)="closeOutlook()"
+    (imported)="imported($event)"
+  />
+}
 @if (creating()) {
   <app-dialog title="Create meeting" (closed)="!saving() && creating.set(false)">
     <form class="tt-form" (ngSubmit)="create()">

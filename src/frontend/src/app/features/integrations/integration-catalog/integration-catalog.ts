@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of } from 'rxjs';
+import { AuthService } from '../../../core/auth/auth';
 import { WorkspaceSession } from '../../../core/state/workspace-session';
 import { Icon } from '../../../shared/icon/icon';
 import { Button } from '../../../shared/ui/button';
@@ -42,6 +43,7 @@ import { IntegrationSummary, integrationRegistry } from '../integration-registry
   `,
 })
 export class IntegrationCatalog {
+  protected readonly auth = inject(AuthService);
   protected readonly space = inject(WorkspaceSession);
   private readonly api = inject(ReviewApi);
   protected readonly entries = integrationRegistry;

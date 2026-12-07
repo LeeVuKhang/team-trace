@@ -42,6 +42,7 @@ import {
   validDraft,
 } from '../review-models';
 import { DraftEditor } from '../draft-editor/draft-editor';
+import { OutlookExport } from '../../microsoft/outlook-export';
 import { MemberPicker } from '../member-picker/member-picker';
 @Component({
   selector: 'app-meeting-review-page',
@@ -59,6 +60,7 @@ import { MemberPicker } from '../member-picker/member-picker';
     Loading,
     ProgressSteps,
     NgTemplateOutlet,
+    OutlookExport,
   ],
   templateUrl: './meeting-review-page.html',
   styleUrls: ['../review-ui.scss', './meeting-review-page.scss'],

@@ -3,6 +3,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -23,6 +25,8 @@ import { PageHeader } from '../../shared/ui/page-header/page-header';
 import { ListToolbar } from '../../shared/ui/list-toolbar/list-toolbar';
 import { RecordSearch } from '../../shared/ui/record-search/record-search';
 import { Tabs } from '../../shared/ui/tabs/tabs';
+import { AuthService } from '../../core/auth/auth';
+import { OutlookImport } from '../microsoft/outlook-import';
 import { ReviewApi } from '../persisted-review/review-api';
 import { StatusTag } from '../../shared/ui/status-tag/status-tag';
 import { IntakeApi, MeetingListItem, MeetingRecord, intakeError } from './intake-api';
@@ -45,6 +49,7 @@ import { IntakeApi, MeetingListItem, MeetingRecord, intakeError } from './intake
     StatusTag,
     ListToolbar,
     RecordSearch,
+    OutlookImport,
     Tabs,
   ],
   templateUrl: './intake-page.html',
@@ -54,7 +59,11 @@ export class IntakePage {
   private readonly readApi = inject(ReviewApi);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   protected readonly space = inject(WorkspaceSession);
+  protected readonly auth = inject(AuthService);
+  protected readonly outlook = signal<string | null>(null);
+  private outlookTrigger: HTMLButtonElement | null = null;
   protected readonly page = this.space.meetingPage;
   protected readonly search = this.space.meetingSearch;
   protected readonly state = this.space.meetingState;
@@ -100,6 +109,27 @@ export class IntakePage {
       });
       if (this.space.access()?.canWrite && !this.space.access()?.archivedAt) this.createDialog();
     }
+  }
+  protected openOutlook(trigger: HTMLButtonElement): void {
+    this.outlookTrigger = trigger;
+    trigger.focus();
+    this.outlook.set(this.space.path());
+  }
+  protected closeOutlook(): void {
+    this.outlook.set(null);
+    const trigger = this.outlookTrigger;
+    this.outlookTrigger = null;
+    afterNextRender(
+      () => {
+        if (trigger?.isConnected) trigger.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+  protected async imported(meeting: string): Promise<void> {
+    this.outlook.set(null);
+    this.meetings.reload();
+    await this.router.navigate([this.space.route(), 'meetings', meeting, 'transcript']);
   }
   protected changeState(state: string): void {
     this.state.set(state);

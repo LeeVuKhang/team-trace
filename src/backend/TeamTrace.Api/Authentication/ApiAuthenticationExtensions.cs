@@ -70,6 +70,7 @@ public static partial class ApiAuthenticationExtensions
             }
         }
 
+        MicrosoftGraphAuthentication.Add(services, configuration, authentication, settings);
         services.AddAuthorization();
         services.AddAntiforgery(options =>
         {
@@ -97,8 +98,8 @@ public static partial class ApiAuthenticationExtensions
         return services;
     }
 
-    private static void ConfigureProvider(OpenIdConnectOptions oidc, ApiAuthenticationOptions settings,
-        string provider)
+    internal static void ConfigureProvider(OpenIdConnectOptions oidc, ApiAuthenticationOptions settings,
+        string provider, string? scheme = null)
     {
         var configured = settings.FindProvider(provider)!;
         oidc.Authority = provider == "google" ? "https://accounts.google.com"
@@ -106,7 +107,8 @@ public static partial class ApiAuthenticationExtensions
         oidc.ClientId = configured.ClientId;
         oidc.ClientSecret = configured.ClientSecret;
         oidc.SignInScheme = SessionScheme;
-        oidc.CallbackPath = $"/api/auth/callback/{provider}";
+        scheme ??= provider;
+        oidc.CallbackPath = $"/api/auth/callback/{scheme}";
         oidc.RemoteSignOutPath = PathString.Empty;
         oidc.SignedOutCallbackPath = PathString.Empty;
         oidc.ResponseType = OpenIdConnectResponseType.Code;
@@ -135,8 +137,8 @@ public static partial class ApiAuthenticationExtensions
         {
             oidc.TokenValidationParameters.ValidIssuers = ["https://accounts.google.com", "accounts.google.com"];
         }
-        oidc.NonceCookie.Name = $"__Host-TeamTrace.Nonce.{provider}.";
-        oidc.CorrelationCookie.Name = $"__Host-TeamTrace.Correlation.{provider}.";
+        oidc.NonceCookie.Name = $"__Host-TeamTrace.Nonce.{scheme}.";
+        oidc.CorrelationCookie.Name = $"__Host-TeamTrace.Correlation.{scheme}.";
         oidc.NonceCookie.Path = "/";
         oidc.CorrelationCookie.Path = "/";
         oidc.NonceCookie.SecurePolicy = CookieSecurePolicy.Always;

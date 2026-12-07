@@ -10,7 +10,7 @@ GRANT SELECT, INSERT ON
     TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON
     app_user, external_identity, workspace, workspace_member, meeting,
-    analysis_run, outcome, outbox_message, integration_connection, task_handoff
+    analysis_run, outcome, outbox_message, integration_connection, task_handoff, microsoft_connection, microsoft_export_operation
     TO :"runtime_role";
 GRANT SELECT ON "__EFMigrationsHistory" TO :"runtime_role";
 -- No DELETE/TRUNCATE/DDL and no UPDATE on immutable snapshots/evidence/history.

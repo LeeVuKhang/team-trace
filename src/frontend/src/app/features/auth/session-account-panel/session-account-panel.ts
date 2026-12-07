@@ -12,11 +12,12 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth';
 import { AccountSection, providerLabel } from '../../../core/auth/auth-models';
 import { Button } from '../../../shared/ui/button';
+import { MicrosoftAccount } from '../../microsoft/microsoft-account';
 import { Feedback } from '../../../shared/ui/feedback/feedback';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, Feedback],
+  imports: [Button, Feedback, MicrosoftAccount],
   selector: 'app-session-account-panel',
   styleUrl: './session-account-panel.scss',
   templateUrl: './session-account-panel.html',

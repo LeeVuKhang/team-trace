@@ -62,6 +62,11 @@
           : 'These details come from your sign-in provider and are read-only here.'
       }}
     </p>
+    @if (!security() && identity.microsoftGraphEnabled) {
+      <app-microsoft-account />
+    } @else if (!security() && identity.microsoftGraphEnabled === false) {
+      <p class="account-note">Microsoft Outlook integration is disabled on this deployment.</p>
+    }
     <button ttButton="secondary" type="button" [disabled]="auth.signingOut()" (click)="signOut()">
       {{ auth.signingOut() ? 'Signing out…' : 'Sign out' }}
     </button>

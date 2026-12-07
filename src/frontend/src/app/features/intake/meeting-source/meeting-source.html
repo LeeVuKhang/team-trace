@@ -12,6 +12,11 @@
 @if (!meetingData.isLoading() && meetingData.hasValue()) {
   @let data = meetingData.value();
   <app-page-header [title]="data.meeting.title" eyebrow="Transcript">
+    @if (data.meeting.teamsJoinUrl; as teamsLink) {
+      <a ttButton="secondary" [href]="teamsLink" target="_blank" rel="noopener noreferrer"
+        >Open in Teams</a
+      >
+    }
     @if (data.revisions.length) {
       <a ttButton [routerLink]="meetingLink()"
         >Open analysis and review <app-icon name="arrow"

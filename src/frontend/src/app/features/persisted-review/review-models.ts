@@ -142,6 +142,9 @@ export interface Activity {
 }
 export function activityLabel(action: string): string {
   if (action === 'MemberChanged') return 'Workspace access updated';
+  if (action === 'OutlookMeetingImported') return 'Imported Outlook meeting';
+  if (action === 'OutlookDraftSaved') return 'Saved Outlook draft';
+  if (action === 'OutlookFollowUpCreated') return 'Created Outlook follow-up';
   return action.replace(
     /([a-z0-9])([A-Z])/g,
     (_, previous: string, upper: string) => previous + ' ' + upper.toLowerCase(),

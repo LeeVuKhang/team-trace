@@ -11,6 +11,7 @@ export interface MeetingRecord {
   archivedAt: string | null;
   heldAt: string | null;
   timeZone: string;
+  teamsJoinUrl?: string | null;
 }
 export interface MeetingListItem extends MeetingRecord {
   createdAt: string;

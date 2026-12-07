@@ -16,6 +16,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
+using TeamTrace.Infrastructure.MicrosoftGraph;
 using TeamTrace.Api.Authentication;
 
 namespace TeamTrace.Api.IntegrationTests;
@@ -30,10 +31,12 @@ public sealed class OidcApiFactory : WebApplicationFactory<Program>
     private readonly RSA _rsa = RSA.Create(2048);
     private readonly ConcurrentDictionary<string, PendingCode> _codes = new();
     private readonly IReadOnlyDictionary<string, string?> _overrides;
+    private readonly Func<HttpMessageHandler>? _graph;
     private int _tokenRequests;
 
-    public OidcApiFactory(IReadOnlyDictionary<string, string?>? overrides = null)
+    public OidcApiFactory(IReadOnlyDictionary<string, string?>? overrides = null, Func<HttpMessageHandler>? graph = null)
     {
+        _graph = graph;
         _overrides = overrides ?? new Dictionary<string, string?>();
     }
 
@@ -52,7 +55,7 @@ public sealed class OidcApiFactory : WebApplicationFactory<Program>
     {
         var query = QueryHelpers.ParseQuery(authorizationUri.Query);
         var code = Guid.NewGuid().ToString("N");
-        _codes[code] = new(provider, query["nonce"].ToString(), query["code_challenge"].ToString(), tokenCase);
+        _codes[code] = new(provider, query["nonce"].ToString(), query["code_challenge"].ToString(), tokenCase, query["scope"].ToString());
         return QueryHelpers.AddQueryString($"/api/auth/callback/{provider}", new Dictionary<string, string?>
         {
             ["code"] = code,
@@ -100,7 +103,8 @@ public sealed class OidcApiFactory : WebApplicationFactory<Program>
         {
             services.PostConfigure<CookieAuthenticationOptions>(ApiAuthenticationExtensions.SessionScheme,
                 options => options.TimeProvider = Clock);
-            foreach (var provider in Providers)
+            if (_graph is not null) services.AddHttpClient<MicrosoftGraphClient>().ConfigurePrimaryHttpMessageHandler(_graph);
+            foreach (var provider in Providers.Append("microsoft-graph"))
             {
                 services.PostConfigure<OpenIdConnectOptions>(provider, options =>
                 {
@@ -127,7 +131,7 @@ public sealed class OidcApiFactory : WebApplicationFactory<Program>
         }
     }
 
-    private sealed record PendingCode(string Provider, string Nonce, string CodeChallenge, string TokenCase);
+    private sealed record PendingCode(string Provider, string Nonce, string CodeChallenge, string TokenCase, string Scope);
 
     public sealed class AdjustableTimeProvider : TimeProvider
     {
@@ -150,8 +154,9 @@ public sealed class OidcApiFactory : WebApplicationFactory<Program>
 
             Assert.Equal($"https://identity.example/{pending.Provider}/token", request.RequestUri?.AbsoluteUri);
             Assert.Equal($"{ApiOrigin}/api/auth/callback/{pending.Provider}", form["redirect_uri"].ToString());
-            Assert.Equal($"{pending.Provider}-test-client", form["client_id"].ToString());
-            Assert.Equal($"synthetic-{pending.Provider}-secret", form["client_secret"].ToString());
+            var credentials = pending.Provider == "microsoft-graph" ? "microsoft" : pending.Provider;
+            Assert.Equal($"{credentials}-test-client", form["client_id"].ToString());
+            Assert.Equal($"synthetic-{credentials}-secret", form["client_secret"].ToString());
             Assert.Equal(pending.CodeChallenge,
                 Base64UrlEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(form["code_verifier"].ToString()))));
 
@@ -165,12 +170,18 @@ public sealed class OidcApiFactory : WebApplicationFactory<Program>
 
             var claims = new List<Claim>
             {
-                new("sub", "external-test-user"),
+                new("sub", pending.TokenCase == "wrong-account" ? "different-test-user" : "external-test-user"),
                 new("name", "Synthetic User"),
                 new("email", "synthetic@example.test"),
                 new("roles", "Owner"),
                 new("nonce", pending.TokenCase == "wrong-nonce" ? "invalid-nonce" : pending.Nonce)
             };
+            if (pending.Provider == "microsoft-graph")
+            {
+                claims.Add(new("tid", pending.TokenCase == "wrong-tenant" ? Guid.Empty.ToString() : TenantId));
+                claims.Add(new("oid", "09b9ff97-c392-4471-a6f2-4c36aa2e6744"));
+                claims.Add(new("preferred_username", "outlook@example.test"));
+            }
             if (pending.TokenCase == "missing-sub")
             {
                 claims.RemoveAll(claim => claim.Type == "sub");
@@ -199,7 +210,7 @@ public sealed class OidcApiFactory : WebApplicationFactory<Program>
                     "google-legacy-issuer" => "accounts.google.com",
                     _ => Issuer(pending.Provider)
                 },
-                pending.TokenCase == "wrong-audience" ? "another-client" : $"{pending.Provider}-test-client",
+                pending.TokenCase == "wrong-audience" ? "another-client" : $"{credentials}-test-client",
                 claims, now.AddHours(-2), pending.TokenCase == "expired" ? now.AddHours(-1) : now.AddMinutes(5),
                 new SigningCredentials(signingKey, SecurityAlgorithms.RsaSha256));
             token.Payload["iat"] = new DateTimeOffset(now).ToUnixTimeSeconds();
@@ -212,7 +223,8 @@ public sealed class OidcApiFactory : WebApplicationFactory<Program>
                     token_type = "Bearer",
                     expires_in = 300,
                     id_token = encoded,
-                    refresh_token = "private-refresh-token"
+                    refresh_token = "private-refresh-token",
+                    scope = pending.TokenCase == "missing-scope" ? "openid" : pending.Scope
                 })
             };
         }

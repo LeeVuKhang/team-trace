@@ -1,0 +1,92 @@
+<app-dialog title="Import from Outlook" (closed)="!busy() && closed.emit()">
+  <div class="outlook-form" [attr.aria-busy]="busy()">
+    <app-feedback [message]="error()" tone="error" [focusOnShow]="true" />
+    @if (account(); as connection) {
+      @if (!canRead()) {
+        <p>
+          {{
+            connection.status === 'microsoft-sign-in-required'
+              ? 'Sign in with your Microsoft work or school account.'
+              : 'Connect Outlook and allow calendar reading in your account panel.'
+          }}
+        </p>
+        <a ttButton="secondary" routerLink="/account/profile">Open account panel</a>
+      } @else {
+        <p>Your calendar is private. Share one event by reviewing it below.</p>
+        <form class="outlook-form" (ngSubmit)="browse()">
+          <div class="outlook-row">
+            <label
+              >From
+              <input
+                type="date"
+                name="from"
+                required
+                [(ngModel)]="from"
+                (ngModelChange)="reset()"
+                [disabled]="busy()"
+            /></label>
+            <label
+              >Through
+              <input
+                type="date"
+                name="until"
+                required
+                [(ngModel)]="until"
+                (ngModelChange)="reset()"
+                [disabled]="busy()"
+            /></label>
+          </div>
+          <small>{{ zone }}</small>
+          <button ttButton="secondary" type="submit" [disabled]="busy()">Find events</button>
+        </form>
+        @if (page(); as results) {
+          <ul class="tt-list event-list" aria-label="Calendar events">
+            @for (entry of results.events; track entry.selection) {
+              <li>
+                <button
+                  ttButton="secondary"
+                  type="button"
+                  [disabled]="busy()"
+                  [attr.aria-pressed]="entry === selected()"
+                  (click)="selected.set(entry)"
+                >
+                  {{ entry.subject }} · {{ entry.startsAt | date: 'medium' }}
+                </button>
+              </li>
+            } @empty {
+              <li>No available events in this period.</li>
+            }
+          </ul>
+          @if (results.nextCursor; as cursor) {
+            <button ttButton="secondary" type="button" [disabled]="busy()" (click)="browse(cursor)">
+              Next events
+            </button>
+          }
+        }
+        @if (selected(); as entry) {
+          <section class="outlook-preview" aria-label="Meeting import preview">
+            <strong>{{ entry.subject }}</strong>
+            <p>{{ entry.startsAt | date: 'medium' }} · {{ zone }}</p>
+            @if (entry.teamsJoinUrl) {
+              <p>The Teams join link will be shared with this meeting.</p>
+            }
+            <p>
+              Share these meeting details with {{ workspaceName() }}. Upload a transcript separately
+              to run analysis.
+            </p>
+            <button ttButton type="button" [disabled]="busy()" (click)="save(entry)">
+              Import meeting
+            </button>
+          </section>
+        }
+      }
+    } @else if (error()) {
+      <button ttButton="secondary" type="button" (click)="check()">Check connection</button>
+    } @else {
+      <p role="status">Checking Outlook connection…</p>
+    }
+    @if (busy()) {
+      <p role="status">Contacting Outlook…</p>
+    }
+  </div>
+</app-dialog>

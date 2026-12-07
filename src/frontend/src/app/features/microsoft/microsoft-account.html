@@ -1,0 +1,88 @@
+<section aria-label="Personal Outlook connection" [attr.aria-busy]="busy()">
+  <h3>Microsoft Outlook</h3>
+  @switch (callback) {
+    @case ('connected') {
+      <p role="status">Outlook permission saved.</p>
+    }
+    @case ('cancelled') {
+      <p role="status">Consent cancelled. Your existing connection was kept.</p>
+    }
+    @case ('account-mismatch') {
+      <p role="alert">
+        Choose the same Microsoft account and organization you used to sign in. Your existing
+        connection was kept.
+      </p>
+    }
+    @case ('permission-required') {
+      <p role="alert">
+        Microsoft did not grant the requested permission. Your existing connection was kept.
+      </p>
+    }
+    @case ('failed') {
+      <p role="alert">Microsoft consent failed. Try again from this panel.</p>
+    }
+    @case ('changed') {
+      <p role="alert">
+        Your connection changed while consent was open. Review it before trying again.
+      </p>
+    }
+  }
+  <app-feedback [message]="error()" tone="error" />
+  @if (status(); as account) {
+    @switch (account.status) {
+      @case ('disabled') {
+        <p>Outlook integration is disabled on this deployment.</p>
+      }
+      @case ('microsoft-sign-in-required') {
+        <p>Sign in with your Microsoft work or school account to connect Outlook.</p>
+      }
+      @default {
+        @if (account.status === 'disconnected') {
+          <p>Outlook is not connected.</p>
+        }
+        @if (account.status === 'reconnect') {
+          <p>Reconnect your Microsoft account to restore Outlook access.</p>
+        }
+        @if (account.account) {
+          <p class="account-id">{{ account.account }}</p>
+        }
+        @if (account.tenantId) {
+          <p class="account-id">Verified Microsoft organization {{ account.tenantId }}</p>
+        }
+        <ul class="tt-list permissions">
+          @for (permission of permissions; track permission.id) {
+            <li>
+              <span>{{ permission.name }}</span>
+              @if (hasScope(account, permission.id)) {
+                <small>Granted</small>
+              } @else {
+                <button
+                  ttButton="secondary"
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="consent(permission.id)"
+                  [attr.aria-label]="'Allow: ' + permission.name"
+                >
+                  {{ account.status === 'reconnect' ? 'Reconnect' : 'Allow' }}
+                </button>
+              }
+            </li>
+          }
+        </ul>
+        @if (account.status !== 'disconnected') {
+          <p>
+            Disconnect removes TeamTrace’s local access. Manage Microsoft consent separately in your
+            organization.
+          </p>
+          <button ttButton="secondary" type="button" [disabled]="busy()" (click)="disconnect()">
+            Disconnect Outlook
+          </button>
+        }
+      }
+    }
+  } @else if (error()) {
+    <button ttButton="secondary" type="button" (click)="load()">Try again</button>
+  } @else {
+    <p role="status">Checking Outlook connection…</p>
+  }
+</section>
