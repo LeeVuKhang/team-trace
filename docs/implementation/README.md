@@ -83,7 +83,7 @@ Archive giữ lịch sử và chặn ghi mới; không thêm hard-delete/purge t
 | Jira Cloud site/project/type, credentials, quyền truy cập, quy tắc assignee | Đã chọn Jira Cloud; chưa có site/credentials để kiểm chứng tạo issue thật | Code state machine/schema/outbox/API/worker/UI và adapter Jira đã có; xem [contract thực tế](../architecture/task-handoff.md) |
 | Dataset được phép sử dụng, tiêu chí chất lượng và thời gian | Kết luận đánh giá phase 5 | Fixtures tổng hợp, đo metrics và báo giá trị quan sát; không tự đặt SLA rồi coi đã được duyệt |
 | Retry/timeout/lease | Chốt cấu hình trước khi chạy worker | Đề xuất khởi đầu tối đa 3 attempts có backoff, timeout/lease theo model đo được; đây là mặc định kỹ thuật, không SLA |
-| Retention/purge, account linking, workspace self-service, embeddings | Khi có yêu cầu riêng | Giữ archive, bootstrap admin, issuer+subject; không triển khai trước |
+| Retention/purge, account linking, embeddings | Khi có yêu cầu riêng | Giữ archive, issuer+subject; không triển khai trước |
 
 Tra cấu hình và tài liệu đã được bổ sung trong repo trước khi hỏi lại. Khi thật sự thiếu model/provider, hỏi đúng thông tin còn thiếu và tiếp tục phần độc lập; thời gian chờ không được coi là phê duyệt. Prompt/schema v1 là chi tiết implementation có version và tests, có thể đề xuất trong phase 2A mà không cần mở vòng duyệt mọi field.
 

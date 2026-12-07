@@ -26,7 +26,11 @@ Follow [authentication setup](../authentication.md) for Microsoft/Google and tru
 
 Without a database connection configured, the existing foundation/auth-only workflow remains available for scaffold work; workspace data APIs cannot be used. A configured but unreachable DB is a service failure, not an anonymous fallback or a source of sample data.
 
-## First workspace and membership
+## Workspace creation and membership
+
+An active signed-in user can create a workspace at `/app/workspaces`. The API takes a name and a client-generated UUID as `requestId` at `POST /api/workspaces` with the existing session and CSRF token. The workspace, its first active Owner membership, and its creation activity commit together. Sending the same name and request ID again returns the same workspace.
+
+Each account can create up to two workspaces through the app. The API counts workspaces created for that account, including administrative bootstrap workspaces. Membership in a workspace created by someone else does not count. A new request at the limit returns `409 WorkspaceCreationLimitReached`.
 
 After the selected Owner signs in, take their internal `userId` from `/api/auth/me`. Set `Bootstrap__OwnerId` and `Bootstrap__WorkspaceName` securely in the local process, then run:
 
@@ -34,7 +38,7 @@ After the selected Owner signs in, take their internal `userId` from `/api/auth/
 dotnet run --project src/backend/TeamTrace.Api --configuration Release --no-build --no-launch-profile -- --bootstrap
 ```
 
-This administrative command atomically creates a workspace, its Owner membership and activity event, printing the workspace ID. Run it once for each desired workspace; it intentionally creates a new workspace each time. There is no public bootstrap endpoint and no automatic first-login Owner assignment. Self-service workspace creation and invitation emails remain outside this slice.
+This administrative command atomically creates a workspace, its Owner membership and activity event, printing the workspace ID. It creates a new workspace each time it runs. Owner membership comes from explicit creation or assignment. Invitation emails remain outside this slice.
 
 All active members can read workspace data. Owner/Manager/Member can create meetings and import sources; only Owner/Manager can archive meetings; Owner manages memberships. Owners may add an already provisioned internal user with `POST /api/workspaces/{workspaceId}/members` and JSON `{ "userId": "...", "role": 2, "status": 0 }`. Role enum values are Owner=0, Manager=1, Member=2, Viewer=3; status Active=0, Inactive=1. PATCH the member URL with the same fields plus `expectedVersion` to change/reactivate a membership. The last active Owner cannot be removed or downgraded. No email-based identity matching is performed.
 
