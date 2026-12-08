@@ -34,6 +34,9 @@ export class DraftEditor {
   readonly loading = signal(false);
   readonly error = signal('');
   readonly page = signal(0);
+  readonly hasMore = signal(false);
+  readonly appliedSearch = signal('');
+  searchText = '';
   readonly purposes: Purpose[] = ['Content', 'Owner', 'DueDate'];
   readonly purposeLabels: Record<Purpose, string> = {
     Content: 'Content',
@@ -41,7 +44,7 @@ export class DraftEditor {
     DueDate: 'Due date',
   };
   readonly timestamp = formatTimestamp;
-  private readonly pages = new Subject<{ source: string; page: number }>();
+  private readonly pages = new Subject<{ source: string; page: number; search: string }>();
   constructor() {
     const sub = this.pages
       .pipe(
@@ -51,9 +54,9 @@ export class DraftEditor {
           this.loading.set(true);
           this.error.set('');
           return this.context.api
-            .get<{ segments: Segment[] }>(
-              `${scope.path}/transcript-revisions/${part(request.source)}`,
-              { page: request.page },
+            .get<{ items: Segment[]; hasMore: boolean }>(
+              `${scope.path}/transcript-revisions/${part(request.source)}/segments`,
+              { page: request.page, ...(request.search ? { search: request.search } : {}) },
             )
             .pipe(
               takeUntil(this.context.reset),
@@ -66,7 +69,8 @@ export class DraftEditor {
         }),
       )
       .subscribe((result) => {
-        this.cues.set(result.segments);
+        this.cues.set(result.items);
+        this.hasMore.set(result.hasMore);
         this.loading.set(false);
       });
     effect(() => {
@@ -74,7 +78,10 @@ export class DraftEditor {
       if (source && this.context.scope()) {
         this.page.set(0);
         this.cues.set([]);
-        this.pages.next({ source, page: 0 });
+        this.hasMore.set(false);
+        this.searchText = '';
+        this.appliedSearch.set('');
+        this.pages.next({ source, page: 0, search: '' });
       }
     });
     inject(DestroyRef).onDestroy(() => sub.unsubscribe());
@@ -84,7 +91,15 @@ export class DraftEditor {
   }
   next(delta: number) {
     this.page.update((p) => Math.max(0, p + delta));
-    this.pages.next({ source: this.sourceId(), page: this.page() });
+    this.cues.set([]);
+    this.hasMore.set(false);
+    this.pages.next({ source: this.sourceId(), page: this.page(), search: this.appliedSearch() });
+  }
+  search(value: string) {
+    this.searchText = value;
+    this.appliedSearch.set(value.trim());
+    this.page.set(0);
+    this.next(0);
   }
   checked(id: string, purpose: Purpose) {
     return this.content().evidence.some((e) => e.segmentId === id && e.purpose === purpose);

@@ -40,6 +40,8 @@ public static class ReviewEndpoints
         meeting.MapGet("/outcomes/{outcomeId:guid}/revisions", (Guid workspaceId, Guid meetingId, Guid outcomeId, HttpContext h, IReviewReads reads, string? cursor = null, int limit = 50) => reads.RevisionsAsync(User(h), workspaceId, meetingId, outcomeId, cursor, limit, h.RequestAborted));
         meeting.MapGet("/outcomes/{outcomeId:guid}/revisions/{revisionId:guid}", (Guid workspaceId, Guid meetingId, Guid outcomeId, Guid revisionId, HttpContext h, IReviewReads reads) => reads.RevisionAsync(User(h), workspaceId, meetingId, outcomeId, revisionId, h.RequestAborted));
         meeting.MapGet("/transcript-revisions/{sourceId:guid}/segments/{segmentId:guid}", (Guid workspaceId, Guid meetingId, Guid sourceId, Guid segmentId, HttpContext h, IReviewReads reads) => reads.SegmentAsync(User(h), workspaceId, meetingId, sourceId, segmentId, h.RequestAborted));
+        meeting.MapGet("/transcript-revisions/{sourceId:guid}/segments", (Guid workspaceId, Guid meetingId, Guid sourceId, HttpContext h, IReviewReads reads, string? search = null, int page = 0) =>
+            reads.SearchSegmentsAsync(User(h), workspaceId, meetingId, sourceId, search, page, h.RequestAborted));
         meeting.MapGet("/activity", (Guid workspaceId, Guid meetingId, HttpContext h, IReviewReads reads, Guid? outcomeId = null, string? cursor = null, int limit = 50) => reads.ActivityAsync(User(h), workspaceId, meetingId, outcomeId, cursor, limit, h.RequestAborted));
         meeting.MapPost("/outcomes", async (Guid workspaceId, Guid meetingId, ManualDraft request, HttpContext h, IOutcomeReviewService service) =>
         {
