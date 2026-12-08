@@ -3,7 +3,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   computed,
+  afterNextRender,
   afterRenderEffect,
   viewChild,
   ElementRef,
@@ -63,6 +65,7 @@ export class MeetingSource {
   private readonly activeRoute = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly params = toSignal(this.activeRoute.paramMap, { requireSync: true });
   private readonly query = toSignal(this.activeRoute.queryParamMap, { requireSync: true });
   protected readonly space = inject(WorkspaceSession);
@@ -93,30 +96,39 @@ export class MeetingSource {
         : undefined,
     loader: ({ params }) => this.api.read<RevisionRecord[]>(params),
   });
-  private readonly segmentPage = signal<{ path: string; id: string; page: number } | null>(null);
+  protected readonly previewLimit = 5;
+  protected readonly segmentsPerPage = 200;
   protected readonly targetSequence = computed(() => {
     const raw = this.query().get('segment');
     return raw && /^[1-9][0-9]{0,6}$/.test(raw) ? Number(raw) : null;
   });
+  private readonly revisionId = computed(() => {
+    const current = this.meetingData.hasValue() ? this.meetingData.value().revisions[0] : null;
+    return this.query().get('revision') ?? current?.id ?? null;
+  });
+  private readonly selection = computed(() => ({
+    path: this.path(),
+    revision: this.revisionId(),
+    target: this.targetSequence(),
+  }));
+  private readonly segmentPage = linkedSignal({
+    source: this.selection,
+    computation: ({ target }) => Math.floor(((target ?? 1) - 1) / this.segmentsPerPage),
+  });
+  protected readonly expanded = linkedSignal({
+    source: this.selection,
+    computation: ({ target }) => target !== null,
+  });
   private readonly highlightedCue = viewChild<ElementRef<HTMLElement>>('highlightedCue');
+  private readonly cueList = viewChild<ElementRef<HTMLOListElement>>('cueList');
 
   constructor() {
     afterRenderEffect(() => this.highlightedCue()?.nativeElement.focus());
   }
 
   protected readonly selected = computed(() => {
-    const current = this.meetingData.hasValue() ? this.meetingData.value().revisions[0] : null;
-    const id = this.query().get('revision') ?? current?.id;
-    if (!id) return null;
-    const path = this.path();
-    const selection = this.segmentPage();
-    return selection?.path === path && selection.id === id
-      ? selection
-      : {
-          path,
-          id,
-          page: Math.floor(((this.targetSequence() ?? 1) - 1) / 200),
-        };
+    const id = this.revisionId();
+    return id ? { path: this.path(), id, page: this.segmentPage() } : null;
   });
   protected readonly content = resource({
     params: () => this.selected() ?? undefined,
@@ -211,7 +223,6 @@ export class MeetingSource {
       this.revisionPage.set(0);
       if (endpoint === '/transcript-revisions') {
         this.closeUpload();
-        this.segmentPage.set(null);
         if (result?.jobId) {
           await this.router.navigate([...this.meetingLink(), 'runs', result.jobId]);
           return;
@@ -234,13 +245,26 @@ export class MeetingSource {
   }
 
   protected readRevision(id: string): void {
-    this.segmentPage.set(null);
+    if (id === this.revisionId() && this.targetSequence() === null) {
+      this.segmentPage.set(0);
+      this.expanded.set(false);
+    }
     void this.router.navigate([], { relativeTo: this.activeRoute, queryParams: { revision: id } });
   }
 
+  protected expandTranscript(): void {
+    this.expanded.set(true);
+    afterNextRender(
+      () => {
+        const nextCue = this.cueList()?.nativeElement.children.item(this.previewLimit);
+        if (nextCue instanceof HTMLElement) nextCue.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
   protected moveSegments(delta: number): void {
-    const current = this.selected();
-    if (current) this.segmentPage.set({ ...current, page: current.page + delta });
+    this.segmentPage.update((page) => page + delta);
   }
 
   protected readonly timestamp = formatTimestamp;

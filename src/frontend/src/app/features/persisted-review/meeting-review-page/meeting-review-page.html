@@ -228,8 +228,17 @@
             @if (outputsLoading()) {
               <app-loading label="Loading filtered results…" [rows]="2" />
             }
-            <ul class="result-list">
-              @for (item of outcomes(); track item.id) {
+            <ul
+              id="analysis-outcomes-list"
+              class="result-list review-scroll-window"
+              aria-label="Analysis outcomes"
+              tabindex="0"
+              #analysisList
+            >
+              @for (
+                item of resultsExpanded() ? outcomes() : outcomes().slice(0, listPreviewSize);
+                track item.id
+              ) {
                 <li>
                   <ng-container
                     [ngTemplateOutlet]="resultRow"
@@ -241,14 +250,28 @@
             @if (!outputsLoading() && !outcomes().length) {
               <p role="status">No outcomes match this selection.</p>
             }
-            @if (outcomeCursor()) {
-              <button
-                ttButton="secondary"
-                (click)="loadOutcomes(false)"
-                [disabled]="outputsLoading()"
-              >
-                More matching outcomes
-              </button>
+            @if (outcomes().length > listPreviewSize || outcomeCursor()) {
+              <div class="actions review-list-actions">
+                <button
+                  ttButton="quiet"
+                  type="button"
+                  aria-controls="analysis-outcomes-list"
+                  [attr.aria-expanded]="resultsExpanded()"
+                  (click)="resultsExpanded.set(!resultsExpanded()); analysisList.scrollTop = 0"
+                >
+                  {{ resultsExpanded() ? 'Show less' : 'Show more' }}
+                </button>
+                @if (resultsExpanded() && outcomeCursor()) {
+                  <button
+                    ttButton="secondary"
+                    type="button"
+                    (click)="loadOutcomes(false)"
+                    [disabled]="outputsLoading()"
+                  >
+                    More matching outcomes
+                  </button>
+                }
+              </div>
             }
           }
         </section>
@@ -423,10 +446,19 @@
           }
         </details>
       </section>
-      <section class="card">
-        <h2>Meeting history</h2>
-        <ul class="history-list">
-          @for (event of events(); track event.id) {
+      <section class="card" aria-labelledby="meeting-history-heading">
+        <h2 id="meeting-history-heading">Meeting history</h2>
+        <ul
+          id="meeting-activity-list"
+          class="history-list review-scroll-window"
+          aria-label="Meeting activity"
+          tabindex="0"
+          #historyList
+        >
+          @for (
+            event of historyExpanded() ? events() : events().slice(0, listPreviewSize);
+            track event.id
+          ) {
             <li>
               <strong>{{ activityLabel(event.action) }}</strong>
               <p class="muted history-meta">
@@ -453,8 +485,23 @@
             </li>
           }
         </ul>
-        @if (eventCursor()) {
-          <button ttButton="secondary" (click)="loadHistory(false)">Older history</button>
+        @if (events().length > listPreviewSize || eventCursor()) {
+          <div class="actions review-list-actions">
+            <button
+              ttButton="quiet"
+              type="button"
+              aria-controls="meeting-activity-list"
+              [attr.aria-expanded]="historyExpanded()"
+              (click)="historyExpanded.set(!historyExpanded()); historyList.scrollTop = 0"
+            >
+              {{ historyExpanded() ? 'Show less' : 'Show more' }}
+            </button>
+            @if (historyExpanded() && eventCursor()) {
+              <button ttButton="secondary" type="button" (click)="loadHistory(false)">
+                Older history
+              </button>
+            }
+          </div>
         }
       </section>
     </aside>

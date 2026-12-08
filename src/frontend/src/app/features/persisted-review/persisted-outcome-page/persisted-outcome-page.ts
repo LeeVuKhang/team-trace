@@ -1,6 +1,7 @@
 import { Button } from '../../../shared/ui/button';
 import { Icon } from '../../../shared/icon/icon';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
+import { Dialog } from '../../../shared/ui/dialog/dialog';
 import { StatusTag } from '../../../shared/ui/status-tag/status-tag';
 import { formatTimestamp } from '../../../shared/format-timestamp';
 import { DatePipe } from '@angular/common';
@@ -11,6 +12,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -54,6 +56,7 @@ import { HandoffPanel } from '../handoff-panel/handoff-panel';
   imports: [
     Button,
     DatePipe,
+    Dialog,
     FormsModule,
     RouterLink,
     DraftEditor,
@@ -77,6 +80,19 @@ export class PersistedOutcomePage {
   private targetRequest?: Subscription;
   readonly outcome = signal<Outcome | null>(null);
   readonly snapshot = signal<Snapshot | null>(null);
+  protected readonly evidencePreviewCount = 3;
+  protected readonly evidencePreviewLength = 160;
+  protected readonly evidenceExpanded = linkedSignal({
+    source: () => this.snapshot()?.id,
+    computation: () => false,
+  });
+  protected readonly hasMoreEvidence = computed(() => {
+    const items = this.snapshot()?.evidence ?? [];
+    return (
+      items.length > this.evidencePreviewCount ||
+      items.some((item) => item.content.length > this.evidencePreviewLength)
+    );
+  });
   readonly historical = signal(false);
   readonly draft = signal<DraftContent>(emptyDraft());
   readonly dirty = signal(false);
@@ -101,8 +117,6 @@ export class PersistedOutcomePage {
   readonly revisionCursor = signal<string | null>(null);
   readonly events = signal<Activity[]>([]);
   readonly eventCursor = signal<string | null>(null);
-  readonly previewElement = viewChild<ElementRef<HTMLElement>>('confirmPreview');
-  readonly previewButton = viewChild<ElementRef<HTMLButtonElement>>('confirmButton');
   readonly evidenceElement = viewChild<ElementRef<HTMLElement>>('evidenceTitle');
   readonly canEdit = computed(
     () =>
@@ -183,10 +197,6 @@ export class PersistedOutcomePage {
         this.loadRevisions(true);
         this.loadHistory(true);
       });
-    effect(() => {
-      const el = this.previewElement();
-      if (el) queueMicrotask(() => el.nativeElement.focus());
-    });
     effect(() => {
       const el = this.evidenceElement();
       if (el) queueMicrotask(() => el.nativeElement.focus());
@@ -273,9 +283,9 @@ export class PersistedOutcomePage {
     if (this.outcome()?.kind === 'Decision') this.loadTargets();
   }
   cancelPreview() {
+    if (this.busy()) return;
     this.preview.set(false);
     this.clearTargets();
-    this.previewButton()?.nativeElement.focus();
   }
   private clearTargets() {
     this.targetRequest?.unsubscribe();

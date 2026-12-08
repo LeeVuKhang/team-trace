@@ -34,7 +34,7 @@
         <ul class="tt-list">
           @for (item of data.items; track item.meetingId) {
             <li>
-              <a class="record" [routerLink]="outcomeLink(item)">
+              <a class="record" [routerLink]="[space.route(), 'meetings', item.meetingId]">
                 <span class="tt-record-icon"><app-icon name="meeting" /></span
                 ><span class="record-copy"
                   ><strong>{{ item.title }}</strong

@@ -34,8 +34,11 @@
           <span>Revision {{ snap.revisionNo }}</span>
           <span>{{ row.origin === 'Ai' ? 'AI-generated' : 'Manually proposed' }}</span>
         </span>
-        <a ttButton="quiet" [routerLink]="['/app/workspaces', scope.workspaceId, 'review']"
-          ><app-icon name="back" /> Review inbox</a
+        <a
+          ttButton="quiet"
+          [routerLink]="row.analysisRunId ? [scope.base, 'runs', row.analysisRunId] : [scope.base]"
+          ><app-icon name="back" />
+          {{ row.analysisRunId ? 'Analysis results' : 'Meeting review' }}</a
         >
       </app-page-header>
 
@@ -183,52 +186,82 @@
             <h2 id="outcome-evidence-heading">Transcript evidence</h2>
             <span class="evidence-count">{{ snap.evidence.length }}</span>
           </header>
-          <ul class="evidence-list">
-            @for (item of snap.evidence; track item.segmentId + item.purpose) {
-              <li>
-                <button
-                  type="button"
-                  class="evidence-jump"
-                  (click)="openEvidence(item.segmentId)"
-                  [attr.aria-pressed]="evidence()?.id === item.segmentId"
-                  [attr.aria-label]="
-                    item.purpose +
-                    ' · segment ' +
-                    item.sequenceNo +
-                    ' · ' +
-                    (item.speakerLabel || 'Unknown speaker')
-                  "
-                >
-                  <span>{{ timestamp(item.startMs) }}</span>
-                  <strong>{{ item.speakerLabel || 'Unknown speaker' }}</strong>
-                  <app-icon name="arrow" />
-                </button>
-                <blockquote>{{ item.content }}</blockquote>
-                @if (item.purpose !== 'Content') {
-                  <span class="evidence-purpose">{{
-                    item.purpose === 'Owner' ? 'Assignment' : 'Due date'
-                  }}</span>
-                }
-              </li>
-            } @empty {
-              <li class="muted">No transcript excerpts attached.</li>
+          <div
+            class="review-scroll-window"
+            id="outcome-evidence-list"
+            role="region"
+            aria-label="Evidence excerpts"
+            tabindex="0"
+          >
+            <ul class="evidence-list">
+              @for (
+                item of evidenceExpanded()
+                  ? snap.evidence
+                  : snap.evidence.slice(0, evidencePreviewCount);
+                track item.segmentId + item.purpose
+              ) {
+                <li>
+                  <button
+                    type="button"
+                    class="evidence-jump"
+                    (click)="openEvidence(item.segmentId)"
+                    [attr.aria-pressed]="evidence()?.id === item.segmentId"
+                    [attr.aria-label]="
+                      item.purpose +
+                      ' · segment ' +
+                      item.sequenceNo +
+                      ' · ' +
+                      (item.speakerLabel || 'Unknown speaker')
+                    "
+                  >
+                    <span>{{ timestamp(item.startMs) }}</span>
+                    <strong>{{ item.speakerLabel || 'Unknown speaker' }}</strong>
+                    <app-icon name="arrow" />
+                  </button>
+                  <blockquote>
+                    {{
+                      !evidenceExpanded() && item.content.length > evidencePreviewLength
+                        ? item.content.slice(0, evidencePreviewLength).trimEnd() + '…'
+                        : item.content
+                    }}
+                  </blockquote>
+                  @if (item.purpose !== 'Content') {
+                    <span class="evidence-purpose">{{
+                      item.purpose === 'Owner' ? 'Assignment' : 'Due date'
+                    }}</span>
+                  }
+                </li>
+              } @empty {
+                <li class="muted">No transcript excerpts attached.</li>
+              }
+            </ul>
+            @if (evidenceLoading()) {
+              <p role="status" class="muted">Loading exact source segment…</p>
             }
-          </ul>
-          @if (evidenceLoading()) {
-            <p role="status" class="muted">Loading exact source segment…</p>
-          }
-          @if (evidence(); as cue) {
-            <section class="exact-evidence" aria-labelledby="exact-evidence-title">
-              <h3 id="exact-evidence-title" #evidenceTitle tabindex="-1">
-                Exact evidence · segment {{ cue.sequenceNo }}
-              </h3>
-              <p class="muted">
-                {{ cue.speakerLabel || 'Unknown speaker' }} · {{ timestamp(cue.startMs) }}–{{
-                  timestamp(cue.endMs)
-                }}
-              </p>
-              <p class="text">{{ cue.content }}</p>
-            </section>
+            @if (evidence(); as cue) {
+              <section class="exact-evidence" aria-labelledby="exact-evidence-title">
+                <h3 id="exact-evidence-title" #evidenceTitle tabindex="-1">
+                  Exact evidence · segment {{ cue.sequenceNo }}
+                </h3>
+                <p class="muted">
+                  {{ cue.speakerLabel || 'Unknown speaker' }} · {{ timestamp(cue.startMs) }}–{{
+                    timestamp(cue.endMs)
+                  }}
+                </p>
+                <p class="text">{{ cue.content }}</p>
+              </section>
+            }
+          </div>
+          @if (hasMoreEvidence()) {
+            <button
+              ttButton="quiet"
+              type="button"
+              aria-controls="outcome-evidence-list"
+              [attr.aria-expanded]="evidenceExpanded()"
+              (click)="evidenceExpanded.set(!evidenceExpanded())"
+            >
+              {{ evidenceExpanded() ? 'Show less' : 'Show more' }}
+            </button>
           }
           <a
             class="source-link"
@@ -250,7 +283,7 @@
                   Edit draft</button
                 ><button
                   ttButton
-                  #confirmButton
+                  aria-haspopup="dialog"
                   (click)="openPreview()"
                   [disabled]="busy() || !canConfirm()"
                 >
@@ -308,28 +341,41 @@
                 </form>
               }
               @if (preview()) {
-                <section
-                  class="card"
-                  #confirmPreview
-                  tabindex="-1"
-                  aria-labelledby="confirm-heading"
+                <app-dialog
+                  [title]="'Confirm revision ' + row.latestRevision.revisionNo"
+                  description="Review the saved draft before confirming."
+                  (closed)="cancelPreview()"
                 >
-                  <h3 id="confirm-heading">Confirm revision {{ row.latestRevision.revisionNo }}</h3>
-                  <p class="text">{{ row.latestRevision.title }} — {{ row.latestRevision.body }}</p>
-                  @if (row.kind === 'Task') {
-                    <p>
-                      Owner:
-                      {{
-                        row.latestRevision.owner?.displayName ||
-                          (row.latestRevision.ownerMemberId ? 'Workspace member' : 'Not assigned')
-                      }}
-                      · Due: {{ row.latestRevision.dueDate || 'No due date' }}
-                    </p>
-                  }
-                  <p>Content evidence: {{ contentEvidenceCount() }} references</p>
+                  <div class="confirmation-summary">
+                    <h3>{{ row.latestRevision.title }}</h3>
+                    <p class="text">{{ row.latestRevision.body }}</p>
+                    <dl>
+                      @if (row.kind === 'Task') {
+                        <div>
+                          <dt>Assigned member</dt>
+                          <dd>
+                            {{
+                              row.latestRevision.owner?.displayName ||
+                                (row.latestRevision.ownerMemberId
+                                  ? 'Workspace member'
+                                  : 'Not assigned')
+                            }}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Due date</dt>
+                          <dd>{{ row.latestRevision.dueDate || 'No due date' }}</dd>
+                        </div>
+                      }
+                      <div>
+                        <dt>Content evidence</dt>
+                        <dd>{{ contentEvidenceCount() }}</dd>
+                      </div>
+                    </dl>
+                  </div>
                   @if (row.possibleDuplicateOutcomeIds.length) {
                     <p class="notice">
-                      Review possible duplicates above before confirming this separate proposal.
+                      Close this preview to review similar tasks before confirming.
                     </p>
                   }
                   @if (row.kind === 'Decision') {
@@ -389,16 +435,32 @@
                       </p>
                     }
                   }
-                  <button ttButton (click)="confirm()" [disabled]="busy() || !canConfirm()">
-                    {{
-                      target()
-                        ? 'Confirm replacement'
-                        : 'Confirm revision ' + row.latestRevision.revisionNo
-                    }}</button
-                  ><button ttButton="secondary" (click)="cancelPreview()" [disabled]="busy()">
-                    Cancel confirmation
-                  </button>
-                </section>
+                  <div class="actions confirmation-actions">
+                    <button
+                      ttButton="secondary"
+                      type="button"
+                      (click)="cancelPreview()"
+                      [disabled]="busy()"
+                      autofocus
+                    >
+                      Cancel confirmation
+                    </button>
+                    <button
+                      ttButton
+                      type="button"
+                      (click)="confirm()"
+                      [disabled]="busy() || !canConfirm()"
+                    >
+                      {{
+                        busy()
+                          ? 'Confirming…'
+                          : target()
+                            ? 'Confirm replacement'
+                            : 'Confirm revision ' + row.latestRevision.revisionNo
+                      }}
+                    </button>
+                  </div>
+                </app-dialog>
               }
               @if (context.canReview() && row.permittedActions.reject && !preview() && !editing()) {
                 <details>

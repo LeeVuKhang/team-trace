@@ -170,6 +170,20 @@ async function fixtureReady() {
     const transcriptSegments = page.getByRole("list", { name: "Transcript segments" });
     await transcriptSegments.getByText(/Segment 1: check fixtures/).waitFor();
     await page.getByText("Analysis could not start.", { exact: false }).waitFor();
+    const transcriptPages = page.getByRole("navigation", { name: "Transcript pages" });
+    const showMore = page.getByRole("button", { name: "Show more", exact: true });
+    assert.equal(await transcriptSegments.getByRole("listitem").count(), 5);
+    assert.equal(await transcriptPages.count(), 0);
+    await showMore.click();
+    await transcriptSegments.getByText(/Segment 200: check fixtures/).waitFor();
+    assert.equal(await transcriptSegments.getByRole("listitem").count(), 200);
+    await transcriptPages.getByRole("button", { name: "Next", exact: true }).click();
+    await transcriptSegments.getByText(/Segment 201: check fixtures/).waitFor();
+    assert.equal(await transcriptSegments.getByRole("listitem").count(), 1);
+    assert.equal(await transcriptPages.getByRole("button", { name: "Next", exact: true }).isDisabled(), true);
+    await transcriptPages.getByRole("button", { name: "Previous", exact: true }).click();
+    await transcriptSegments.getByText(/Segment 200: check fixtures/).waitFor();
+    assert.equal(await transcriptSegments.getByRole("listitem").count(), 200);
     await control({ model: "valid" });
     await page.goto(meetingsUrl);
     const meetingSearch = page.getByRole("searchbox", { name: "Search meetings" });
@@ -251,6 +265,57 @@ async function fixtureReady() {
     assert.deepEqual(requestBodies[0], requestBodies[1]);
     await page.unroute("**/analysis-runs");
     const runUrl = page.url();
+    const meetingApiPath = new URL(runUrl).pathname
+      .replace("/app/workspaces/", "/api/workspaces/")
+      .split("/runs/")[0];
+    const lists = [
+      { endpoint: "outcomes", label: "Analysis outcomes", paging: "More matching outcomes" },
+      { endpoint: "activity", label: "Meeting activity", paging: "Older history" },
+    ];
+    for (const list of lists) {
+      list.match = (url) => url.pathname === meetingApiPath + "/" + list.endpoint &&
+        (list.endpoint === "activity" || url.searchParams.has("analysisRunId"));
+      await page.route(list.match, async (route) => {
+        const url = new URL(route.request().url());
+        const next = url.searchParams.has("cursor");
+        url.searchParams.delete("cursor");
+        const response = await route.fetch({ url: url.toString() });
+        const result = await response.json();
+        await route.fulfill({
+          response,
+          json: {
+            items: Array.from({ length: next ? 2 : 12 }, (_, i) => ({
+              ...result.items[0],
+              id: (next ? "additional-" : "initial-") + i,
+            })),
+            nextCursor: next ? null : "fixture-next",
+          },
+        });
+      });
+    }
+    await page.goto(runUrl);
+    for (const { label, paging } of lists) {
+      const list = page.getByRole("list", { name: label, exact: true });
+      const panel = list.locator("..");
+      const expand = panel.getByRole("button", { name: "Show more", exact: true });
+      await expand.waitFor();
+      assert.equal(await list.getByRole("listitem").count(), 3);
+      assert.equal(await panel.getByRole("button", { name: paging, exact: true }).count(), 0);
+      await expand.click();
+      await panel.getByRole("button", { name: "Show less", exact: true }).waitFor();
+      assert.equal(await list.getByRole("listitem").count(), 12);
+      assert.ok(await list.evaluate((element) => element.scrollHeight > element.clientHeight));
+      await page.setViewportSize({ width: 375, height: 812 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await panel.getByRole("button", { name: paging, exact: true }).click();
+      await list.getByRole("listitem").nth(13).waitFor();
+      await panel.getByRole("button", { name: "Show less", exact: true }).click();
+      await expand.waitFor();
+      assert.equal(await list.getByRole("listitem").count(), 3);
+    }
+    for (const list of lists) await page.unroute(list.match);
+    await page.goto(runUrl);
     await page
       .getByRole("link", { name: "Synthetic follow-up", exact: true })
       .click();
@@ -259,6 +324,9 @@ async function fixtureReady() {
       .waitFor();
     await page.waitForURL(/\/outcomes\/[0-9a-f-]+$/);
     const outcomeUrl = page.url();
+    await page.getByRole("link", { name: "Analysis results", exact: true }).click();
+    await page.waitForURL(runUrl);
+    await page.getByRole("link", { name: "Synthetic follow-up", exact: true }).waitFor();
     const inboxUrl = meetingsUrl.replace(/\/meetings$/, "/review");
     await page.goto(inboxUrl);
     const queueRow = page.getByRole("link", { name: new RegExp(meetingTitle) });
@@ -266,7 +334,8 @@ async function fixtureReady() {
     await checkActionContrast(page);
     await page.screenshot({path: `${artifacts}/review-inbox.png`});
     await queueRow.click();
-    await page.waitForURL(/\/outcomes\/[0-9a-f-]+$/);
+    await page.waitForURL(runUrl);
+    await page.getByRole("link", { name: "Synthetic follow-up", exact: true }).waitFor();
     await page.goto(meetingsUrl.replace(/\/meetings$/, "/home"));
     await page.getByRole("heading", { name: meetingTitle, exact: true }).waitFor();
     await page.getByRole("complementary",{name:"Next draft"}).waitFor();
@@ -283,6 +352,38 @@ async function fixtureReady() {
     await page.screenshot({path: `${artifacts}/account-panel.png`});
     await page.keyboard.press("Escape");
     assert.equal(await profile.evaluate(el => el === document.activeElement), true);
+    const evidenceApi = outcomeUrl.replace("/app/workspaces/", "/api/workspaces/");
+    await page.route(evidenceApi, async (route) => {
+      const response = await route.fetch();
+      const outcome = await response.json();
+      const excerpt = outcome.latestRevision.evidence[0];
+      outcome.latestRevision.evidence = Array.from({ length: 12 }, (_, index) => ({
+        ...excerpt,
+        segmentId: String(index),
+        content: "Long transcript excerpt for checking the evidence layout. ".repeat(18),
+      }));
+      await route.fulfill({ response, json: outcome });
+    });
+    await page.goto(outcomeUrl);
+    const moreEvidence = page.getByRole("button", { name: "Show more", exact: true });
+    await moreEvidence.waitFor();
+    const excerpts = page.getByRole("region", { name: "Evidence excerpts", exact: true });
+    const reviewGap = () => page.locator(".outcome-layout").evaluate((layout) =>
+      layout.querySelector(".outcome-review").getBoundingClientRect().top -
+      layout.querySelector(".outcome-content").getBoundingClientRect().bottom,
+    );
+    assert.equal(await excerpts.getByRole("listitem").count(), 3);
+    await moreEvidence.click();
+    assert.equal(await excerpts.getByRole("listitem").count(), 12);
+    assert.ok(await excerpts.evaluate((area) => area.scrollHeight > area.clientHeight));
+    assert.ok(await reviewGap() <= 24, "Expanded evidence must not push down the review controls");
+    await page.setViewportSize({ width: 375, height: 812 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByRole("button", { name: "Show less", exact: true }).click();
+    await moreEvidence.waitFor();
+    assert.equal(await excerpts.getByRole("listitem").count(), 3);
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.unroute(evidenceApi);
     await page.goto(outcomeUrl);
     await page.getByRole("button", { name: /Content · segment 201/ }).click();
     await page
@@ -302,10 +403,26 @@ async function fixtureReady() {
     await checkActionContrast(page);
     await page.getByRole("link", { name: "View segment in transcript" }).click();
     await page.waitForFunction(() => document.activeElement?.textContent?.trim() === "Selected evidence · segment 201");
+    assert.equal(await transcriptSegments.locator(".selected-cue").count(), 1);
+    assert.equal(await showMore.count(), 0);
+    const firstPageEvidence = new URL(page.url());
+    firstPageEvidence.searchParams.set("segment", "6");
+    await page.goto(firstPageEvidence.toString());
+    await page.waitForFunction(() => document.activeElement?.textContent?.trim() === "Selected evidence · segment 6");
+    await page.goBack();
+    await page.waitForFunction(() => document.activeElement?.textContent?.trim() === "Selected evidence · segment 201");
     await checkActionContrast(page);
     await page.goBack();
     await page.getByRole("button", { name: "Edit draft", exact: true }).click();
     const evidencePicker = page.getByRole("region", { name: "Transcript segments for evidence" });
+    const searchTranscript = page.getByRole("searchbox", { name: "Search transcript" });
+    await searchTranscript.fill("Segment 201:");
+    await searchTranscript.press("Enter");
+    const segment201 = evidencePicker.getByRole("checkbox", { name: "Content evidence segment 201", exact: true });
+    await segment201.waitFor();
+    assert.equal(await segment201.isChecked(), true);
+    assert.equal(await evidencePicker.locator("article").count(), 1);
+    await page.getByRole("button", { name: "Clear search", exact: true }).click();
     await evidencePicker.getByRole("checkbox", { name: "Content evidence segment 200", exact: true }).waitFor();
     assert.equal(await evidencePicker.evaluate((element) => element.scrollHeight > element.clientHeight), true);
     await page
@@ -390,19 +507,29 @@ async function fixtureReady() {
     });
     await preview.focus();
     await page.keyboard.press("Enter");
-    const region = page.locator('[aria-labelledby="confirm-heading"]');
-    await region.waitFor();
+    const confirmationDialog = page.getByRole("dialog", { name: "Confirm revision 4" });
+    const cancelConfirmation = confirmationDialog.getByRole("button", { name: "Cancel confirmation", exact: true });
+    await confirmationDialog.waitFor();
     assert.equal(
-      await region.evaluate((el) => el === document.activeElement),
+      await cancelConfirmation.evaluate((el) => el === document.activeElement),
       true,
     );
-    await page
-      .getByRole("button", { name: "Cancel confirmation", exact: true })
-      .click();
+    await page.keyboard.press("Escape");
+    await confirmationDialog.waitFor({ state: "hidden" });
     assert.equal(
       await preview.evaluate((el) => el === document.activeElement),
       true,
     );
+    await page.setViewportSize({ width: 375, height: 812 });
+    await preview.click();
+    await confirmationDialog.waitFor();
+    assert.equal(await confirmationDialog.evaluate((dialog) => dialog.getBoundingClientRect().width < innerWidth), true);
+    const confirmOnMobile = confirmationDialog.getByRole("button", { name: "Confirm revision 4", exact: true });
+    assert.equal((await cancelConfirmation.boundingBox()).width, (await confirmOnMobile.boundingBox()).width);
+    await page.screenshot({ path: `${artifacts}/confirmation-375.png` });
+    await cancelConfirmation.click();
+    await confirmationDialog.waitFor({ state: "hidden" });
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await preview.click();
     await page
       .getByRole("button", { name: "Confirm revision 4", exact: true })
@@ -579,6 +706,10 @@ async function fixtureReady() {
       .waitFor();
     await page.waitForURL(/\/outcomes\/[0-9a-f-]+$/);
     const manualUrl = page.url();
+    assert.equal(
+      await page.getByRole("link", { name: "Meeting review", exact: true }).getAttribute("href"),
+      new URL(manualUrl).pathname.replace(/\/outcomes\/[^/]+$/, ""),
+    );
     await control({ role: "Member" });
     await page.reload();
     await page
@@ -823,7 +954,7 @@ async function fixtureReady() {
     await page.getByRole("button", { name: "Save transcript revision", exact: true }).click();
     await page.waitForURL(/\/runs\/[0-9a-f-]+$/);
     const transcriptProgress = page.getByRole("progressbar", { name: "Transcript processing" });
-    await page.getByText(/Transcript processing · \d+%/).waitFor();
+    await page.getByText(/Transcript processing · [1-9]\d?%/).waitFor();
     const percent = Number(await transcriptProgress.getAttribute("value"));
     assert.ok(percent > 0 && percent < 100);
     assert.equal(await transcriptProgress.getAttribute("max"), "100");
@@ -848,6 +979,13 @@ async function fixtureReady() {
     await page.waitForURL(/\/runs\/[0-9a-f-]+$/);
     await page.getByRole("link", { name: "Transcript", exact: true }).first().click();
     await transcriptSegments.getByText("Updated transcript", { exact: true }).waitFor();
+    assert.equal(await transcriptSegments.getByRole("listitem").count(), 1);
+    assert.equal(await showMore.count(), 0);
+    assert.equal(await transcriptPages.count(), 0);
+    await page.getByText("Original VTT", { exact: true }).click();
+    const originalVtt = page.locator(".raw-transcript pre");
+    await originalVtt.waitFor();
+    assert.match(await originalVtt.textContent(), /^WEBVTT/);
     await page.getByText("Transcript revisions", { exact: true }).click();
     await page.getByRole("button", { name: "Revision 1", exact: true }).click();
     await transcriptSegments.getByText("Original transcript", { exact: true }).waitFor();

@@ -191,9 +191,45 @@ button.evidence-jump[aria-pressed='true'] {
 .review-controls > details {
   margin-top: 8px;
 }
+.confirmation-summary {
+  padding: 16px;
+  margin-bottom: 16px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.confirmation-summary h3,
+.confirmation-summary p {
+  margin: 0 0 8px;
+}
+.confirmation-summary dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 12px 0 0;
+}
+.confirmation-summary dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.confirmation-summary dd {
+  margin: 2px 0 0;
+  font-weight: 650;
+}
+.confirmation-actions {
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+@media (max-width: 480px) {
+  .confirmation-actions > button {
+    flex: 1 0 100%;
+  }
+}
 @media (min-width: 1150px) {
   .outcome-layout {
     grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
     grid-template-areas:
       'content evidence'
       'review evidence';

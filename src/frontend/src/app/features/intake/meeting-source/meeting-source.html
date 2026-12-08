@@ -127,9 +127,14 @@
       }
       @if (content.hasValue() && !content.isLoading()) {
         @let view = content.value();
-        <ol class="tt-list" aria-label="Transcript segments">
-          @for (cue of view.segments; track cue.id) {
-            <li class="cue-row" [class.selected-cue]="cue.sequenceNo === targetSequence()">
+        @let cues = expanded() ? view.segments : view.segments.slice(0, previewLimit);
+        <ol #cueList class="tt-list" aria-label="Transcript segments">
+          @for (cue of cues; track cue.id; let index = $index) {
+            <li
+              class="cue-row"
+              [class.selected-cue]="cue.sequenceNo === targetSequence()"
+              [attr.tabindex]="index === previewLimit ? -1 : null"
+            >
               @if (cue.sequenceNo === targetSequence()) {
                 <strong class="cue-marker" #highlightedCue tabindex="-1"
                   >Selected evidence · segment {{ cue.sequenceNo }}</strong
@@ -150,7 +155,16 @@
             <li class="panel-inset">No more transcript segments.</li>
           }
         </ol>
-        @if ((selected()?.page ?? 0) > 0 || view.segments.length === 200) {
+        @if (!expanded() && view.segments.length > previewLimit) {
+          <div class="tt-actions panel-inset">
+            <button ttButton="secondary" type="button" (click)="expandTranscript()">
+              Show more
+            </button>
+          </div>
+        }
+        @if (
+          expanded() && ((selected()?.page ?? 0) > 0 || view.segments.length === segmentsPerPage)
+        ) {
           <nav class="tt-actions panel-inset" aria-label="Transcript pages">
             <button
               ttButton="secondary"
@@ -161,7 +175,7 @@
             </button>
             <button
               ttButton="secondary"
-              [disabled]="view.segments.length < 200"
+              [disabled]="view.segments.length < segmentsPerPage"
               (click)="moveSegments(1)"
             >
               Next
