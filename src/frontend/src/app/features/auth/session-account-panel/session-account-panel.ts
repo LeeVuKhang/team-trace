@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  HostListener,
   computed,
   inject,
   input,
@@ -30,30 +29,6 @@ export class SessionAccountPanel {
   readonly sectionChange = output<AccountSection>();
   protected readonly security = computed(() => this.section() === 'security');
   protected readonly providerLabel = providerLabel;
-
-  @HostListener('window:focus')
-  protected onFocus(): void {
-    void this.checkSession();
-  }
-
-  @HostListener('document:visibilitychange')
-  protected onVisibility(): void {
-    if (document.visibilityState === 'visible') void this.checkSession();
-  }
-
-  protected async checkSession(): Promise<void> {
-    if (this.auth.signingOut()) return;
-    const session = await this.auth.refreshSession();
-    if (!this.destroyRef.destroyed && session.status === 'anonymous') {
-      await this.router.navigate(['/login'], {
-        queryParams: {
-          notice: 'expired',
-          returnUrl: '/account/' + this.section(),
-        },
-        replaceUrl: true,
-      });
-    }
-  }
 
   protected async signOut(): Promise<void> {
     if (await this.auth.signOut()) {

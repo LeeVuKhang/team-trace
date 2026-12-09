@@ -51,7 +51,7 @@ describe('AuthService', () => {
     expect(auth.identity()?.email).toBeNull();
     const next = auth.refreshSession();
     http.expectOne(url('me')).flush(null, { status: 401, statusText: 'Unauthorized' });
-    expect((await next).status).toBe('anonymous');
+    expect((await next).status).toBe('expired');
     expect(auth.identity()).toBeNull();
   });
 

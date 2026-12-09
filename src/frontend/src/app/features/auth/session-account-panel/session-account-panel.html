@@ -28,7 +28,7 @@
       message="We could not verify your session. Check your connection and try again."
       [focusOnShow]="true"
     />
-    <button ttButton (click)="checkSession()">Try again</button>
+    <button ttButton (click)="auth.refreshSession()">Try again</button>
   } @else if (auth.identity(); as identity) {
     <dl>
       <div>

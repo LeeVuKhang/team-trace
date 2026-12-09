@@ -320,6 +320,14 @@ export const routes: Routes = [
     component: LandingPage,
   },
   { path: 'login', title: 'Sign in | TeamTrace', loadComponent: authPage },
+  {
+    path: 'session-ended',
+    title: 'Session ended | TeamTrace',
+    loadComponent: () =>
+      import('./features/auth/pages/session-ended-page/session-ended-page').then(
+        (module) => module.SessionEndedPage,
+      ),
+  },
   ...['signup', 'signup-ready', 'forgot-password', 'reset-ready'].map((path) => ({
     path,
     pathMatch: 'full' as const,

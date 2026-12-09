@@ -35,6 +35,7 @@ export class AuthService {
   private pendingSession?: Promise<AuthSession>;
   private pendingLogout?: Promise<boolean>;
   private revision = 0;
+  private hadSession = false;
 
   async providers(): Promise<AuthProvider[]> {
     const result = await firstValueFrom(
@@ -57,13 +58,19 @@ export class AuthService {
     return result;
   }
 
-  refreshSession(): Promise<AuthSession> {
+  refreshSession({ background = false } = {}): Promise<AuthSession> {
     if (this.pendingLogout) return this.pendingLogout.then(() => this.session());
     if (this.pendingSession) return this.pendingSession;
     const revision = this.revision;
-    this.sessionState.set({ status: 'checking' });
+    if (!background) this.sessionState.set({ status: 'checking' });
     const request = this.readSession().then((session) => {
-      if (revision === this.revision) this.sessionState.set(session);
+      if (revision === this.revision) {
+        if (background && session.status === 'unavailable') return this.session();
+        if (session.status === 'authenticated') this.hadSession = true;
+        this.sessionState.set(
+          session.status === 'anonymous' && this.hadSession ? { status: 'expired' } : session,
+        );
+      }
       return this.session();
     });
     this.pendingSession = request;
@@ -161,6 +168,7 @@ export class AuthService {
         return false;
       }
     }
+    this.hadSession = false;
     this.sessionState.set({ status: 'anonymous' });
     return true;
   }

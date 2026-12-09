@@ -21,7 +21,7 @@ import {
   RouterOutlet,
 } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { filter, map, startWith } from 'rxjs';
+import { filter, map, startWith, timer } from 'rxjs';
 import { AuthService } from '../../core/auth/auth';
 import { AccountSection, accountReturnUrl, accountSection } from '../../core/auth/auth-models';
 import { WorkspaceSession } from '../../core/state/workspace-session';
@@ -81,7 +81,9 @@ export class AppShell {
       : (this.directory?.initials() ?? ''),
   );
   protected readonly signedOut = computed(
-    () => this.production && (this.auth.signingOut() || this.auth.session().status === 'anonymous'),
+    () =>
+      this.production &&
+      (this.auth.signingOut() || ['anonymous', 'expired'].includes(this.auth.session().status)),
   );
   protected readonly signInReturn = computed(() => accountReturnUrl(this.currentUrl()));
   private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
@@ -185,8 +187,21 @@ export class AppShell {
         if (this.signedOut()) this.menuOpen.set(false);
       });
       effect(() => {
+        if (this.auth.session().status === 'expired' && !this.router.currentNavigation()) {
+          void this.router.navigate(['/session-ended'], {
+            queryParams: { returnUrl: this.signInReturn() },
+            replaceUrl: true,
+          });
+        }
+      });
+      timer(30000, 30000)
+        .pipe(takeUntilDestroyed())
+        .subscribe(() => {
+          if (document.visibilityState === 'visible') this.checkSession(true);
+        });
+      effect(() => {
         const section = this.panelSection();
-        if (section && this.session?.error()) {
+        if (section && this.session?.error() && !this.signedOut()) {
           void this.router.navigate(['/app/workspaces'], {
             queryParams: { account: section },
             replaceUrl: true,
@@ -228,6 +243,31 @@ export class AppShell {
       update();
     });
   }
+  @HostListener('window:focus')
+  protected onWindowFocus(): void {
+    this.checkSession();
+  }
+
+  @HostListener('document:visibilitychange')
+  protected onVisibility(): void {
+    if (document.visibilityState === 'visible') this.checkSession();
+  }
+
+  @HostListener('window:pageshow', ['$event'])
+  protected onPageShow(event: PageTransitionEvent): void {
+    if (event.persisted) this.checkSession();
+  }
+
+  private checkSession(background = false): void {
+    if (
+      this.production &&
+      !this.auth.signingOut() &&
+      !['expired', 'anonymous'].includes(this.auth.session().status)
+    ) {
+      void this.auth.refreshSession({ background });
+    }
+  }
+
   protected openProfile(event: MouseEvent): void {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     if (this.production) this.menuOpen.set(false);
