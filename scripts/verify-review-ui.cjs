@@ -336,9 +336,50 @@ async function fixtureReady() {
     await queueRow.click();
     await page.waitForURL(runUrl);
     await page.getByRole("link", { name: "Synthetic follow-up", exact: true }).waitFor();
-    await page.goto(meetingsUrl.replace(/\/meetings$/, "/home"));
+    const overviewUrl = meetingsUrl.replace(/\/meetings$/, "/home");
+    const overviewCsrf = await (await page.request.get(base + "/api/auth/csrf")).json();
+    const overviewMeetingsApi = meetingsUrl.replace("/app/workspaces/", "/api/workspaces/");
+    const overviewTitles = Array.from({ length: 5 }, (_, i) => `Home preview fixture ${i + 1}`);
+    for (const title of overviewTitles) {
+      const created = await page.request.post(overviewMeetingsApi, {
+        headers: { [overviewCsrf.headerName]: overviewCsrf.token },
+        data: { title, timeZone: "UTC" },
+      });
+      assert.ok(created.ok(), await created.text());
+    }
+    await page.goto(overviewUrl);
     await page.getByRole("heading", { name: meetingTitle, exact: true }).waitFor();
     await page.getByRole("complementary",{name:"Next draft"}).waitFor();
+    const recentMeetings = page.getByRole("region", { name: "Recent meetings", exact: true });
+    const recentActivity = page.getByRole("region", { name: "Activity", exact: true });
+    const latestOverviewTitles = overviewTitles.slice(1).reverse();
+    const checkOverviewLists = async () => {
+      await recentMeetings.getByRole("link", { name: /Home preview fixture 5/ }).waitFor();
+      await recentActivity.getByText(latestOverviewTitles[0], { exact: true }).waitFor();
+      assert.deepEqual(await recentMeetings.locator("li strong").allTextContents(), latestOverviewTitles);
+      assert.deepEqual(await recentActivity.locator("li div > span").allTextContents(), latestOverviewTitles);
+      assert.equal(await recentMeetings.getByRole("listitem").count(), 4);
+      assert.equal(await recentActivity.getByRole("listitem").count(), 4);
+      await page.getByText("Up to 4 active meetings", { exact: true }).waitFor();
+    };
+    await checkOverviewLists();
+    for (const [section, name, route, heading] of [
+      [recentMeetings, "View more recent meetings", meetingsUrl, "Meetings"],
+      [recentActivity, "View more activity", meetingsUrl.replace(/\/meetings$/, "/history"), "History"],
+    ]) {
+      const more = section.getByRole("link", { name, exact: true });
+      assert.match(await more.textContent(), /View more/);
+      assert.equal(await section.locator("header a").count(), 0);
+      assert.equal(await more.evaluate((link) =>
+        Boolean(link.closest("footer")?.previousElementSibling?.querySelector("li"))
+      ), true);
+      await more.click();
+      await page.waitForURL(route);
+      await page.getByRole("heading", { name: heading, exact: true }).waitFor();
+      await page.goBack();
+      await page.waitForURL(overviewUrl);
+      await checkOverviewLists();
+    }
     await checkActionContrast(page);
     await page.screenshot({path: `${artifacts}/workspace-home.png`});
     await page.setViewportSize({width: 375, height: 812});
@@ -374,6 +415,7 @@ async function fixtureReady() {
     );
     assert.equal(await excerpts.getByRole("listitem").count(), 3);
     await moreEvidence.click();
+    await excerpts.getByRole("listitem").nth(11).waitFor();
     assert.equal(await excerpts.getByRole("listitem").count(), 12);
     assert.ok(await excerpts.evaluate((area) => area.scrollHeight > area.clientHeight));
     assert.ok(await reviewGap() <= 24, "Expanded evidence must not push down the review controls");
@@ -413,7 +455,59 @@ async function fixtureReady() {
     await page.waitForFunction(() => document.activeElement?.textContent?.trim() === "Selected evidence · segment 201");
     await checkActionContrast(page);
     await page.goBack();
-    await page.getByRole("button", { name: "Edit draft", exact: true }).click();
+    const editDraft = page.getByRole("button", { name: "Edit draft", exact: true });
+    const draftDialog = page.getByRole("dialog", { name: "Edit draft", exact: true });
+    const draftTitle = draftDialog.getByLabel("Title", { exact: true });
+    const saveDraft = draftDialog.getByRole("button", { name: "Save draft", exact: true });
+    const cancelEdit = draftDialog.getByRole("button", { name: "Cancel", exact: true });
+    const reviewLayout = () => page.locator('section[aria-labelledby="review-actions-title"]')
+      .evaluate((card) => {
+        const { x, y, width, height } = card.getBoundingClientRect();
+        return { x, y, width, height, scrollX, scrollY };
+      });
+    const revisionWrite = (request) => request.method() === "POST" &&
+      /\/outcomes\/[^/]+\/revisions$/.test(new URL(request.url()).pathname);
+    let draftWrites = 0;
+    let confirmsWhileEditing = 0;
+    const countDraftWrite = (request) => {
+      if (revisionWrite(request)) draftWrites++;
+      if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/confirm"))
+        confirmsWhileEditing++;
+    };
+    page.on("request", countDraftWrite);
+    await editDraft.scrollIntoViewIfNeeded();
+    const savedLayout = await reviewLayout();
+    await editDraft.click();
+    await draftTitle.fill("Canceled desktop draft");
+    assert.deepEqual(await reviewLayout(), savedLayout);
+    await cancelEdit.click();
+    await draftDialog.waitFor({ state: "hidden" });
+    assert.equal(await editDraft.evaluate((button) => document.activeElement === button), true);
+    assert.deepEqual(await reviewLayout(), savedLayout);
+    assert.equal(await page.getByRole("heading", { name: "Canceled desktop draft", exact: true }).count(), 0);
+
+    await page.setViewportSize({ width: 320, height: 700 });
+    await editDraft.scrollIntoViewIfNeeded();
+    const narrowLayout = await reviewLayout();
+    await editDraft.press("Enter");
+    assert.equal(await draftTitle.inputValue(), "Synthetic follow-up");
+    await draftTitle.fill("Canceled keyboard draft");
+    assert.equal(await draftDialog.evaluate((dialog) => {
+      const rect = dialog.getBoundingClientRect();
+      const fields = dialog.querySelector(".draft-fields");
+      return rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight &&
+        fields.scrollHeight > fields.clientHeight;
+    }), true);
+    await page.screenshot({ path: `${artifacts}/draft-editor-320.png` });
+    await page.keyboard.press("Escape");
+    await draftDialog.waitFor({ state: "hidden" });
+    assert.equal(await editDraft.evaluate((button) => document.activeElement === button), true);
+    assert.deepEqual(await reviewLayout(), narrowLayout);
+    assert.equal(draftWrites, 0);
+
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await editDraft.click();
+    assert.equal(await draftTitle.inputValue(), "Synthetic follow-up");
     const evidencePicker = page.getByRole("region", { name: "Transcript segments for evidence" });
     const searchTranscript = page.getByRole("searchbox", { name: "Search transcript" });
     await searchTranscript.fill("Segment 201:");
@@ -434,9 +528,21 @@ async function fixtureReady() {
     await page
       .getByLabel("Reason for correction", { exact: true })
       .fill("Reviewer assigns Member 55; no due date inferred.");
-    await page
-      .getByRole("button", { name: "Save new revision", exact: true })
-      .click();
+    await page.route(evidenceApi + "/revisions", async (route) => {
+      if (!revisionWrite(route.request())) return route.fallback();
+      await route.fulfill({ status: 422, json: { code: "ValidationFailed" } });
+    }, { times: 1 });
+    await saveDraft.click();
+    await draftDialog.getByRole("alert").waitFor();
+    assert.equal(await draftTitle.inputValue(), "Synthetic follow-up");
+    assert.equal(await draftDialog.getByLabel("Reason for correction").inputValue(),
+      "Reviewer assigns Member 55; no due date inferred.");
+    await saveDraft.click();
+    await draftDialog.waitFor({ state: "hidden" });
+    assert.equal(await editDraft.evaluate((button) => document.activeElement === button), true);
+    assert.equal(draftWrites, 2);
+    assert.equal(confirmsWhileEditing, 0);
+    page.off("request", countDraftWrite);
     await page
       .getByText("Record refreshed from the server.", { exact: true })
       .waitFor();
@@ -463,13 +569,14 @@ async function fixtureReady() {
       .getByLabel("Reason for correction", { exact: true })
       .fill("Other tab correction.");
     await tab
-      .getByRole("button", { name: "Save new revision", exact: true })
+      .getByRole("button", { name: "Save draft", exact: true })
       .click();
+    await tab.getByRole("dialog", { name: "Edit draft", exact: true }).waitFor({ state: "hidden" });
     await tab
       .getByText("Record refreshed from the server.", { exact: true })
       .waitFor();
     await page
-      .getByRole("button", { name: "Save new revision", exact: true })
+      .getByRole("button", { name: "Save draft", exact: true })
       .click();
     await page
       .getByRole("heading", { name: "This record changed", exact: true })
@@ -495,11 +602,13 @@ async function fixtureReady() {
       "My retained browser edit",
     );
     await page
-      .getByRole("button", { name: "Save new revision", exact: true })
+      .getByRole("button", { name: "Save draft", exact: true })
       .click();
+    await draftDialog.waitFor({ state: "hidden" });
     await page
       .getByText("Record refreshed from the server.", { exact: true })
       .waitFor();
+    await page.getByRole("heading", { name: "My retained browser edit", exact: true }).waitFor();
     await tab.close();
     const preview = page.getByRole("button", {
       name: "Preview confirmation",
@@ -546,9 +655,76 @@ async function fixtureReady() {
     const handoff = page.locator('app-handoff-panel');
     await handoff.getByText("Project 10000", { exact: true }).waitFor();
     assert.equal(await handoff.getByRole("combobox").count(), 0);
-    await handoff.getByRole('button', { name: 'Preview Jira issue', exact: true }).click();
-    await handoff.getByText('Jira assignee: Unassigned', { exact: true }).waitFor();
-    await handoff.getByRole('button', { name: 'Send to Jira', exact: true }).click();
+    const jiraPreview = handoff.getByRole('button', { name: 'Preview Jira issue', exact: true });
+    const jiraDialog = page.getByRole('dialog', { name: 'Preview Jira issue', exact: true });
+    const jiraSend = jiraDialog.getByRole('button', { name: 'Send to Jira', exact: true });
+    const jiraCancel = jiraDialog.getByRole('button', { name: 'Cancel', exact: true });
+    const handoffLayout = () => handoff.locator(':scope > section').evaluate((card) => {
+      const { x, y, width, height } = card.getBoundingClientRect();
+      return { x, y, width, height, scrollX, scrollY };
+    });
+    let handoffPosts = 0;
+    const countHandoff = (request) => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/handoffs')) {
+        handoffPosts++;
+      }
+    };
+    page.on('request', countHandoff);
+
+    await jiraPreview.scrollIntoViewIfNeeded();
+    const desktopLayout = await handoffLayout();
+    await jiraPreview.click();
+    await jiraDialog.getByText('Unassigned', { exact: true }).waitFor();
+    assert.deepEqual(await handoffLayout(), desktopLayout);
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await jiraSend.evaluate((button) => button === document.activeElement), true);
+    await page.keyboard.press('Tab');
+    assert.equal(await jiraDialog.getByRole('button', { name: 'Close dialog' })
+      .evaluate((button) => button === document.activeElement), true);
+    await page.screenshot({ path: `${artifacts}/jira-preview-1440.png` });
+    await jiraCancel.click();
+    await jiraDialog.waitFor({ state: 'hidden' });
+    assert.equal(await jiraPreview.evaluate((button) => button === document.activeElement), true);
+    assert.deepEqual(await handoffLayout(), desktopLayout);
+    assert.equal(handoffPosts, 0);
+
+    await page.setViewportSize({ width: 320, height: 700 });
+    // Exercise long content in a canceled preview. The actual send uses the original API snapshot.
+    await page.route(/\/handoffs\/preview$/, async (route) => {
+      const response = await route.fetch();
+      const issue = await response.json();
+      issue.snapshot.body = ('Synthetic long description ' + 'x'.repeat(150) + '\n').repeat(16);
+      await route.fulfill({ response, json: issue });
+    }, { times: 1 });
+    await jiraPreview.scrollIntoViewIfNeeded();
+    const mobileLayout = await handoffLayout();
+    await jiraPreview.press('Enter');
+    const description = jiraDialog.getByRole('region', { name: 'Issue description' });
+    await description.waitFor();
+    assert.match(await description.textContent(), /Synthetic long description/);
+    assert.equal(await jiraDialog.evaluate((dialog) => {
+      const rect = dialog.getBoundingClientRect();
+      return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight;
+    }), true);
+    assert.equal(await description.evaluate((body) => body.scrollHeight > body.clientHeight), true);
+    const mobileSend = await jiraSend.boundingBox();
+    const mobileDialog = await jiraDialog.boundingBox();
+    assert.equal((await jiraCancel.boundingBox()).width, mobileSend.width);
+    assert.ok(mobileSend.y + mobileSend.height <= mobileDialog.y + mobileDialog.height - 16);
+    assert.deepEqual(await handoffLayout(), mobileLayout);
+    await page.screenshot({ path: `${artifacts}/jira-preview-320.png` });
+    await page.keyboard.press('Escape');
+    await jiraDialog.waitFor({ state: 'hidden' });
+    assert.equal(await jiraPreview.evaluate((button) => button === document.activeElement), true);
+    assert.deepEqual(await handoffLayout(), mobileLayout);
+    assert.equal(handoffPosts, 0);
+
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await jiraPreview.click();
+    await jiraSend.click();
+    await jiraDialog.waitFor({ state: 'hidden' });
+    assert.equal(handoffPosts, 1);
+    page.off('request', countHandoff);
     await handoff.getByText('Delivery Unknown', { exact: true }).waitFor();
     assert.equal(await handoff.getByRole('button', { name: 'Retry same delivery', exact: true }).count(), 0);
     await page.reload();
@@ -579,7 +755,7 @@ async function fixtureReady() {
     await control({ handoff: 'failed' });
     await page.goto(base + apiMeetingPath.replace('/api/workspaces/', '/app/workspaces/') + '/outcomes/' + failureDraft.id);
     await handoff.getByRole('button', { name: 'Preview Jira issue', exact: true }).click();
-    await handoff.getByRole('button', { name: 'Send to Jira', exact: true }).click();
+    await jiraSend.click();
     await handoff.getByText('Delivery Failed', { exact: true }).waitFor();
     await handoff.getByLabel('Retry reason', { exact: true }).fill('Fixed synthetic provider configuration');
     await control({ handoff: 'unknown' });
