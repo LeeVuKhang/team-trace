@@ -78,8 +78,9 @@ export class WorkspaceOverview {
   });
   protected readonly activityLabel = activityLabel;
   protected readonly today = new Date();
+  protected readonly previewLimit = 4;
   protected readonly recentMeetings = computed(() =>
-    this.recent.hasValue() ? this.recent.value().slice(0, 5) : [],
+    this.recent.hasValue() ? this.recent.value().slice(0, this.previewLimit) : [],
   );
   protected readonly transcriptsAdded = computed(
     () => this.recentMeetings().filter((meeting) => meeting.hasTranscript).length,

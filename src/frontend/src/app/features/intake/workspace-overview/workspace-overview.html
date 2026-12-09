@@ -167,7 +167,7 @@
           <span class="tt-record-icon"><app-icon name="meeting" /></span>
           <span class="metric-label">Recent meetings</span>
           <strong>{{ recentMeetings().length }}</strong>
-          <small>Up to five active meetings</small>
+          <small>Up to {{ previewLimit }} active meetings</small>
         </a>
       }
       @if (queue.hasValue()) {
@@ -192,9 +192,6 @@
     <section aria-labelledby="recent-heading">
       <header class="panel-heading">
         <h2 id="recent-heading">Recent meetings</h2>
-        <a class="text-link" [routerLink]="[space.route(), 'meetings']">
-          All meetings <app-icon name="arrow" />
-        </a>
       </header>
       @if (recent.isLoading()) {
         <div class="tt-panel"><app-loading label="Loading meetings…" [rows]="3" /></div>
@@ -230,13 +227,19 @@
           }
         </ul>
       }
+      <footer class="panel-footer">
+        <a
+          class="text-link"
+          [routerLink]="[space.route(), 'meetings']"
+          aria-label="View more recent meetings"
+        >
+          View more <app-icon name="arrow" />
+        </a>
+      </footer>
     </section>
     <section aria-labelledby="activity-heading">
       <header class="panel-heading">
         <h2 id="activity-heading">Activity</h2>
-        <a class="text-link" [routerLink]="[space.route(), 'history']">
-          View history <app-icon name="arrow" />
-        </a>
       </header>
       <div class="tt-panel activity-panel">
         @if (activity.isLoading()) {
@@ -246,7 +249,7 @@
           <button ttButton="secondary" (click)="activity.reload()">Retry activity</button>
         } @else if (activity.hasValue()) {
           <ol class="tt-list activity-list">
-            @for (event of activity.value().slice(0, 4); track event.id) {
+            @for (event of activity.value().slice(0, previewLimit); track event.id) {
               <li>
                 <span class="tt-record-icon">
                   <app-icon [name]="event.outcomeId ? 'checkCircle' : 'clock'" />
@@ -267,6 +270,15 @@
           </ol>
         }
       </div>
+      <footer class="panel-footer">
+        <a
+          class="text-link"
+          [routerLink]="[space.route(), 'history']"
+          aria-label="View more activity"
+        >
+          View more <app-icon name="arrow" />
+        </a>
+      </footer>
     </section>
   </div>
 }
