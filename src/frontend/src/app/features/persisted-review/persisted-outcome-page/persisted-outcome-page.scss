@@ -184,8 +184,14 @@ button.evidence-jump[aria-pressed='true'] {
   display: block;
   margin: 3px 0 0;
 }
-.draft-form {
-  margin-top: 16px;
+.draft-fields {
+  max-height: min(55dvh, 34rem);
+  padding-inline: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.draft-actions {
+  padding-top: 12px;
   border-top: 1px solid var(--line);
 }
 .review-controls > details {
@@ -217,12 +223,16 @@ button.evidence-jump[aria-pressed='true'] {
   margin: 2px 0 0;
   font-weight: 650;
 }
-.confirmation-actions {
+.confirmation-actions,
+.draft-actions {
   justify-content: flex-end;
   margin-top: 20px;
 }
 @media (max-width: 480px) {
-  .confirmation-actions > button {
+  .draft-fields {
+    max-height: 48dvh;
+  }
+  :is(.confirmation-actions, .draft-actions) > button {
     flex: 1 0 100%;
   }
 }

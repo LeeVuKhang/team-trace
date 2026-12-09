@@ -115,6 +115,8 @@ describe('persisted outcome safety', () => {
     c.reason = 'Correction';
     c.save();
     expect(c.conflict()).toBe(true);
+    c.discard();
+    expect(c.editing()).toBe(true);
     expect(c.draft().title).toBe('My retained edit');
     expect(c.outcome()?.version).toBe(1);
     expect(api.post).toHaveBeenCalledTimes(1);
@@ -131,6 +133,19 @@ describe('persisted outcome safety', () => {
     expect(c.draft().title).toBe('My retained edit');
     expect(c.canConfirm()).toBe(false);
     expect(api.post).toHaveBeenCalledTimes(1);
+  });
+  it('discards the draft editor changes without saving a revision', () => {
+    const { component: c, api } = setup();
+    c.edit();
+    c.changed({ ...c.draft(), title: 'Unsaved title' });
+    c.reason = 'Unsaved correction';
+    c.discard();
+    expect(c.editing()).toBe(false);
+    expect(c.dirty()).toBe(false);
+    expect(c.draft().title).toBe('Stored title');
+    expect(c.reason).toBe('');
+    c.save();
+    expect(api.post).not.toHaveBeenCalled();
   });
   it('blocks review input while an explicitly requested reload is still pending', async () => {
     const { fixture, component: c, api } = setup();

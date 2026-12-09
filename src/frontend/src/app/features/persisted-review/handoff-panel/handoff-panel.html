@@ -6,14 +6,11 @@
   @if (!connectionsLoaded() && !error()) {
     <p role="status">Loading Jira project…</p>
   }
-  @if (canSend() && connectionsLoaded() && !preview()) {
+  @if (canSend() && connectionsLoaded()) {
     @if (project(); as destination) {
       <p>
         <strong>Project {{ destination.projectId }}</strong> · {{ jiraSite(destination) }}
       </p>
-      <button ttButton type="button" (click)="makePreview()" [disabled]="busy() || !!pending()">
-        Preview Jira issue
-      </button>
     } @else if (connections().length > 1) {
       <p>Ask a workspace owner to keep one project in Jira settings before sending tasks.</p>
     } @else {
@@ -24,101 +21,143 @@
       Owners and managers can send confirmed tasks with a current transcript and an active assignee.
     </p>
   }
-  @if (preview(); as p) {
-    <section class="card" aria-label="Handoff preview">
-      <h4>Preview Jira issue</h4>
-      <p>
-        {{ p.baseUrl }} · project {{ p.snapshot.projectId }} · type {{ p.snapshot.issueTypeId }}
-      </p>
-      <p>
-        <strong>{{ p.snapshot.title }}</strong>
-      </p>
-      <p class="text">{{ p.snapshot.body }}</p>
-      <p>
-        Jira assignee:
-        {{
-          p.snapshot.assigneeId || (p.usesJiraDefaultAssignee ? 'Project default' : 'Unassigned')
-        }}
-      </p>
-      <p>Due: {{ p.snapshot.dueDate || 'No due date' }}</p>
-      <button ttButton type="button" (click)="send()" [disabled]="busy() || !canSend()">
-        Send to Jira
-      </button>
-      <button ttButton="secondary" type="button" (click)="cancelPreview()" [disabled]="busy()">
-        Cancel preview
-      </button>
-      <p>If delivery is interrupted, refresh its status before trying again.</p>
-    </section>
-  }
-  <ul>
-    @for (record of records(); track record.id) {
-      <li class="card">
-        <strong>Delivery {{ record.status }}</strong> · attempts {{ record.attemptCount }}
-        <p class="tt-caption">
-          {{ record.baseUrl }} · Project {{ record.snapshot.projectId }} · Issue type
-          {{ record.snapshot.issueTypeId }}
-        </p>
-        <p>
-          {{ record.snapshot.title }} · Jira assignee
-          {{ record.snapshot.assigneeId || 'Unassigned' }}
-        </p>
-        @if (link(record); as url) {
-          <a [href]="url" target="_blank" rel="noopener noreferrer"
-            >Open verified Jira issue {{ record.externalId }}</a
-          >
-        }
-        @if (record.status === 'Unknown') {
-          <p>
-            The issue may already exist. Reconcile this delivery before creating anything else. An
-            empty search is inconclusive.
-          </p>
-          @if (canReconcile()) {
-            <label [for]="'candidate-' + record.id">Candidate Jira issue key (optional)</label>
-            <input
-              [id]="'candidate-' + record.id"
-              [(ngModel)]="candidateKey"
-              maxlength="130"
-              placeholder="PROJECT-123"
-            />
-            <button
-              ttButton="secondary"
-              type="button"
-              (click)="reconcile(record)"
-              [disabled]="busy() || context.refreshing()"
-            >
-              Verify with Jira
-            </button>
-          }
-        }
-        @if (record.status === 'Failed' && canSend()) {
-          <p>
-            This attempt definitely did not create an issue. Correct the problem before retrying.
-          </p>
-          <label [for]="'retry-' + record.id">Retry reason</label>
-          <input [id]="'retry-' + record.id" [(ngModel)]="reason" maxlength="1000" />
-          <button
-            ttButton="secondary"
-            type="button"
-            (click)="retry(record)"
-            [disabled]="busy() || !reason.trim()"
-          >
-            Retry same delivery
-          </button>
-        }
-      </li>
-    }
-  </ul>
-  @if (cursor()) {
-    <button ttButton="secondary" type="button" (click)="more()">More deliveries</button>
-  }
   <div class="actions">
-    @if (records().length || error()) {
-      <button ttButton="quiet" type="button" (click)="refresh()" [disabled]="busy()">
-        Refresh delivery status
+    @if (canSend() && connectionsLoaded() && project()) {
+      <button
+        #previewButton
+        ttButton
+        type="button"
+        aria-haspopup="dialog"
+        [attr.aria-disabled]="busy() || previewOpen() ? 'true' : null"
+        (click)="makePreview(previewButton)"
+      >
+        Preview Jira issue
       </button>
     }
     @if (isOwner()) {
       <a ttButton="quiet" [routerLink]="settings()">Jira settings</a>
     }
+    @if (records().length || error()) {
+      <button ttButton="quiet" type="button" (click)="refresh()" [disabled]="busy()">
+        Refresh delivery status
+      </button>
+    }
   </div>
+  @if (records().length) {
+    <ul>
+      @for (record of records(); track record.id) {
+        <li class="card">
+          <strong>Delivery {{ record.status }}</strong> · attempts {{ record.attemptCount }}
+          <p class="tt-caption">
+            {{ record.baseUrl }} · Project {{ record.snapshot.projectId }} · Issue type
+            {{ record.snapshot.issueTypeId }}
+          </p>
+          <p>
+            {{ record.snapshot.title }} · Jira assignee
+            {{ record.snapshot.assigneeId || 'No explicit assignee' }}
+          </p>
+          @if (link(record); as url) {
+            <a [href]="url" target="_blank" rel="noopener noreferrer"
+              >Open verified Jira issue {{ record.externalId }}</a
+            >
+          }
+          @if (record.status === 'Unknown') {
+            <p>
+              The issue may already exist. Reconcile this delivery before creating anything else. An
+              empty search is inconclusive.
+            </p>
+            @if (canReconcile()) {
+              <label [for]="'candidate-' + record.id">Candidate Jira issue key (optional)</label>
+              <input
+                [id]="'candidate-' + record.id"
+                [(ngModel)]="candidateKey"
+                maxlength="130"
+                placeholder="PROJECT-123"
+              />
+              <button
+                ttButton="secondary"
+                type="button"
+                (click)="reconcile(record)"
+                [disabled]="busy() || context.refreshing()"
+              >
+                Verify with Jira
+              </button>
+            }
+          }
+          @if (record.status === 'Failed' && canSend()) {
+            <p>
+              This attempt definitely did not create an issue. Correct the problem before retrying.
+            </p>
+            <label [for]="'retry-' + record.id">Retry reason</label>
+            <input [id]="'retry-' + record.id" [(ngModel)]="reason" maxlength="1000" />
+            <button
+              ttButton="secondary"
+              type="button"
+              (click)="retry(record)"
+              [disabled]="busy() || !reason.trim()"
+            >
+              Retry same delivery
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  }
+  @if (cursor()) {
+    <button ttButton="secondary" type="button" (click)="more()">More deliveries</button>
+  }
 </section>
+@if (previewOpen()) {
+  <app-dialog title="Preview Jira issue" [closeDisabled]="sending()" (closed)="cancelPreview()">
+    @if (previewError()) {
+      <p role="alert" class="error">{{ previewError() }}</p>
+    }
+    @if (preview(); as issue) {
+      <p class="preview-destination muted">
+        {{ issue.baseUrl }} · Project {{ issue.snapshot.projectId }} · Issue type
+        {{ issue.snapshot.issueTypeId }}
+      </p>
+      <section class="issue-preview" aria-label="Issue content">
+        <h3>{{ issue.snapshot.title }}</h3>
+        <div
+          class="text issue-description"
+          tabindex="0"
+          role="region"
+          aria-label="Issue description"
+        >
+          {{ issue.snapshot.body }}
+        </div>
+      </section>
+      <dl class="preview-details">
+        <div>
+          <dt>Jira assignee</dt>
+          <dd>
+            {{
+              issue.snapshot.assigneeId ||
+                (issue.usesJiraDefaultAssignee ? 'Project default' : 'Unassigned')
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt>Due date</dt>
+          <dd>{{ issue.snapshot.dueDate || 'No due date' }}</dd>
+        </div>
+      </dl>
+    } @else if (busy()) {
+      <p role="status">Loading Jira preview…</p>
+    }
+    <footer class="actions preview-actions">
+      <button ttButton="secondary" type="button" (click)="cancelPreview()" [disabled]="sending()">
+        Cancel
+      </button>
+      <button
+        ttButton
+        type="button"
+        (click)="send()"
+        [disabled]="busy() || !pending() || !canSend()"
+      >
+        {{ sending() ? 'Sending…' : 'Send to Jira' }}
+      </button>
+    </footer>
+  </app-dialog>
+}

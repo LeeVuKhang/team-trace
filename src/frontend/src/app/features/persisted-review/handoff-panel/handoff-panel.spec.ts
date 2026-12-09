@@ -89,10 +89,44 @@ describe('Jira handoff safety', () => {
     expect(request?.expectedPayloadHash).toBe('hash');
     api.post.mockImplementation(() => throwError(() => new HttpErrorResponse({ status: 0 })));
     panel.send();
+    expect(panel.previewError()).not.toBe('');
     panel.send();
     expect(api.post.mock.calls[1][1]).toBe(request);
     expect(api.post.mock.calls[2][1]).toBe(request);
     expect(panel.pending()).toBe(request);
+  });
+  it('dismisses a loading preview without sending or accepting a late response', () => {
+    const { panel, api } = setup();
+    const response = new Subject<{
+      snapshot: typeof snapshot;
+      payloadHash: string;
+      baseUrl: string;
+    }>();
+    api.post.mockReturnValue(response);
+    panel.makePreview();
+    expect(panel.previewOpen()).toBe(true);
+    expect(panel.busy()).toBe(true);
+    panel.cancelPreview();
+    response.next({ snapshot, payloadHash: 'late', baseUrl: record.baseUrl });
+    panel.send();
+    expect(panel.previewOpen()).toBe(false);
+    expect(panel.busy()).toBe(false);
+    expect(panel.pending()).toBeNull();
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post.mock.calls[0][0]).toMatch(/\/handoffs\/preview$/);
+  });
+  it('guards the active submission against duplicate sends and dismissal', () => {
+    const { panel, api } = setup();
+    panel.makePreview();
+    const response = new Subject<never>();
+    api.post.mockReturnValue(response);
+    panel.send();
+    panel.send();
+    panel.cancelPreview();
+    expect(panel.sending()).toBe(true);
+    expect(panel.previewOpen()).toBe(true);
+    expect(api.post).toHaveBeenCalledTimes(2);
+    response.complete();
   });
   it('blocks Member/Viewer create and prevents stale-source send', () => {
     const { panel, context, api } = setup('Member');

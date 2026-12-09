@@ -30,7 +30,13 @@ import { Icon } from '../../icon/icon';
           <p [id]="headingId + '-description'">{{ description() }}</p>
         }
       </div>
-      <button ttButton="quiet" type="button" aria-label="Close dialog" (click)="closed.emit()">
+      <button
+        ttButton="quiet"
+        type="button"
+        aria-label="Close dialog"
+        [disabled]="closeDisabled()"
+        (click)="closed.emit()"
+      >
         @if (placement() === 'side') {
           <span>Close</span>
         }
@@ -101,13 +107,15 @@ export class Dialog {
   readonly placement = input<'center' | 'side'>('center');
   readonly title = input.required<string>();
   readonly description = input('');
+  readonly closeDisabled = input(false);
+  readonly returnFocusTo = input<HTMLElement>();
   readonly closed = output<void>();
   readonly headingId = 'dialog-' + crypto.randomUUID();
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   constructor() {
     let previous: HTMLElement | null = null;
     afterNextRender(() => {
-      previous = document.activeElement as HTMLElement;
+      previous = this.returnFocusTo() ?? (document.activeElement as HTMLElement);
       this.dialog().nativeElement.showModal();
     });
     inject(DestroyRef).onDestroy(() => {
@@ -140,6 +148,6 @@ export class Dialog {
   }
   protected cancel(event: Event): void {
     event.preventDefault();
-    this.closed.emit();
+    if (!this.closeDisabled()) this.closed.emit();
   }
 }
