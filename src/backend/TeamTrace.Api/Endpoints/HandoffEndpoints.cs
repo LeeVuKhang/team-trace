@@ -37,6 +37,7 @@ public static class HandoffEndpoints
             return Results.Created($"/api/workspaces/{workspaceId}/integration-connections/{result.Id}", result);
         });
         workspace.MapPatch("/integration-connections/{connectionId:guid}", (Guid workspaceId, Guid connectionId, UpdateConnection request, HttpContext h, IHandoffStore store) => store.UpdateConnectionAsync(User(h), workspaceId, connectionId, request, h.RequestAborted));
+        app.MapJiraOAuth(workspace);
         var outcome = workspace.MapGroup("/meetings/{meetingId:guid}/outcomes/{outcomeId:guid}/handoffs");
         outcome.MapPost("/preview", (Guid workspaceId, Guid meetingId, Guid outcomeId, RequestHandoff request, HttpContext h, IHandoffStore store) => store.PreviewAsync(User(h), workspaceId, meetingId, outcomeId, request, h.RequestAborted));
         outcome.MapPost("", async (Guid workspaceId, Guid meetingId, Guid outcomeId, RequestHandoff request, HttpContext h, IHandoffStore store) =>

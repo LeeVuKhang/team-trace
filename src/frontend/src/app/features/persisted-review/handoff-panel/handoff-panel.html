@@ -34,7 +34,12 @@
         <strong>{{ p.snapshot.title }}</strong>
       </p>
       <p class="text">{{ p.snapshot.body }}</p>
-      <p>Jira assignee: {{ p.snapshot.assigneeId || 'Unassigned' }}</p>
+      <p>
+        Jira assignee:
+        {{
+          p.snapshot.assigneeId || (p.usesJiraDefaultAssignee ? 'Project default' : 'Unassigned')
+        }}
+      </p>
       <p>Due: {{ p.snapshot.dueDate || 'No due date' }}</p>
       <button ttButton type="button" (click)="send()" [disabled]="busy() || !canSend()">
         Send to Jira

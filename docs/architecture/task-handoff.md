@@ -13,9 +13,11 @@ Workspace prefix: `/api/workspaces/{workspaceId}`.
 | GET `/integration-targets` | Owner only. Deployment-approved target projections, without credentials/reference-to-secret details. |
 | GET `/integration-connections?cursor=...` | Active members. `{ items, nextCursor }`, 50 per page. Optional `provider` and `enabledOnly` filters apply before paging. |
 | POST `/integration-connections` | Owner; `{ targetReference }` selects a target assigned to this workspace by deployment configuration. Returns connection projection. |
+| GET / POST `/integration-connections/jira/oauth` | Owner; checks availability or starts Atlassian consent with `{ site, projectKey, issueType }`. POST is CSRF-protected. |
+| GET `/api/integrations/jira/oauth/callback` | Authenticated callback with short-lived browser state bound to the workspace and initiating Owner. Checks consent and Jira project access before enabling the connection. |
 | PATCH `/integration-connections/{id}` | Owner; `{ expectedVersion, enabled }`. Host/project/type cannot be changed. |
 
-Each workspace has at most one enabled Jira project. Connecting or re-enabling a second project returns `409 JiraProjectAlreadyConnected` under the workspace write lock. Disconnect the current project before connecting another. Connections retained for history can be re-enabled using their stored version. Existing workspaces with multiple enabled Jira projects can disconnect the extra projects in Jira settings. New preview and send requests require one project. Delivery records retain their original connection.
+Each workspace has at most one enabled Jira project. Connecting or re-enabling a second project returns `409 JiraProjectAlreadyConnected` under the workspace write lock. Disconnect the current project before connecting another. Deployment-managed connections can be re-enabled using their stored version. OAuth connections require new consent after disconnect. Existing workspaces with multiple enabled Jira projects can disconnect the extra projects in Jira settings. New preview and send requests require one project. Delivery records retain their original connection.
 
 Outcome prefix: `.../meetings/{meetingId}/outcomes/{outcomeId}/handoffs`.
 
@@ -47,6 +49,16 @@ Permission is checked just before the side effect, but can change after the chec
 
 ## Deployment configuration
 
+Register one TeamTrace [Atlassian OAuth 2.0 (3LO) integration](https://developer.atlassian.com/cloud/jira/platform/oauth-2-3lo-apps/) with Jira API scopes `read:jira-work` and `write:jira-work`. The application also requests `offline_access`. Enable sharing for the integration if workspace owners other than the Atlassian app creator need to authorize it. Register the exact callback `{Authentication:PublicOrigin}/api/integrations/jira/oauth/callback` and configure the existing HTTPS API/frontend origins. Use a reachable, trusted origin that the Atlassian developer console accepts. Multiple API instances must share their ASP.NET Data Protection key ring for browser sessions and OAuth state.
+
+Set `Handoff__JiraOAuth__ClientId`, `Handoff__JiraOAuth__ClientSecret`, and `Handoff__JiraOAuth__EncryptionKey` on both the API and worker (Compose passes the matching `JIRA_OAUTH_*` variables). Supply the same randomly generated 32-byte Base64 encryption key to both hosts and retain it across restarts. Replacing the encryption key requires fresh consent for existing OAuth connections. Apply the `AddJiraOAuthConnection` migration with the API's `--migrate` command before rolling out both hosts.
+
+In **Integrations → Jira Cloud → Set up Jira**, the Owner enters a Jira Cloud site, project key and non-subtask issue type, then authorizes on Atlassian. The callback verifies access to the selected site and create metadata for the project and issue type. TeamTrace uses the project's default Jira assignee for OAuth connections while retaining the reviewed owner in TeamTrace. Check that the Jira create screen accepts TeamTrace's fields and has defaults for applicable required custom fields. The first real issue still requires a separately confirmed handoff.
+
+The worker uses the site ID and bearer credentials through the Atlassian API gateway. Rotating OAuth grants are encrypted on the connection record and refreshed under a per-connection database lock. Disconnect removes the stored grant. Past issue links and delivery history remain available. To reconcile an unresolved historical delivery on an OAuth destination whose grant was removed or revoked, reconnect the same site, project and issue type.
+
+### Deployment-managed targets
+
 Set the same `Handoff` configuration in API and worker through environment variables or a deployment secret store. Direct `dotnet run` does not read `.env`. Empty Targets is valid and displays an unconfigured state. Nothing calls Jira at startup.
 
 Example shape, with synthetic placeholders only:
@@ -73,9 +85,9 @@ Example shape, with synthetic placeholders only:
 
 `Handoff__Targets__0__Email` and `Handoff__Targets__0__ApiToken` belong in a secret store or process environment. Set `WorkspaceId` to the workspace that may use the project and keep its reference unique within that workspace. Apply the configuration to both API and worker, then open **Integrations → Jira Cloud** as a workspace Owner and connect the project. If the deployment offers multiple approved projects, the Owner selects one during setup.
 
-The adapter uses the direct site API with the email and token configured for that destination. Tokens that require Atlassian's gateway URL need a compatible adapter. Jira authorization and credential provisioning are managed by the deployment administrator.
+Deployment-managed targets use the direct site API with the configured email and token. Use OAuth for self-service authorization.
 
-Each destination uses one HTTPS `*.atlassian.net` origin on the default port. The public site origin identifies the tenant in UI responses and issue links. A future adapter can route credentials and requests through a separate API endpoint while keeping this public site origin stable. URL credentials, arbitrary paths/hosts, queries/fragments and redirects are rejected. HttpClient cookies and redirects are disabled. HTTP client request logging is disabled for this adapter. External links are constructed from the trusted site and validated issue key, then validated again in the browser.
+Each destination uses one HTTPS `*.atlassian.net` origin on the default port. The public site origin identifies the tenant in UI responses and issue links. URL credentials, arbitrary paths/hosts, queries/fragments and redirects are rejected. HttpClient cookies, redirects, and request logging are disabled. External links are constructed from the trusted site and validated issue key, then validated again in the browser.
 
 Before enabling a real target, an administrator must verify project/type permissions and supported fields/screens, unassigned policy and each TeamTrace member ID → Jira accountId mapping. No mapping is inferred from name/email. Setting AllowUnassigned explicitly permits a null Jira assignee, not Jira's default assignment. Mapping changes before send block the old snapshot; changing host/project/type requires a new target reference and connection. Credential rotation may keep a reference. Connection Save/Enabled does not claim connectivity was tested.
 

@@ -12,6 +12,7 @@ public sealed class HandoffOptions
     public int TimeoutSeconds { get; set; } = 30;
     public int MaxAttempts { get; set; } = 3;
     public List<JiraTarget> Targets { get; set; } = [];
+    public JiraOAuthOptions JiraOAuth { get; set; } = new();
 }
 public sealed class JiraTarget
 {
@@ -25,6 +26,8 @@ public sealed class JiraTarget
     public string Email { get; set; } = "";
     public string ApiToken { get; set; } = "";
     public Dictionary<string, string> Assignees { get; set; } = [];
+    internal Guid? CloudId { get; init; }
+    internal string? AccessToken { get; set; }
 }
 public sealed class HandoffTargets(IOptionsMonitor<HandoffOptions> options) : IHandoffTargets
 {
@@ -44,6 +47,16 @@ public sealed class HandoffTargets(IOptionsMonitor<HandoffOptions> options) : IH
     }
     public JiraTarget Resolve(IntegrationConnection c, bool requireCredentials)
     {
+        if (c.JiraCloudId is { } cloudId)
+        {
+            if (!options.CurrentValue.JiraOAuth.IsConfigured || string.IsNullOrEmpty(c.JiraOAuthGrant))
+                throw new HandoffException(503, "JiraReconnectRequired");
+            return new()
+            {
+                CloudId = cloudId, BaseUrl = c.BaseUrl, ProjectId = c.ProjectId,
+                IssueTypeId = c.IssueTypeId, AllowUnassigned = true
+            };
+        }
         var t = Scoped(c.WorkspaceId).SingleOrDefault(x => x.Reference == c.TargetReference && x.BaseUrl.TrimEnd('/') == c.BaseUrl && x.ProjectId == c.ProjectId && x.IssueTypeId == c.IssueTypeId)
             ?? throw new HandoffException(503, "DestinationUnavailable");
         if (requireCredentials && (string.IsNullOrWhiteSpace(t.Email) || t.Email.Contains(':', StringComparison.Ordinal) || string.IsNullOrWhiteSpace(t.ApiToken))) throw new HandoffException(503, "CredentialsUnavailable");

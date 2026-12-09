@@ -60,6 +60,7 @@ export interface HandoffRecord {
 interface Preview {
   snapshot: HandoffSnapshot;
   payloadHash: string;
+  usesJiraDefaultAssignee?: boolean;
   baseUrl: string;
 }
 interface HandoffRequest {

@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,7 +10,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom, switchMap, of } from 'rxjs';
 import { WorkspaceSession } from '../../../core/state/workspace-session';
 import { Button } from '../../../shared/ui/button';
@@ -22,6 +23,19 @@ import { SettingsSection } from '../../../shared/ui/settings-section/settings-se
 import { StatusTag } from '../../../shared/ui/status-tag/status-tag';
 import { ReviewApi, part, reviewError } from '../../persisted-review/review-api';
 import { JiraConnection, JiraTarget, jiraSite, readJiraConnections } from '../jira-integration';
+
+const jiraSetupErrors: Record<string, string> = {
+  cancelled: 'Jira access was not granted. You can try again.',
+  JiraInvalidProject: 'Enter a Jira Cloud site URL, a project key, and an issue type.',
+  JiraSiteNotGranted: 'Grant access to the Jira site you entered when Atlassian asks.',
+  JiraProjectUnavailable: 'Check the project key and your Jira permission to create issues.',
+  JiraIssueTypeUnavailable: 'Check the name of an issue type you can create in that Jira project.',
+  JiraProjectAlreadyConnected: 'This workspace already has a connected Jira project.',
+  JiraReconnectRequired: 'Atlassian could not complete authorization. Start the connection again.',
+  JiraOAuthUnavailable: 'Jira authorization is temporarily unavailable. Try again later.',
+  PermissionDenied: 'Only the workspace owner can connect Jira.',
+  WorkspaceArchived: 'An archived workspace cannot connect Jira.',
+};
 
 @Component({
   selector: 'app-jira-settings',
@@ -91,6 +105,11 @@ export class JiraSettings {
     params: () => (this.connecting() && this.canManage() ? this.space.path() : undefined),
     stream: ({ params }) => this.api.get<JiraTarget[]>(params + '/integration-targets'),
   });
+  protected readonly oauth = rxResource({
+    params: () => (this.connecting() && this.canManage() ? this.space.path() : undefined),
+    stream: ({ params }) =>
+      this.api.get<{ enabled: boolean }>(params + '/integration-connections/jira/oauth'),
+  });
   protected readonly selected = computed(() => {
     const targets = this.targets.hasValue() ? this.targets.value() : [];
     return targets.length === 1
@@ -102,6 +121,20 @@ export class JiraSettings {
   protected readonly status = signal('');
   protected readonly site = jiraSite;
   protected readonly errorText = reviewError;
+  protected jiraSiteUrl = '';
+  protected jiraProjectKey = '';
+  protected jiraIssueType = 'Task';
+
+  constructor() {
+    const result = inject(ActivatedRoute).snapshot.queryParamMap.get('jira');
+    const location = inject(Location);
+    if (result) {
+      if (result === 'connected') this.status.set('Jira project connected.');
+      else this.error.set(jiraSetupErrors[result] ?? 'Jira could not be connected.');
+      const path = location.path().split('?')[0];
+      location.replaceState(path);
+    }
+  }
 
   protected start(): void {
     this.error.set('');
@@ -135,6 +168,44 @@ export class JiraSettings {
           ),
         ),
       'Jira project enabled.',
+    );
+  }
+
+  protected async authorizeJira(): Promise<void> {
+    if (!this.canManage() || this.busy() || !this.jiraSetupReady()) return;
+    const workspace = this.space.path();
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const result = await firstValueFrom(
+        this.api.post<{ authorizationUrl: string }>(
+          workspace + '/integration-connections/jira/oauth',
+          {
+            site: this.jiraSiteUrl,
+            projectKey: this.jiraProjectKey,
+            issueType: this.jiraIssueType,
+          },
+        ),
+      );
+      if (this.destroy.destroyed || this.space.path() !== workspace) return;
+      const url = new URL(result.authorizationUrl);
+      if (url.origin !== 'https://auth.atlassian.com' || url.pathname !== '/authorize') {
+        this.error.set(jiraSetupErrors['JiraOAuthUnavailable']);
+        return;
+      }
+      window.location.assign(url.href);
+    } catch (error) {
+      if (this.destroy.destroyed || this.space.path() !== workspace) return;
+      const code = error instanceof HttpErrorResponse ? error.error?.code : undefined;
+      this.error.set(jiraSetupErrors[code] ?? reviewError(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected jiraSetupReady(): boolean {
+    return Boolean(
+      this.jiraSiteUrl.trim() && this.jiraProjectKey.trim() && this.jiraIssueType.trim(),
     );
   }
 

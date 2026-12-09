@@ -45,6 +45,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
+      Handoff__JiraOAuth__ClientId: ${JIRA_OAUTH_CLIENT_ID:-}
+      Handoff__JiraOAuth__ClientSecret: ${JIRA_OAUTH_CLIENT_SECRET:-}
+      Handoff__JiraOAuth__EncryptionKey: ${JIRA_OAUTH_ENCRYPTION_KEY:-}
       ConnectionStrings__Database: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       RabbitMq__Host: rabbitmq
       RabbitMq__Port: 5672
@@ -90,6 +93,9 @@ services:
       dockerfile: src/backend/TeamTrace.Worker/Dockerfile
     environment:
       DOTNET_ENVIRONMENT: Development
+      Handoff__JiraOAuth__ClientId: ${JIRA_OAUTH_CLIENT_ID:-}
+      Handoff__JiraOAuth__ClientSecret: ${JIRA_OAUTH_CLIENT_SECRET:-}
+      Handoff__JiraOAuth__EncryptionKey: ${JIRA_OAUTH_ENCRYPTION_KEY:-}
       ConnectionStrings__Database: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       RabbitMq__Host: rabbitmq
       RabbitMq__Port: 5672

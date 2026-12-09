@@ -11,6 +11,8 @@ public sealed class IntegrationConnection
     public string BaseUrl { get; init; } = "";
     public string ProjectId { get; init; } = "";
     public string IssueTypeId { get; init; } = "";
+    public Guid? JiraCloudId { get; init; }
+    public string? JiraOAuthGrant { get; set; }
     public bool Enabled { get; set; } = true;
     public int Version { get; set; } = 1;
     public Guid CreatedByUserId { get; init; }

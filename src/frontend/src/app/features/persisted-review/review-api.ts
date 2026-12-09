@@ -76,6 +76,8 @@ export function reviewError(error: unknown): string {
       return 'Jira is unavailable for this workspace. Ask your workspace owner to check the connection.';
     if (error.status === 409 && code === 'JiraProjectAlreadyConnected')
       return 'This workspace already has a Jira project. Manage the current project in Jira settings.';
+    if (code === 'JiraReconnectRequired')
+      return 'Ask a workspace owner to disconnect and reconnect this project in Jira settings.';
     if (error.status === 409 && code === 'ConnectionDisabled')
       return 'This Jira project was disconnected. Refresh the delivery status before trying again.';
     if (error.status === 409 && code === 'PreviewChanged')

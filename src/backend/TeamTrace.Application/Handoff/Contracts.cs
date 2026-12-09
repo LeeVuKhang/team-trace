@@ -15,7 +15,7 @@ public sealed record RequestHandoff(Guid ConnectionId, int ExpectedOutcomeVersio
 public sealed record RetryHandoff(int ExpectedVersion, string Reason);
 public sealed record ReconcileHandoff(int ExpectedVersion, string? CandidateKey);
 public sealed record HandoffPayload(string Title, string Body, DateOnly? DueDate, string? AssigneeId, string ProjectId, string IssueTypeId, Guid RevisionId, Guid OwnerMemberId);
-public sealed record HandoffPreview(HandoffPayload Snapshot, string PayloadHash, string BaseUrl);
+public sealed record HandoffPreview(HandoffPayload Snapshot, string PayloadHash, string BaseUrl, bool UsesJiraDefaultAssignee = false);
 public sealed record HandoffView(Guid Id, Guid ConnectionId, Guid OutcomeRevisionId, string Status, int Version, int AttemptCount,
     HandoffPayload Snapshot, string BaseUrl, DateTimeOffset RequestedAt, DateTimeOffset? CheckedAt, DateTimeOffset? CompletedAt,
     string? ErrorCode, string? ExternalId, string? ExternalUrl);
