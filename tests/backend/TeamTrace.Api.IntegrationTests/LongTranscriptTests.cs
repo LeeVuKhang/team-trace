@@ -6,8 +6,10 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using TeamTrace.Application.Analysis;
 using TeamTrace.Application.Intake;
+using TeamTrace.Application.Review;
 using TeamTrace.Domain.Analysis;
 using TeamTrace.Domain.Intake;
 using TeamTrace.Domain.Review;
@@ -142,7 +144,7 @@ public sealed class LongTranscriptTests(ITestOutputHelper output)
         await using var f = await AnalysisFixture.CreateAsync(transcript: await File.ReadAllTextAsync(fixture));
         f.Adapter.Reference = f.Adapter.Reference with
         {
-            LongTranscriptVersion = LongTranscriptAnalysis.Version,
+            LongTranscriptVersion = LongTranscriptAnalysis.SelectiveVersion,
             MapParallelism = 2,
             MaxInputBytes = 5000,
             MaxOutputTokens = 2048,
@@ -176,6 +178,100 @@ public sealed class LongTranscriptTests(ITestOutputHelper output)
         Assert.Equal(mapCalls, final.Progress.TotalChunks);
         Assert.Equal(mapCalls, final.TaskCount);
         Assert.True(summaryCalls >= 1);
+    }
+
+    [Fact]
+    public async Task UnrelatedCitationsAndUnsupportedOwnersDoNotBecomePersistedEvidence()
+    {
+        const string unsupported = "Clarify export policy";
+        const string unassigned = "Circulate findings";
+        const string assigned = "Publish the agenda";
+        string[] initialCues =
+        [
+            "Right.", "Yes.", "I'll tentatively reserve the slot and we can talk if the date changes.", "Agreed.",
+            "The audit summary must go out. I'll send it to the team tomorrow.",
+            "Morgan Lee can join that call after lunch.",
+            "Riley Park will publish the agenda on the team page."
+        ];
+        var cues = initialCues.Concat(Enumerable.Repeat(new string('x', 400), 16));
+        var transcript = "WEBVTT\n\n" + string.Join("\n\n", cues.Select((cue, i) =>
+            $"00:{i:D2}.000 --> 00:{i + 1:D2}.000\n{cue}"));
+        await using var f = await AnalysisFixture.CreateAsync(transcript: transcript);
+        f.Adapter.Reference = f.Adapter.Reference with
+        {
+            LongTranscriptVersion = LongTranscriptAnalysis.Version,
+            MaxInputBytes = 5000,
+            MaxOutputTokens = 2048,
+            PromptVersion = AnalysisContract.StructuredPromptVersion
+        };
+        f.Adapter.GenerateStage = (stage, payload, ids, _) =>
+        {
+            if (stage == "extract")
+            {
+                object[] outcomes = ids.Contains("s1")
+                    ? [
+                        Draft(unsupported, "Morgan Lee will clarify the export policy.", ["s1", "s2", "s3", "s4"], "Morgan Lee", "s3"),
+                        Draft(unassigned, "Send the audit summary to the team.", ["s5"], "Morgan Lee", "s6"),
+                        Draft(assigned, "Publish the agenda on the team page.", ["s7"], "Riley Park", "s7")
+                    ]
+                    : [];
+                return Task.FromResult(JsonSerializer.Serialize(new { schemaVersion = "1", outcomes, changes = Array.Empty<object>() }));
+            }
+            if (stage == "verify")
+            {
+                using var document = JsonDocument.Parse(payload);
+                var candidates = document.RootElement.GetProperty("candidates").EnumerateArray().ToArray();
+                Assert.Equal(2, candidates.Length);
+                Assert.DoesNotContain(candidates, item => item.GetProperty("title").GetString() == unsupported);
+                var questionableOwner = candidates.Single(item => item.GetProperty("title").GetString() == unassigned);
+                Assert.Equal("s5", Assert.Single(CueIds(questionableOwner, "contentCues")));
+                Assert.Equal("s6", Assert.Single(CueIds(questionableOwner, "ownerCues")));
+                var verdicts = candidates.Select(candidate => new
+                {
+                    index = candidate.GetProperty("index").GetInt32(),
+                    contentSupported = candidate.GetProperty("title").GetString() != unsupported,
+                    ownerSupported = candidate.GetProperty("title").GetString() == assigned
+                });
+                return Task.FromResult(JsonSerializer.Serialize(new { schemaVersion = "1", verdicts }));
+            }
+            Assert.Equal("summarize", stage);
+            Assert.DoesNotContain(unsupported, payload, StringComparison.Ordinal);
+            return Json("Summary", "Meeting summary", "The audit summary will be sent.", null, null, "s5");
+        };
+
+        var run = (await f.RequestAsync()).Run;
+        await f.Tick();
+        var final = await f.Store(s => s.GetAsync(f.User, f.Workspace, f.Meeting, run.Id, default));
+        Assert.Equal("Succeeded", final.Status);
+        Assert.Equal(2, final.TaskCount);
+        await f.WithServices(async services =>
+        {
+            var review = services.GetRequiredService<IReviewReads>();
+            var results = await review.ListAsync(f.User, f.Workspace, f.Meeting, new(AnalysisRunId: run.Id, Kind: "Task"), default);
+            Assert.DoesNotContain(results.Items, item => item.LatestRevision.Title == unsupported);
+            var kept = Assert.Single(results.Items, item => item.LatestRevision.Title == unassigned);
+            Assert.Equal("Draft", kept.ReviewStatus);
+            Assert.Null(kept.LatestRevision.ProposedOwnerText);
+            Assert.Null(kept.LatestRevision.OwnerMemberId);
+            var content = Assert.Single(kept.LatestRevision.Evidence);
+            Assert.Equal("Content", content.Purpose);
+            Assert.Equal(5, content.SequenceNo);
+            var opened = await review.SegmentAsync(f.User, f.Workspace, f.Meeting, f.Source, content.SegmentId, default);
+            Assert.Equal(f.Source, opened.TranscriptRevisionId);
+            Assert.Equal(initialCues[4], opened.Content);
+            var proven = Assert.Single(results.Items, item => item.LatestRevision.Title == assigned).LatestRevision;
+            Assert.Equal("Riley Park", proven.ProposedOwnerText);
+            Assert.Null(proven.OwnerMemberId);
+        });
+
+        static string?[] CueIds(JsonElement candidate, string field) =>
+            candidate.GetProperty(field).EnumerateArray().Select(cue => cue.GetProperty("id").GetString()).ToArray();
+
+        static object Draft(string title, string body, string[] contentIds, string owner, string ownerCue) => new
+        {
+            kind = "Task", title, body, proposedOwnerText = owner, proposedDueText = (string?)null,
+            evidence = new { contentSegmentIds = contentIds, ownerSegmentIds = new[] { ownerCue }, dueDateSegmentIds = Array.Empty<string>() }
+        };
     }
 
     [LocalTranscriptFact]

@@ -71,7 +71,8 @@ public sealed partial class AnalysisProcessor(IServiceScopeFactory scopes, IAnal
             var adapter = models.GetAdapter(claim.Model.Provider);
             var model = claim.Model;
             ModelOutput output;
-            if (model.LongTranscriptVersion is LongTranscriptAnalysis.LegacyVersion or LongTranscriptAnalysis.Version && adapter is ILongTranscriptAdapter longAdapter
+            if ((model.LongTranscriptVersion == LongTranscriptAnalysis.LegacyVersion || LongTranscriptAnalysis.IsSelective(model.LongTranscriptVersion))
+                && adapter is ILongTranscriptAdapter longAdapter
                 && !AnalysisContract.FitsInput(model, AnalysisContract.GetSystemPrompt(model.PromptVersion), AnalysisContract.SerializeInput(input, model.PromptVersion)))
             {
                 output = await LongTranscriptAnalysis.RunAsync(model, input,

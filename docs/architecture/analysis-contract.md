@@ -22,6 +22,8 @@ If the full source fits, the worker issues one request. For a larger source with
 
 For pipeline version 2, C# compacts the model input into ordered cue arrays with the original evidence aliases. It keeps source rows immutable and bounds the number of cues and bytes per chunk. The extraction response separates proposed tasks, decisions and summary notes from explicit changes to existing work. Code filters overlap-only signals, applies exact duplicate merges and preserves compatible owner and due evidence. Only explicit changes and same-title conflicting proposals go to the reconciliation model. Summary generation consumes notes and surviving drafts in bounded batches. Short inputs keep the single-call contract. Runs that captured pipeline version 1 retain their original processing and checkpoint contract.
 
+New long runs use version 3. When a title has multiple terms and neither its terms nor a body term of at least four characters (excluding the proposed owner's name) appear in the cited content, the pipeline omits the candidate. It then verifies surviving Tasks and Decisions with a proposed owner or no shared title terms against their cited cues. The verifier can omit an unsupported candidate or remove an unsupported owner suggestion and its citations. If one candidate exceeds the verification budget, it remains a draft without its owner suggestion. Neither check can add citations or assignments. Full paraphrases can miss the word check, and shared words do not prove a claim. All surviving drafts still require human review.
+
 Output is a JSON object with **all** these fields and no others:
 
 ```json

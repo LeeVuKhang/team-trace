@@ -56,7 +56,7 @@ public static partial class LongTranscriptAnalysis
     }
 
     private static async Task<ModelOutput> ReconcileSelectively(ModelReference model, AnalysisInput source, JsonSerializerOptions json,
-        MapOutput[] mapped, Stage<List<DraftChange>> reconcile, Stage<ModelOutput> summarize, CancellationToken ct)
+        MapOutput[] mapped, Stage<List<DraftChange>> reconcile, Stage<GroundingVerdict[]> verify, Stage<ModelOutput> summarize, CancellationToken ct)
     {
         var segments = source.Segments.ToDictionary(s => s.Id);
         var chronology = mapped.SelectMany(chunk =>
@@ -129,6 +129,9 @@ public static partial class LongTranscriptAnalysis
             }
             if (!isChange && !applied) Add(item);
         }
+
+        if (model.LongTranscriptVersion == Version)
+            stage = await VerifyGrounding(model, source, json, drafts, segments, stage, verify, ct);
 
         var cards = notes.Concat(drafts.Values)
             .Select(item => new { item.Kind, item.Title, item.Body, Evidence = item.Evidence.ContentSegmentIds.Take(2).ToArray() })

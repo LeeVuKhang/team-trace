@@ -10,7 +10,9 @@ namespace TeamTrace.Application.Analysis;
 public static partial class LongTranscriptAnalysis
 {
     public const int LegacyVersion = 1;
-    public const int Version = 2;
+    public const int SelectiveVersion = 2;
+    public const int Version = 3;
+    public static bool IsSelective(int? version) => version is SelectiveVersion or Version;
     private delegate Task<T> Stage<T>(string stage, int ordinal, string prompt, string payload, AnalysisInput scope,
         Func<string, AnalysisInput, T> validate, CancellationToken ct);
     private const string ExtractPrompt = """
@@ -36,7 +38,7 @@ public static partial class LongTranscriptAnalysis
         var aliases = new SegmentAliases(source.Segments);
         var json = new JsonSerializerOptions(AnalysisContract.StructuredInputJson);
         json.Converters.Add(aliases);
-        var selective = model.LongTranscriptVersion == Version;
+        var selective = IsSelective(model.LongTranscriptVersion);
         var mapPrompt = selective ? MapPrompt : ExtractPrompt;
         var chunks = Split(model, source, json, mapPrompt, selective).ToArray();
         await planChunks(chunks.Length, ct);
@@ -53,7 +55,7 @@ public static partial class LongTranscriptAnalysis
             {
                 for (var i = 0; i < chunks.Length; i++) await Extract(i, ct);
             }
-            return await ReconcileSelectively(model, source, json, mapped, RunStage, RunStage, ct);
+            return await ReconcileSelectively(model, source, json, mapped, RunStage, RunStage, RunStage, ct);
 
             async ValueTask Extract(int index, CancellationToken token)
             {
@@ -131,8 +133,8 @@ public static partial class LongTranscriptAnalysis
             Func<string, AnalysisInput, T> validate, CancellationToken token)
         {
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(configuration + "\n" + prompt + "\n" + payload)));
-            // Final summaries share the persisted second-stage namespace. Ordinals follow conflict calls.
-            var checkpointStage = stage == "summarize" ? "reconcile" : stage;
+            // Verification and summaries share the persisted second-stage namespace after conflict calls.
+            var checkpointStage = stage is "verify" or "summarize" ? "reconcile" : stage;
             var saved = await readCheckpoint(checkpointStage, ordinal, hash, token);
             var raw = saved?.Output ?? await generate(stage, prompt, payload, evidenceScope.Segments.Select(s => aliases.IdFor(s.Id)).ToArray(), token);
             var output = validate(raw, evidenceScope);
