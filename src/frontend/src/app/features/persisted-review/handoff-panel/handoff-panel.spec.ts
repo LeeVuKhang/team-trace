@@ -5,8 +5,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
 import { HandoffPanel, HandoffRecord, verifiedJiraLink } from './handoff-panel';
 import { ReviewContext } from '../review-context';
-import { Outcome } from '../review-models';
+import { Outcome, Page } from '../review-models';
 import { reviewError } from '../review-api';
+import { JiraConnection } from '../../integrations/jira-integration';
 
 describe('Jira handoff safety', () => {
   const snapshot = {
@@ -34,8 +35,8 @@ describe('Jira handoff safety', () => {
   } as HandoffRecord;
   function setup(role = 'Owner') {
     const api = {
-      get: vi.fn((path: string) =>
-        of({
+      get: vi.fn((path: string, _query?: Record<string, string | boolean>) =>
+        of<Page<HandoffRecord | JiraConnection>>({
           items: path.endsWith('/integration-connections')
             ? [
                 {
@@ -44,6 +45,7 @@ describe('Jira handoff safety', () => {
                   projectId: '10000',
                   issueTypeId: '10001',
                   enabled: true,
+                  version: 1,
                 },
               ]
             : [],
@@ -147,6 +149,50 @@ describe('Jira handoff safety', () => {
     panel.connections.set([project, { ...project, id: 'different' }]);
     panel.makePreview();
     expect(api.post).not.toHaveBeenCalled();
+  });
+  it('shows the verified issue and blocks preview for a delivered revision and destination', () => {
+    const { fixture, panel, api } = setup();
+    panel.records.set([record]);
+    fixture.detectChanges();
+
+    const card: HTMLElement = fixture.nativeElement;
+    expect(card.textContent).toContain('Delivery Succeeded');
+    expect(card.textContent).not.toContain('Preview Jira issue');
+    expect(card.querySelector('a[target="_blank"]')?.getAttribute('href')).toBe(record.externalUrl);
+    panel.makePreview();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+  it('rechecks the exact revision and destination before sending an open preview', () => {
+    const { panel, api } = setup();
+    panel.records.set([
+      { ...record, outcomeRevisionId: 'older-revision' },
+      { ...record, connectionId: 'other-project' },
+    ]);
+    panel.makePreview();
+    expect(api.post).toHaveBeenCalledTimes(1);
+
+    panel.records.update((records) => [...records, record]);
+    panel.send();
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+  it('looks up the selected project when the first history page omits it', () => {
+    const { panel, api } = setup();
+    const initial = api.get.getMockImplementation()!;
+    api.get.mockImplementation((path, query) =>
+      path.endsWith('/integration-connections')
+        ? initial(path, query)
+        : of<Page<HandoffRecord | JiraConnection>>(
+            query?.['connectionId'] === 'connection'
+              ? { items: [record], nextCursor: null }
+              : { items: [], nextCursor: 'more' },
+          ),
+    );
+    panel.refresh();
+    expect(api.get).toHaveBeenCalledWith('/w/meetings/m/outcomes/outcome/handoffs', {
+      connectionId: 'connection',
+    });
+    expect(panel.delivered()).toBe(record);
+    expect(panel.canPreview()).toBe(false);
   });
   it('cancels pending IO and clears stored data on scope loss', () => {
     const { panel, context, fixture } = setup();

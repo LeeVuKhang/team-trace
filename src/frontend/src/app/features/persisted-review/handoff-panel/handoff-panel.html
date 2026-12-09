@@ -22,7 +22,7 @@
     </p>
   }
   <div class="actions">
-    @if (canSend() && connectionsLoaded() && project()) {
+    @if (canPreview()) {
       <button
         #previewButton
         ttButton
@@ -112,7 +112,14 @@
     @if (previewError()) {
       <p role="alert" class="error">{{ previewError() }}</p>
     }
-    @if (preview(); as issue) {
+    @if (delivered(); as delivery) {
+      <p role="status">This revision was already sent to Jira.</p>
+      @if (link(delivery); as url) {
+        <a [href]="url" target="_blank" rel="noopener noreferrer"
+          >Open verified Jira issue {{ delivery.externalId }}</a
+        >
+      }
+    } @else if (preview(); as issue) {
       <p class="preview-destination muted">
         {{ issue.baseUrl }} · Project {{ issue.snapshot.projectId }} · Issue type
         {{ issue.snapshot.issueTypeId }}
@@ -150,14 +157,16 @@
       <button ttButton="secondary" type="button" (click)="cancelPreview()" [disabled]="sending()">
         Cancel
       </button>
-      <button
-        ttButton
-        type="button"
-        (click)="send()"
-        [disabled]="busy() || !pending() || !canSend()"
-      >
-        {{ sending() ? 'Sending…' : 'Send to Jira' }}
-      </button>
+      @if (!delivered()) {
+        <button
+          ttButton
+          type="button"
+          (click)="send()"
+          [disabled]="busy() || !pending() || !canPreview()"
+        >
+          {{ sending() ? 'Sending…' : 'Send to Jira' }}
+        </button>
+      }
     </footer>
   </app-dialog>
 }

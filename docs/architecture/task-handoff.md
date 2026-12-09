@@ -25,7 +25,7 @@ Outcome prefix: `.../meetings/{meetingId}/outcomes/{outcomeId}/handoffs`.
 | --- | --- |
 | POST `/preview` | Owner/Manager; `{ connectionId, expectedOutcomeVersion, outcomeRevisionId, idempotencyKey }`. Returns `{ snapshot, payloadHash, baseUrl }`; no delivery is queued. |
 | POST empty suffix | Same body plus `expectedPayloadHash` from preview. Returns 202, stored handoff and Location. |
-| GET empty suffix / `/{id}` | Active members read exact snapshot/status/history; list uses 50-row UUID cursor pages. |
+| GET empty suffix / `/{id}` | Active members read exact snapshot/status/history. The 50-row UUID cursor list can filter by `connectionId`. |
 | POST `/{id}/retry` | Owner/Manager; `{ expectedVersion, reason }`. Only Failed, still eligible, original requester still authorized, below attempt limit. Same row/key/payload. |
 | POST `/{id}/reconcile` | Current Owner/Manager, including archived historical records; `{ expectedVersion, candidateKey: null or "PROJECT-123" }`. Reads Jira, never creates. |
 

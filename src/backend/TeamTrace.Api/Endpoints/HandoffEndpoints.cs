@@ -45,7 +45,8 @@ public static class HandoffEndpoints
             var result = await store.RequestAsync(User(h), workspaceId, meetingId, outcomeId, request, h.RequestAborted);
             return Results.Accepted($"/api/workspaces/{workspaceId}/meetings/{meetingId}/outcomes/{outcomeId}/handoffs/{result.Id}", result);
         });
-        outcome.MapGet("", (Guid workspaceId, Guid meetingId, Guid outcomeId, HttpContext h, IHandoffStore store, string? cursor = null) => store.ListAsync(User(h), workspaceId, meetingId, outcomeId, cursor, h.RequestAborted));
+        outcome.MapGet("", (Guid workspaceId, Guid meetingId, Guid outcomeId, HttpContext h, IHandoffStore store, string? cursor = null, Guid? connectionId = null) =>
+            store.ListAsync(User(h), workspaceId, meetingId, outcomeId, cursor, h.RequestAborted, connectionId));
         outcome.MapGet("/{handoffId:guid}", (Guid workspaceId, Guid meetingId, Guid outcomeId, Guid handoffId, HttpContext h, IHandoffStore store) => store.GetAsync(User(h), workspaceId, meetingId, outcomeId, handoffId, h.RequestAborted));
         outcome.MapPost("/{handoffId:guid}/retry", (Guid workspaceId, Guid meetingId, Guid outcomeId, Guid handoffId, RetryHandoff request, HttpContext h, IHandoffStore store) => store.RetryAsync(User(h), workspaceId, meetingId, outcomeId, handoffId, request, h.RequestAborted));
         outcome.MapPost("/{handoffId:guid}/reconcile", async (Guid workspaceId, Guid meetingId, Guid outcomeId, Guid handoffId, ReconcileHandoff request,

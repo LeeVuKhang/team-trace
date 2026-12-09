@@ -734,6 +734,9 @@ async function fixtureReady() {
     await handoff.getByText('Delivery Succeeded', { exact: true }).waitFor();
     assert.equal(await handoff.getByRole('link', { name: 'Open verified Jira issue 10001' }).getAttribute('href'), 'https://fixture.atlassian.net/browse/TEST-1');
     await page.reload(); await handoff.getByText('Delivery Succeeded', { exact: true }).waitFor();
+    await handoff.getByRole('link', { name: 'Open verified Jira issue 10001' }).waitFor();
+    assert.equal(await jiraPreview.count(), 0);
+    assert.equal(await jiraSend.count(), 0);
     assert.equal((await (await page.request.get(base + '/__fixture')).json()).handoffCreates, 1);
     const confirmedUrl = page.url();
     const apiOutcomePath = new URL(confirmedUrl).pathname.replace('/app/workspaces/', '/api/workspaces/');

@@ -39,7 +39,7 @@ public interface IHandoffStore
     Task<ConnectionView> UpdateConnectionAsync(Guid user, Guid workspace, Guid id, UpdateConnection request, CancellationToken ct);
     Task<HandoffView> RequestAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, RequestHandoff request, CancellationToken ct);
     Task<HandoffPreview> PreviewAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, RequestHandoff request, CancellationToken ct);
-    Task<HandoffPage<HandoffView>> ListAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, string? cursor, CancellationToken ct);
+    Task<HandoffPage<HandoffView>> ListAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, string? cursor, CancellationToken ct, Guid? connectionId = null);
     Task<HandoffView> GetAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, Guid id, CancellationToken ct);
     Task<HandoffView> RetryAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, Guid id, RetryHandoff request, CancellationToken ct);
     Task<HandoffClaim> ReconcileAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, Guid id, int expectedVersion, CancellationToken ct);

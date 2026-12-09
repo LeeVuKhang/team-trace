@@ -210,10 +210,13 @@ public sealed class HandoffStore(TeamTraceDbContext db, IWorkspaceAuthorization 
         await Access(user, workspace, false, false, ct);
         if (!await db.Outcomes.AnyAsync(x => x.WorkspaceId == workspace && x.MeetingId == meeting && x.Id == outcome, ct)) throw Error(404, "OutcomeUnavailable");
     }
-    public async Task<HandoffPage<HandoffView>> ListAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, string? cursor, CancellationToken ct)
+    public async Task<HandoffPage<HandoffView>> ListAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, string? cursor, CancellationToken ct, Guid? connectionId = null)
     {
         await CheckScope(user, workspace, meeting, outcome, ct); var after = Cursor(cursor);
-        var rows = await db.Handoffs.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.MeetingId == meeting && x.OutcomeId == outcome && (after == null || x.Id.CompareTo(after.Value) > 0)).OrderBy(x => x.Id).Take(51).ToListAsync(ct);
+        var rows = await db.Handoffs.AsNoTracking()
+            .Where(x => x.WorkspaceId == workspace && x.MeetingId == meeting && x.OutcomeId == outcome
+                && (connectionId == null || x.ConnectionId == connectionId) && (after == null || x.Id.CompareTo(after.Value) > 0))
+            .OrderBy(x => x.Id).Take(51).ToListAsync(ct);
         var result = new List<HandoffView>(); foreach (var h in rows.Take(50)) result.Add(await View(h, ct));
         return new(result, rows.Count > 50 ? rows[49].Id.ToString() : null);
     }

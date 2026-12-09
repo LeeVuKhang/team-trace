@@ -18,6 +18,8 @@ import {
   Subject,
   finalize,
   forkJoin,
+  map,
+  of,
   takeUntil,
   timer,
   switchMap,
@@ -27,7 +29,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReviewContext } from '../review-context';
 import { part } from '../review-api';
-import { Outcome, Page } from '../review-models';
+import { Outcome, Page, uniqueRecords } from '../review-models';
 import {
   JiraConnection,
   jiraProvider,
@@ -146,6 +148,19 @@ export class HandoffPanel {
       this.row().latestRevision.owner?.status === 'Active' &&
       !!this.row().latestRevision.owner?.userActive,
   );
+  readonly delivered = computed(() => {
+    const connection = this.project();
+    const revision = this.row().latestRevision.id;
+    return this.records().find(
+      (record) =>
+        record.status === 'Succeeded' &&
+        record.connectionId === connection?.id &&
+        record.outcomeRevisionId === revision,
+    );
+  });
+  readonly canPreview = computed(
+    () => this.canSend() && this.connectionsLoaded() && !!this.project() && !this.delivered(),
+  );
   constructor() {
     effect(() => {
       this.row();
@@ -186,7 +201,14 @@ export class HandoffPanel {
       forkJoin({
         connections: readJiraConnections(this.context.api, this.workspace()),
         records: this.context.api.get<Page<HandoffRecord>>(this.path()),
-      }),
+      }).pipe(
+        switchMap(({ connections, records }) =>
+          this.withProjectDelivery(
+            records,
+            connections.items.length === 1 ? connections.items[0].id : undefined,
+          ).pipe(map((page) => ({ connections, records: page }))),
+        ),
+      ),
     ).subscribe({
       next: (data) => {
         this.connections.set(data.connections.items);
@@ -197,12 +219,23 @@ export class HandoffPanel {
       error: (e) => this.error.set(this.context.fail(e)),
     });
   }
+  private withProjectDelivery(page: Page<HandoffRecord>, connectionId?: string) {
+    if (
+      !page.nextCursor ||
+      !connectionId ||
+      page.items.some((record) => record.connectionId === connectionId)
+    )
+      return of(page);
+    return this.context.api
+      .get<Page<HandoffRecord>>(this.path(), { connectionId })
+      .pipe(map((matched) => ({ ...page, items: [...page.items, ...matched.items] })));
+  }
   more() {
     this.guarded(
       this.context.api.get<Page<HandoffRecord>>(this.path(), { cursor: this.cursor() }),
     ).subscribe({
       next: (page) => {
-        this.records.update((old) => [...old, ...page.items]);
+        this.records.update((old) => uniqueRecords([...old, ...page.items]));
         this.cursor.set(page.nextCursor);
       },
       error: (e) => this.error.set(this.context.fail(e)),
@@ -210,7 +243,7 @@ export class HandoffPanel {
   }
   makePreview(trigger?: HTMLElement) {
     const connection = this.project();
-    if (!this.canSend() || this.busy() || this.previewOpen() || !connection) return;
+    if (!this.canPreview() || this.busy() || this.previewOpen() || !connection) return;
     trigger?.focus({ preventScroll: true });
     const row = this.row();
     const request: HandoffRequest = {
@@ -247,7 +280,14 @@ export class HandoffPanel {
   }
   send() {
     const request = this.pending();
-    if (this.previewOpen() && request && this.canSend() && !this.busy())
+    if (
+      this.previewOpen() &&
+      request &&
+      this.canPreview() &&
+      request.connectionId === this.project()?.id &&
+      request.outcomeRevisionId === this.row().latestRevision.id &&
+      !this.busy()
+    )
       this.mutate(this.context.api.post<HandoffRecord>(this.path(), request), true);
   }
   retry(record: HandoffRecord) {
@@ -284,7 +324,11 @@ export class HandoffPanel {
           this.poll = this.guarded(
             timer(1000, 1500).pipe(
               take(20),
-              switchMap(() => this.context.api.get<Page<HandoffRecord>>(this.path())),
+              switchMap(() =>
+                this.context.api
+                  .get<Page<HandoffRecord>>(this.path())
+                  .pipe(switchMap((page) => this.withProjectDelivery(page, this.project()?.id))),
+              ),
             ),
           ).subscribe({
             next: (page) => {
