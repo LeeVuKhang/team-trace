@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TeamTrace.Api.IntegrationTests;
 using TeamTrace.Application.Analysis;
 using TeamTrace.Application.Intake;
+using TeamTrace.Application.Review;
 using TeamTrace.Domain.Intake;
 using TeamTrace.Domain.Outcomes;
 using TeamTrace.Infrastructure.Persistence;
@@ -23,11 +24,12 @@ using TeamTrace.Domain.Handoff;
 using TeamTrace.Infrastructure.Handoff;
 
 // Test-only bridge. The optional smoke uses Ollama while identity and Jira remain fixtures.
+var outlook = args is ["--outlook"];
 var ollamaModel = args switch
 {
-    [] => null,
+    [] or ["--outlook"] => null,
     ["--ollama-model", var tag] when !string.IsNullOrWhiteSpace(tag) => tag,
-    _ => throw new ArgumentException("Usage: ReviewBrowserHarness [--ollama-model <installed-tag>]."),
+    _ => throw new ArgumentException("Usage: ReviewBrowserHarness [--outlook | --ollama-model <installed-tag>]."),
 };
 var connection = Environment.GetEnvironmentVariable("TEAMTRACE_TEST_DATABASE") ?? throw new InvalidOperationException("Set TEAMTRACE_TEST_DATABASE to a dedicated browser test database.");
 var portSetting = Environment.GetEnvironmentVariable("REVIEW_BROWSER_PORT") ?? "18899";
@@ -61,7 +63,9 @@ if (ollamaModel is not null)
 settings["Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command"] = "Warning";
 settings["Logging:LogLevel:Microsoft.AspNetCore"] = "Warning";
 var topology = "browser-" + Guid.NewGuid().ToString("N"); settings["RabbitMq:Queue"] = topology; settings["RabbitMq:Exchange"] = topology; settings["RabbitMq:DeadLetterQueue"] = topology + ".dead"; settings["RabbitMq:DeadLetterExchange"] = topology + ".dead";
-using var oidc = new OidcApiFactory(settings);
+var graph = new MicrosoftOutlookTests.GraphFixture();
+if (outlook) settings["MicrosoftGraph:Enabled"] = "true";
+using var oidc = new OidcApiFactory(settings, outlook ? () => new MicrosoftOutlookTests.GraphBackchannel(graph) : null);
 using var factory = oidc.WithWebHostBuilder(b => b.ConfigureServices(s =>
 {
     if (ollamaModel is null) s.AddSingleton<IAnalysisModelAdapter>(model);
@@ -72,10 +76,17 @@ using var factory = oidc.WithWebHostBuilder(b => b.ConfigureServices(s =>
 }));
 
 using var client = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { BaseAddress = new Uri(OidcApiFactory.ApiOrigin), AllowAutoRedirect = false, HandleCookies = true });
-async Task Login() { using var login = await client.GetAsync("/api/auth/login/google"); using var callback = await client.GetAsync(oidc.CreateCallback(login.Headers.Location!, "google")); if (callback.StatusCode != HttpStatusCode.Redirect) throw new InvalidOperationException("Synthetic OIDC failed."); }
+async Task Login()
+{
+    var provider = outlook ? "microsoft" : "google";
+    using var login = await client.GetAsync("/api/auth/login/" + provider);
+    using var callback = await client.GetAsync(oidc.CreateCallback(login.Headers.Location!, provider));
+    if (callback.StatusCode != HttpStatusCode.Redirect) throw new InvalidOperationException("Synthetic OIDC failed.");
+}
 await Login();
 var user = (await client.GetFromJsonAsync<JsonElement>("/api/auth/me")).GetProperty("userId").GetGuid();
 Guid workspace, forbidden, forbiddenMeeting, secondOwner;
+Guid? outlookMeeting = null;
 using (var scope = factory.Services.CreateScope())
 {
     var intake = scope.ServiceProvider.GetRequiredService<IIntakeService>(); var db = scope.ServiceProvider.GetRequiredService<TeamTraceDbContext>();
@@ -83,7 +94,19 @@ using (var scope = factory.Services.CreateScope())
     var other = new AppUser { DisplayName = "Fixture administrator" }; db.Users.Add(other); await db.SaveChangesAsync(); secondOwner = other.Id;
     db.Members.Add(new WorkspaceMember { WorkspaceId = workspace, UserId = other.Id, Role = MemberRole.Owner });
     for (var i = 1; i <= 55; i++) { var memberUser = new AppUser { DisplayName = $"Member {i:00}" }; db.Users.Add(memberUser); db.Members.Add(new WorkspaceMember { Id = Guid.Parse($"00000000-0000-0000-0000-{i:000000000000}"), WorkspaceId = workspace, UserId = memberUser.Id, Role = MemberRole.Member }); }
-    await db.SaveChangesAsync(); forbidden = await intake.BootstrapAsync(other.Id, "Private fixture workspace", default); forbiddenMeeting = ((Meeting)await intake.CreateMeetingAsync(other.Id, forbidden, new CreateMeeting("Private fixture meeting", null, "UTC"), default)).Id;
+    await db.SaveChangesAsync();
+    if (outlook)
+    {
+        var meeting = (Meeting)await intake.CreateMeetingAsync(user, workspace, new CreateMeeting("Confirmed fixture", null, "UTC"), default);
+        var transcript = await intake.ImportAsync(user, workspace, meeting.Id, 1, "WEBVTT\n\n00:00.000 --> 00:01.000\nPrivate fixture transcript.\n", null, default);
+        var segment = await db.Segments.Where(x => x.TranscriptRevisionId == transcript.Id).Select(x => x.Id).SingleAsync();
+        var review = scope.ServiceProvider.GetRequiredService<IOutcomeReviewService>();
+        var draft = await review.CreateAsync(user, workspace, meeting.Id, new(transcript.Id, 2, "Summary",
+            new("Confirmed fixture summary", "Reviewed meeting results", null, null, null, null, [new(segment, "Content")]), "Browser fixture"), default);
+        await review.ConfirmAsync(user, workspace, meeting.Id, draft.Id, new(draft.Version, draft.RevisionId, transcript.Id), default);
+        outlookMeeting = meeting.Id;
+    }
+    forbidden = await intake.BootstrapAsync(other.Id, "Private fixture workspace", default); forbiddenMeeting = ((Meeting)await intake.CreateMeetingAsync(other.Id, forbidden, new CreateMeeting("Private fixture meeting", null, "UTC"), default)).Id;
 }
 var configuration = factory.Services.GetRequiredService<IConfiguration>();
 void ConfigureTarget(int index, Guid workspaceId, string reference, string site, string projectId)
@@ -117,7 +140,7 @@ while (true)
     {
         if (path == "/__fixture")
         {
-            incoming.Response.ContentType = "application/json"; await JsonSerializer.SerializeAsync(incoming.Response.OutputStream, new { workspace, user, forbidden, forbiddenMeeting, connectionId, ollamaModel, handoffCreates = destination.Creates, lateMember = "00000000-0000-0000-0000-000000000055" });
+            incoming.Response.ContentType = "application/json"; await JsonSerializer.SerializeAsync(incoming.Response.OutputStream, new { workspace, user, forbidden, forbiddenMeeting, connectionId, ollamaModel, outlookMeeting, outlookWrites = graph.Writes.Count, handoffCreates = destination.Creates, lateMember = "00000000-0000-0000-0000-000000000055" });
         }
         else if (path == "/__control")
         {
@@ -136,7 +159,16 @@ while (true)
             if (incoming.Request.HasEntityBody) { request.Content = new StreamContent(incoming.Request.InputStream); request.Content.Headers.TryAddWithoutValidation("Content-Type", incoming.Request.ContentType); }
             if (incoming.Request.Headers["X-CSRF-Token"] is { } token) request.Headers.Add("X-CSRF-Token", token);
             using var response = await client.SendAsync(request); incoming.Response.StatusCode = (int)response.StatusCode; incoming.Response.ContentType = response.Content.Headers.ContentType?.ToString();
-            if (response.Headers.Location is { } location) incoming.Response.Headers["Location"] = location.ToString();
+            if (response.Headers.Location is { } location)
+            {
+                if (outlook && path == "/api/auth/microsoft-graph/authorize" && location.Host == "identity.example")
+                {
+                    using var consent = await client.GetAsync(oidc.CreateCallback(location, "microsoft-graph"));
+                    incoming.Response.StatusCode = (int)consent.StatusCode;
+                    incoming.Response.Headers["Location"] = consent.Headers.Location!.PathAndQuery;
+                }
+                else incoming.Response.Headers["Location"] = location.ToString();
+            }
             await response.Content.CopyToAsync(incoming.Response.OutputStream);
         }
         else

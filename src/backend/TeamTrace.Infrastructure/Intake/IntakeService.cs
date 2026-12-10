@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TeamTrace.Application.Intake;
+using TeamTrace.Application.MicrosoftGraph;
 using TeamTrace.Domain.Intake;
 using TeamTrace.Infrastructure.Persistence;
 
@@ -14,7 +15,8 @@ public static class IntakeRegistration
     public static IServiceCollection AddIntake(this IServiceCollection services, IConfiguration config)
     {
         services.AddDbContext<TeamTraceDbContext>(o => o.UseNpgsql(config.GetConnectionString("Database") ?? "Host=localhost;Database=unconfigured"));
-        services.AddScoped<IIntakeService, IntakeService>();
+        services.AddScoped<IntakeService>();
+        services.AddScoped<IIntakeService>(sp => sp.GetRequiredService<IntakeService>());
         services.AddScoped<IWorkspaceAuthorization, WorkspaceAuthorization>();
         return services;
     }
@@ -133,12 +135,44 @@ public sealed class IntakeService(TeamTraceDbContext db, IConfiguration config, 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await Lock(workspace, ct);
         await Authorize(user, workspace, true, false, ct);
-        if (string.IsNullOrWhiteSpace(request.Title) || request.Title.Length > 300 || string.IsNullOrWhiteSpace(request.TimeZone) || !TimeZoneInfo.TryFindSystemTimeZoneById(request.TimeZone, out _)) throw new IntakeException(422, "A title and valid time zone are required.");
-        var row = new Meeting { WorkspaceId = workspace, Title = request.Title.Trim(), HeldAt = request.HeldAt?.ToUniversalTime(), TimeZone = request.TimeZone, CreatedByUserId = user };
-        db.Meetings.Add(row);
-        Event(user, workspace, "MeetingCreated", row.Id);
+        var row = AddMeeting(user, workspace, request);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        return row;
+    }
+
+    internal async Task<OutlookImport> ImportOutlookMeetingAsync(Guid user, Guid workspace, CreateMeeting request,
+        string sourceKey, string? joinUrl, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Outlook imports require a connection transaction.");
+        await Lock(workspace, ct);
+        await Authorize(user, workspace, true, false, ct);
+        var existing = await db.Meetings.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.OutlookSourceKey == sourceKey)
+            .Select(x => (Guid?)x.Id).SingleOrDefaultAsync(ct);
+        if (existing is { } meeting) return new(meeting, true);
+        var row = AddMeeting(user, workspace, request, sourceKey, joinUrl);
+        Event(user, workspace, "OutlookMeetingImported", row.Id);
+        await db.SaveChangesAsync(ct);
+        return new(row.Id, false);
+    }
+
+    private Meeting AddMeeting(Guid user, Guid workspace, CreateMeeting request, string? sourceKey = null, string? joinUrl = null)
+    {
+        if (string.IsNullOrWhiteSpace(request.Title) || request.Title.Length > 300 || string.IsNullOrWhiteSpace(request.TimeZone) || !TimeZoneInfo.TryFindSystemTimeZoneById(request.TimeZone, out _))
+            throw new IntakeException(422, "A title and valid time zone are required.");
+        var row = new Meeting
+        {
+            WorkspaceId = workspace,
+            Title = request.Title.Trim(),
+            HeldAt = request.HeldAt?.ToUniversalTime(),
+            TimeZone = request.TimeZone,
+            CreatedByUserId = user,
+            OutlookSourceKey = sourceKey,
+            TeamsJoinUrl = joinUrl
+        };
+        db.Meetings.Add(row);
+        Event(user, workspace, "MeetingCreated", row.Id);
         return row;
     }
     public async Task ArchiveAsync(Guid user, Guid workspace, Guid meeting, int version, CancellationToken ct)

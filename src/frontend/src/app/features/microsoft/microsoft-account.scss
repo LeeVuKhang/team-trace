@@ -1,0 +1,18 @@
+:host {
+  display: block;
+  margin-block: 1rem;
+}
+h3 {
+  margin-block: 0 0.5rem;
+}
+.account-id {
+  overflow-wrap: anywhere;
+}
+.permissions li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+}

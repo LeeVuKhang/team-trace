@@ -11,6 +11,11 @@
         <span pageDescription>{{ date | date: 'medium' }}</span>
       }
       <div class="tt-actions">
+        @if (meeting.teamsJoinUrl; as teamsLink) {
+          <a ttButton="secondary" [href]="teamsLink" target="_blank" rel="noopener noreferrer"
+            >Open in Teams</a
+          >
+        }
         @if (context.sources().length || !context.canWrite()) {
           <a ttButton="secondary" [routerLink]="[scope.base, 'transcript']"
             ><app-icon name="meeting" /> Transcript</a
@@ -67,6 +72,13 @@
 
   <div class="meeting-detail-layout">
     <div class="meeting-results">
+      @if (
+        context.auth.identity()?.microsoftGraphEnabled &&
+        context.canReview() &&
+        context.currentSource()
+      ) {
+        <app-outlook-export [meetingPath]="scope.path" />
+      }
       @if (run(); as selected) {
         <section class="card" aria-labelledby="run-title">
           <header class="section-title">

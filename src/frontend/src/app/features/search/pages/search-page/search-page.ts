@@ -187,28 +187,22 @@ export class SearchPage {
     const query = this.query().toLowerCase();
     if (!query) return [];
     const items: SearchResult[] = [
-      ...this.workspace
-        .meetings()
-        .map((meeting) => ({
-          id: 'meeting-' + meeting.id,
-          type: 'meetings',
-          title: meeting.title,
-          description: meeting.summary,
-          path: this.workspace.path('/meetings/' + meeting.id),
+      ...this.workspace.meetings().map((meeting) => ({
+        id: 'meeting-' + meeting.id,
+        type: 'meetings',
+        title: meeting.title,
+        description: meeting.summary,
+        path: this.workspace.path('/meetings/' + meeting.id),
+      })),
+      ...this.workspace.meetings().flatMap((meeting) =>
+        this.workspace.outcomes(meeting).map((outcome) => ({
+          id: 'outcome-' + meeting.id + '-' + outcome.id,
+          type: 'outcomes',
+          title: outcome.title,
+          description: outcome.status + ' · ' + meeting.title,
+          path: this.workspace.path('/review/' + meeting.id + '/' + outcome.id),
         })),
-      ...this.workspace
-        .meetings()
-        .flatMap((meeting) =>
-          this.workspace
-            .outcomes(meeting)
-            .map((outcome) => ({
-              id: 'outcome-' + meeting.id + '-' + outcome.id,
-              type: 'outcomes',
-              title: outcome.title,
-              description: outcome.status + ' · ' + meeting.title,
-              path: this.workspace.path('/review/' + meeting.id + '/' + outcome.id),
-            })),
-        ),
+      ),
       ...this.workspace
         .records()
         .filter((record) => !record.meetingId || !this.workspace.meeting(record.meetingId))
@@ -219,15 +213,13 @@ export class SearchPage {
           description: 'confirmed · ' + record.meeting,
           path: this.workspace.path('/confirmed'),
         })),
-      ...this.workspace
-        .auditEvents()
-        .map((event) => ({
-          id: 'event-' + event.id,
-          type: 'history',
-          title: event.title,
-          description: event.description,
-          path: this.workspace.path('/history/' + event.id),
-        })),
+      ...this.workspace.auditEvents().map((event) => ({
+        id: 'event-' + event.id,
+        type: 'history',
+        title: event.title,
+        description: event.description,
+        path: this.workspace.path('/history/' + event.id),
+      })),
     ];
     return items.filter(
       (item) =>

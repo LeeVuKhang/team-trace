@@ -87,6 +87,7 @@ app.MapAnalysisEndpoints();
 app.MapReviewEndpoints();
 app.MapHandoffEndpoints();
 app.MapAuthenticationEndpoints();
+app.MapMicrosoftGraphEndpoints();
 app.MapHub<ProcessingHub>("/hubs/processing").RequireAuthorization();
 
 app.Run();

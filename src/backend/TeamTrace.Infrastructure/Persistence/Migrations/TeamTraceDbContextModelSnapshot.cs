@@ -617,6 +617,14 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("held_at");
 
+                    b.Property<string>("OutlookSourceKey")
+                        .HasColumnType("text")
+                        .HasColumnName("outlook_source_key");
+
+                    b.Property<string>("TeamsJoinUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("teams_join_url");
+
                     b.Property<string>("TimeZone")
                         .IsRequired()
                         .HasColumnType("text")
@@ -639,6 +647,9 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("WorkspaceId", "OutlookSourceKey")
+                        .IsUnique();
 
                     b.ToTable("meeting", null, t =>
                         {
@@ -1039,6 +1050,116 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TeamTrace.Infrastructure.MicrosoftGraph.MicrosoftConnection", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Account")
+                        .HasColumnType("text")
+                        .HasColumnName("account");
+
+                    b.Property<Guid>("ConnectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("connection_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Issuer")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("issuer");
+
+                    b.Property<bool>("NeedsReconnect")
+                        .HasColumnType("boolean")
+                        .HasColumnName("needs_reconnect");
+
+                    b.Property<Guid>("ObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("object_id");
+
+                    b.Property<string>("ProtectedTokens")
+                        .HasColumnType("text")
+                        .HasColumnName("protected_tokens");
+
+                    b.Property<string>("Scopes")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("scopes");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("subject");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("microsoft_connection", (string)null);
+                });
+
+            modelBuilder.Entity("TeamTrace.Infrastructure.MicrosoftGraph.MicrosoftExportOperation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("MeetingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("meeting_id");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("payload_hash");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("WorkspaceId", "MeetingId");
+
+                    b.ToTable("microsoft_export_operation", null, t =>
+                        {
+                            t.HasCheckConstraint("microsoft_export_kind", "kind IN ('draft','event')");
+
+                            t.HasCheckConstraint("microsoft_export_status", "status IN ('pending','unknown','rejected','saved')");
+                        });
+                });
+
             modelBuilder.Entity("TeamTrace.Infrastructure.Persistence.AnalysisCheckpoint", b =>
                 {
                     b.Property<Guid>("RunId")
@@ -1330,6 +1451,31 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("WorkspaceId", "MeetingId", "TranscriptRevisionId", "OutcomeId")
                         .HasPrincipalKey("WorkspaceId", "MeetingId", "TranscriptRevisionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TeamTrace.Infrastructure.MicrosoftGraph.MicrosoftConnection", b =>
+                {
+                    b.HasOne("TeamTrace.Domain.Intake.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TeamTrace.Infrastructure.MicrosoftGraph.MicrosoftExportOperation", b =>
+                {
+                    b.HasOne("TeamTrace.Domain.Intake.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TeamTrace.Domain.Intake.Meeting", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "MeetingId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

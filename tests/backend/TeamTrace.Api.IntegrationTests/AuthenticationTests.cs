@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
@@ -299,7 +300,8 @@ public sealed class AuthenticationTests
     [InlineData("POST", "/hubs/processing/negotiate?negotiateVersion=1")]
     public async Task ProtectedEndpointsReturn401WithoutBrowserRedirect(string method, string path)
     {
-        using var factory = new WebApplicationFactory<Program>();
+        // Production: developer user secrets (e.g. enabled providers) must not leak into this test.
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
         using var response = await client.SendAsync(request);
@@ -311,7 +313,8 @@ public sealed class AuthenticationTests
     [Fact]
     public async Task DisabledProvidersDoNotRequireCredentialsOrPretendToLogIn()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        // Production: developer user secrets (e.g. enabled providers) must not leak into this test.
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
         using var client = factory.CreateClient();
         using var providers = await client.GetAsync("/api/auth/providers");
         Assert.Equal("[]", await providers.Content.ReadAsStringAsync());

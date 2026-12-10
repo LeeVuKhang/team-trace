@@ -1,0 +1,105 @@
+<section class="tt-panel outlook-preview" aria-label="Export meeting results">
+  <h2>Export</h2>
+  <div class="outlook-row">
+    <button
+      ttButton="secondary"
+      type="button"
+      [disabled]="busy() || unknown()"
+      (click)="prepare('draft')"
+    >
+      Create Outlook email draft
+    </button>
+    <button
+      ttButton="secondary"
+      type="button"
+      [disabled]="busy() || unknown()"
+      (click)="prepare('event')"
+    >
+      Create Outlook follow-up event
+    </button>
+  </div>
+  @if (!open()) {
+    <app-feedback
+      [message]="unknown() ? error() : success()"
+      [tone]="unknown() ? 'error' : 'success'"
+    />
+  }
+</section>
+@if (open()) {
+  <app-dialog title="Export to Outlook" (closed)="close()">
+    <div class="outlook-form" [attr.aria-busy]="busy()">
+      <app-feedback [message]="error()" tone="error" [focusOnShow]="true" />
+      @if (success()) {
+        <p role="status">{{ success() }}</p>
+      } @else if (preview(); as item) {
+        <div class="outlook-preview">
+          <strong>{{ item.workspace }} → {{ item.destination }}</strong>
+          <p>{{ item.account }} · Verified organization {{ item.tenantId }}</p>
+        </div>
+        <form class="outlook-form" (ngSubmit)="save(item)">
+          <label
+            >Title
+            <input
+              name="title"
+              [(ngModel)]="title"
+              required
+              maxlength="300"
+              [disabled]="busy() || unknown()"
+          /></label>
+          @if (item.kind === 'draft') {
+            <label
+              >Recipients (optional, separated by commas)
+              <input name="recipients" [(ngModel)]="recipients" [disabled]="busy() || unknown()"
+            /></label>
+            <label
+              >Draft body
+              <textarea
+                name="body"
+                [(ngModel)]="body"
+                rows="7"
+                required
+                maxlength="16000"
+                [disabled]="busy() || unknown()"
+              ></textarea>
+            </label>
+            <p>Saves an email draft in your mailbox. You decide whether to send it in Outlook.</p>
+          } @else {
+            <div class="outlook-row">
+              <label
+                >Start
+                <input
+                  name="start"
+                  type="datetime-local"
+                  [(ngModel)]="start"
+                  required
+                  [disabled]="busy() || unknown()"
+              /></label>
+              <label
+                >End
+                <input
+                  name="end"
+                  type="datetime-local"
+                  [(ngModel)]="end"
+                  required
+                  [disabled]="busy() || unknown()"
+              /></label>
+            </div>
+            <label
+              >Time zone
+              <input name="zone" [(ngModel)]="zone" required [disabled]="busy() || unknown()"
+            /></label>
+            <p>Creates a personal calendar event with no guests or invitations.</p>
+          }
+          <button ttButton type="submit" [disabled]="busy() || unknown()">
+            {{ item.kind === 'draft' ? 'Save draft' : 'Create personal event' }}
+          </button>
+        </form>
+      } @else if (error()) {
+        <a ttButton="secondary" routerLink="/account/profile">Open account panel</a>
+      }
+      @if (busy()) {
+        <p role="status">Contacting Outlook…</p>
+      }
+    </div>
+  </app-dialog>
+}
