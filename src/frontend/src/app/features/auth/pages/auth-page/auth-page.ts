@@ -43,7 +43,7 @@ export class AuthPage {
       case 'signed-out':
         return 'You have signed out of TeamTrace on this browser.';
       case 'expired':
-        return 'Your session has ended. Sign in again to view your account.';
+        return 'Your session has ended. Sign in again to continue.';
       default:
         return '';
     }

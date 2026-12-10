@@ -173,13 +173,15 @@ configuration as described above.
 
 - `/login` shows enabled providers, a provider choice and one Continue action. An empty
   list means sign-in is not configured; a failed request offers retry.
-- After sign-in, the default destination is `/account/profile`. The frontend only
-  retains `/account/profile` or `/account/security` as return destinations.
+- After sign-in, the default destination is `/account/profile`. The frontend retains
+  allowlisted account and workspace destinations.
 - Real profile fields are read-only and may be absent. Provider identity grants no
   membership or workspace permission. No account record is created.
-- `/me` checks are coalesced. Account route entry, reload, focus and visibility verify
-  the session again. 401 means signed out; failed network checks hide identity and
-  offer retry. No silent login or fabricated success occurs.
+- `/me` checks are coalesced. Protected route entry, focus, visibility and an HTTP 401
+  from a session-protected request verify the session. A visible workspace also checks
+  in the background every 30 seconds. A confirmed expiry replaces the current view
+  with `/session-ended`, which links to sign-in and redirects there after five seconds.
+  The return destination is validated again. Foreground network failures offer retry.
 - Logout fetches a fresh CSRF token and sends it in `X-CSRF-Token`. Only 204 confirms
   logout; 401 means the session has already ended. Other failures offer retry. A late
   pre-logout `/me` response cannot restore signed-in state.

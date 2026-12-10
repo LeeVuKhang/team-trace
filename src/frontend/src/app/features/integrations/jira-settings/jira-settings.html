@@ -78,6 +78,61 @@
 }
 @if (connecting()) {
   <app-dialog title="Connect a Jira project" (closed)="!busy() && connecting.set(false)">
+    <app-feedback tone="error" [message]="error()" [focusOnShow]="true" />
+    @if (oauth.hasValue() && oauth.value().enabled) {
+      <form class="tt-form" (ngSubmit)="authorizeJira()">
+        <app-form-field fieldId="jira-site" label="Jira Cloud site URL">
+          <input
+            class="tt-input"
+            id="jira-site"
+            name="site"
+            type="url"
+            placeholder="https://your-team.atlassian.net"
+            [(ngModel)]="jiraSiteUrl"
+            maxlength="253"
+            [disabled]="busy()"
+            required
+          />
+        </app-form-field>
+        <app-form-field fieldId="jira-project-key" label="Project key">
+          <input
+            class="tt-input"
+            id="jira-project-key"
+            name="projectKey"
+            placeholder="TEAM"
+            [(ngModel)]="jiraProjectKey"
+            maxlength="100"
+            [disabled]="busy()"
+            required
+          />
+        </app-form-field>
+        <app-form-field fieldId="jira-issue-type" label="Issue type">
+          <input
+            class="tt-input"
+            id="jira-issue-type"
+            name="issueType"
+            [(ngModel)]="jiraIssueType"
+            maxlength="100"
+            [disabled]="busy()"
+            required
+          />
+        </app-form-field>
+        <p class="tt-caption">Atlassian will ask you to grant access to this Jira site.</p>
+        <div class="tt-actions">
+          <button ttButton type="submit" [disabled]="busy() || !jiraSetupReady() || !canManage()">
+            {{ busy() ? 'Opening Atlassian…' : 'Continue to Atlassian' }}
+          </button>
+          <button
+            ttButton="secondary"
+            type="button"
+            [disabled]="busy()"
+            (click)="connecting.set(false)"
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+    }
     @if (targets.isLoading()) {
       <p role="status">Loading available projects…</p>
     } @else if (targets.error()) {
@@ -87,7 +142,6 @@
       @let available = targets.value();
       @if (available.length) {
         <form class="tt-form" (ngSubmit)="connect()">
-          <app-feedback tone="error" [message]="error()" [focusOnShow]="true" />
           @if (available.length === 1) {
             <div class="scope-summary">
               <strong>Project {{ available[0].projectId }}</strong>
@@ -129,7 +183,18 @@
           </div>
         </form>
       } @else {
-        <p>Ask your TeamTrace administrator to make a Jira project available to this workspace.</p>
+        @if (oauth.isLoading()) {
+          <p role="status">Loading Jira setup…</p>
+        } @else if (oauth.error()) {
+          <app-feedback tone="error" [message]="errorText(oauth.error())" />
+          <button ttButton="secondary" type="button" (click)="oauth.reload()">Try again</button>
+        } @else if (oauth.hasValue() && !oauth.value().enabled) {
+          <p>No Jira project is configured for this workspace.</p>
+          <p class="tt-caption">
+            Ask your TeamTrace administrator to assign a Jira project using an API token or enable
+            Atlassian sign-in so workspace owners can connect a project themselves.
+          </p>
+        }
       }
     }
   </app-dialog>

@@ -43,6 +43,15 @@ public sealed partial class OllamaAnalysisAdapter(HttpClient http, IOptions<Olla
           }
         }
         """)!;
+    private static readonly JsonNode GroundingSchema = JsonNode.Parse("""
+        {"type":"object","additionalProperties":false,"required":["schemaVersion","verdicts"],"properties":{
+          "schemaVersion":{"const":"1"},
+          "verdicts":{"type":"array","items":{"type":"object","additionalProperties":false,
+            "required":["index","contentSupported","ownerSupported"],"properties":{
+              "index":{"type":"integer","minimum":0},"contentSupported":{"type":"boolean"},"ownerSupported":{"type":"boolean"}
+            }}}
+        }}
+        """)!;
 
     [LoggerMessage(1, LogLevel.Information,
         "Ollama inference {Stage} {Model} {Digest} context {ContextTokens} output budget {OutputTokens} total {TotalNs} load {LoadNs} prompt {PromptTokens} in {PromptNs} generated {GeneratedTokens} in {GeneratedNs}")]
@@ -79,6 +88,7 @@ public sealed partial class OllamaAnalysisAdapter(HttpClient http, IOptions<Olla
     public Task<string> GenerateAsync(ModelReference model, string stage, string prompt, string payload,
         IReadOnlyCollection<string> evidenceIds, CancellationToken ct)
     {
+        if (stage == "verify") return ChatAsync(model, stage, prompt, payload, GroundingSchema, ct);
         string?[]? draftIds = null;
         string?[]? newEvidence = null;
         var maxChanges = 0;
@@ -91,7 +101,7 @@ public sealed partial class OllamaAnalysisAdapter(HttpClient http, IOptions<Olla
                 .Select(draft => draft.GetProperty("draftId").GetString()).Append(null).ToArray();
         }
         var format = SchemaFor(evidenceIds, enforceAssignments: true, draftIds, newEvidence, maxChanges,
-            extractChanges: stage == "extract" && model.LongTranscriptVersion == LongTranscriptAnalysis.Version,
+            extractChanges: stage == "extract" && LongTranscriptAnalysis.IsSelective(model.LongTranscriptVersion),
             summaryOnly: stage == "summarize");
         return ChatAsync(model, stage, prompt, payload, format, ct);
     }

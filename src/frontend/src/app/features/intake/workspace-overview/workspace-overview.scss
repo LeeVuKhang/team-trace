@@ -164,6 +164,12 @@
   font-size: 20px;
 }
 
+.panel-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
 .record,
 .list-heading {
   padding: 13px clamp(12px, 3vw, 18px);

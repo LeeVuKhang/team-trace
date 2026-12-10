@@ -235,6 +235,29 @@ public sealed class ReviewReads(TeamTraceDbContext db, IWorkspaceAuthorization a
         return await db.Segments.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.MeetingId == meeting && x.TranscriptRevisionId == source && x.Id == segment)
             .Select(x => new SegmentView(x.Id, x.TranscriptRevisionId, x.SequenceNo, x.SpeakerLabel, x.StartMs, x.EndMs, x.Content)).SingleOrDefaultAsync(ct) ?? throw new ReviewException(404, "SegmentUnavailable");
     }
+    public async Task<SegmentSearchPage> SearchSegmentsAsync(Guid user, Guid workspace, Guid meeting, Guid source, string? search, int page, CancellationToken ct)
+    {
+        await Scope(user, workspace, meeting, ct);
+        if (page is < 0 or > 10000) throw new ReviewException(422, "InvalidPage");
+        if (search?.Length > 200) throw new ReviewException(422, "InvalidSearch");
+        if (!await db.Revisions.AnyAsync(x => x.WorkspaceId == workspace && x.MeetingId == meeting && x.Id == source, ct))
+            throw new ReviewException(404, "RevisionUnavailable");
+
+        var query = db.Segments.AsNoTracking()
+            .Where(x => x.WorkspaceId == workspace && x.MeetingId == meeting && x.TranscriptRevisionId == source);
+        var pageSize = 200;
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            pageSize = 50;
+            var pattern = SearchPattern.ContainsLiteral(search.Trim());
+            query = query.Where(x => EF.Functions.ILike(x.Content, pattern, "\\") ||
+                (x.SpeakerLabel != null && EF.Functions.ILike(x.SpeakerLabel, pattern, "\\")));
+        }
+        var items = await query.OrderBy(x => x.SequenceNo).Skip(page * pageSize).Take(pageSize + 1)
+            .Select(x => new SegmentView(x.Id, x.TranscriptRevisionId, x.SequenceNo, x.SpeakerLabel, x.StartMs, x.EndMs, x.Content))
+            .ToListAsync(ct);
+        return new(items.Take(pageSize).ToArray(), items.Count > pageSize);
+    }
     private IQueryable<ActivityEvent> Activities(Guid workspace, Guid? meeting) => db.Activities.AsNoTracking().Where(x => x.WorkspaceId == workspace && (meeting == null || x.MeetingId == meeting));
     private IQueryable<ActivityView> ProjectActivities(IQueryable<ActivityEvent> query, bool includeMeetingTitle = false) => query.Select(x => new ActivityView(x.Id, x.WorkspaceId, x.MeetingId, x.ActorKind, x.ActorUserId, db.Users.Where(u => u.Id == x.ActorUserId).Select(u => u.DisplayName).FirstOrDefault(), x.ActorRole,
             x.Action, x.MemberId, x.TranscriptRevisionId, x.AnalysisRunId, x.OutcomeId, x.OutcomeRevisionId, x.Reason, x.CorrelationId, x.OccurredAt, x.TaskHandoffId, x.ConnectionId,

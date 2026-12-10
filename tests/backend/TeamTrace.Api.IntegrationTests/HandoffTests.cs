@@ -139,6 +139,14 @@ public sealed class HandoffTests
         Assert.Equal(1, await f.Source.ReadDb(db => db.Handoffs.CountAsync())); Assert.Equal(1, await f.Source.ReadDb(db => db.Outbox.CountAsync()));
         await f.Tick(); var result = await f.Read(replay.Id); Assert.Equal("Succeeded", result.Status); Assert.Equal(1, f.Adapter.Creates);
         Assert.Equal(f.Outcome.RevisionId, result.Snapshot.RevisionId); Assert.Null(result.Snapshot.DueDate); Assert.Null(result.Snapshot.AssigneeId);
+        var replayAfterSuccess = await f.Send(await f.Request());
+        Assert.Equal(result, replayAfterSuccess);
+        var currentDelivery = await f.Store(store => store.ListAsync(f.Source.User, f.Source.Workspace,
+            f.Source.Meeting, f.Outcome.Id, null, default, f.Connection));
+        Assert.Equal(result, Assert.Single(currentDelivery.Items));
+        var differentDelivery = await f.Store(store => store.ListAsync(f.Source.User, f.Source.Workspace,
+            f.Source.Meeting, f.Outcome.Id, null, default, Guid.NewGuid()));
+        Assert.Empty(differentDelivery.Items);
         var box = await f.Source.ReadDb(db => db.Outbox.SingleAsync());
         await f.Services.GetRequiredService<IHandoffBroker>().PublishAsync(new(box.Id, "HandoffRequested", 1, f.Source.Workspace, replay.Id), default);
         await f.Tick(); Assert.Equal(1, f.Adapter.Creates);

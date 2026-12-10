@@ -24,6 +24,8 @@ public static class IntakeRegistration
 
 public sealed class IntakeService(TeamTraceDbContext db, IConfiguration config, IWorkspaceAuthorization authorization) : IIntakeService
 {
+    private const int WorkspaceCreationLimit = 2;
+
     public bool Enabled => !string.IsNullOrWhiteSpace(config.GetConnectionString("Database"));
     public Task<bool> IsUserActiveAsync(Guid user, CancellationToken ct) => db.Users.AnyAsync(x => x.Id == user && x.DisabledAt == null, ct);
     public async Task<Guid> ResolveIdentityAsync(string provider, string issuer, string subject, string? name, string? email, CancellationToken ct)
@@ -48,14 +50,58 @@ public sealed class IntakeService(TeamTraceDbContext db, IConfiguration config, 
     {
         if (!await IsUserActiveAsync(owner, ct) || string.IsNullOrWhiteSpace(name) || name.Length > 200) throw new IntakeException(422, "An active owner and workspace name are required.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var space = new Workspace { Name = name.Trim(), CreatedByUserId = owner };
-        var member = new WorkspaceMember { WorkspaceId = space.Id, UserId = owner, Role = MemberRole.Owner };
-        db.Workspaces.Add(space);
-        db.Members.Add(member);
-        Event(owner, space.Id, "MemberChanged", member: member.Id);
+        await LockWorkspaceCreator(owner, ct);
+        var workspaceId = Guid.NewGuid();
+        AddWorkspace(workspaceId, owner, name.Trim(), "MemberChanged");
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return space.Id;
+        return workspaceId;
+    }
+    public async Task<Guid> CreateWorkspaceAsync(Guid user, CreateWorkspace request, CancellationToken ct)
+    {
+        if (!Enabled) throw new IntakeException(503, "Database is not configured.");
+        if (!await IsUserActiveAsync(user, ct)) throw new IntakeException(401, "Account unavailable.");
+        var name = request.Name?.Trim();
+        if (string.IsNullOrEmpty(name) || name.Length > 200)
+            throw new IntakeException(422, "Enter a workspace name of up to 200 characters.");
+        if (request.RequestId == Guid.Empty)
+            throw new IntakeException(422, "A workspace creation request ID is required.");
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LockWorkspaceCreator(user, ct);
+        // The request ID becomes the workspace ID, so a retry needs no separate record.
+        var lockKey = $"workspace-create:{request.RequestId:D}";
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))", ct);
+        var existing = await db.Workspaces.AsNoTracking().SingleOrDefaultAsync(x => x.Id == request.RequestId, ct);
+        if (existing is not null)
+        {
+            if (existing.CreatedByUserId != user || existing.Name != name)
+                throw new IntakeException(409, "The workspace creation request is already in use.");
+            return existing.Id;
+        }
+
+        var count = await db.Workspaces.CountAsync(x => x.CreatedByUserId == user, ct);
+        if (count >= WorkspaceCreationLimit)
+            throw new IntakeException(409, $"You can create up to {WorkspaceCreationLimit} workspaces.", "WorkspaceCreationLimitReached");
+
+        AddWorkspace(request.RequestId, user, name, "WorkspaceCreated");
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return request.RequestId;
+    }
+    private Task<int> LockWorkspaceCreator(Guid user, CancellationToken ct)
+    {
+        // A user's creations share a lock, including requests with different IDs.
+        var key = $"workspace-creator:{user:D}";
+        return db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
+    }
+    private void AddWorkspace(Guid id, Guid owner, string name, string action)
+    {
+        var space = new Workspace { Id = id, Name = name, CreatedByUserId = owner };
+        var member = new WorkspaceMember { WorkspaceId = id, UserId = owner, Role = MemberRole.Owner };
+        db.Workspaces.Add(space);
+        db.Members.Add(member);
+        Event(owner, id, action, member: member.Id);
     }
     public async Task<object> ReadAsync(Guid user, Guid? workspace, Guid? meeting, Guid? revision, string resource, int page, CancellationToken ct)
     {

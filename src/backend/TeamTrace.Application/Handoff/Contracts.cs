@@ -15,7 +15,7 @@ public sealed record RequestHandoff(Guid ConnectionId, int ExpectedOutcomeVersio
 public sealed record RetryHandoff(int ExpectedVersion, string Reason);
 public sealed record ReconcileHandoff(int ExpectedVersion, string? CandidateKey);
 public sealed record HandoffPayload(string Title, string Body, DateOnly? DueDate, string? AssigneeId, string ProjectId, string IssueTypeId, Guid RevisionId, Guid OwnerMemberId);
-public sealed record HandoffPreview(HandoffPayload Snapshot, string PayloadHash, string BaseUrl);
+public sealed record HandoffPreview(HandoffPayload Snapshot, string PayloadHash, string BaseUrl, bool UsesJiraDefaultAssignee = false);
 public sealed record HandoffView(Guid Id, Guid ConnectionId, Guid OutcomeRevisionId, string Status, int Version, int AttemptCount,
     HandoffPayload Snapshot, string BaseUrl, DateTimeOffset RequestedAt, DateTimeOffset? CheckedAt, DateTimeOffset? CompletedAt,
     string? ErrorCode, string? ExternalId, string? ExternalUrl);
@@ -39,7 +39,7 @@ public interface IHandoffStore
     Task<ConnectionView> UpdateConnectionAsync(Guid user, Guid workspace, Guid id, UpdateConnection request, CancellationToken ct);
     Task<HandoffView> RequestAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, RequestHandoff request, CancellationToken ct);
     Task<HandoffPreview> PreviewAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, RequestHandoff request, CancellationToken ct);
-    Task<HandoffPage<HandoffView>> ListAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, string? cursor, CancellationToken ct);
+    Task<HandoffPage<HandoffView>> ListAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, string? cursor, CancellationToken ct, Guid? connectionId = null);
     Task<HandoffView> GetAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, Guid id, CancellationToken ct);
     Task<HandoffView> RetryAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, Guid id, RetryHandoff request, CancellationToken ct);
     Task<HandoffClaim> ReconcileAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, Guid id, int expectedVersion, CancellationToken ct);

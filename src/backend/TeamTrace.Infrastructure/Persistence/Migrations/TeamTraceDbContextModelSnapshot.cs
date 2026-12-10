@@ -253,6 +253,14 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("issue_type_id");
 
+                    b.Property<Guid?>("JiraCloudId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("jira_cloud_id");
+
+                    b.Property<string>("JiraOAuthGrant")
+                        .HasColumnType("text")
+                        .HasColumnName("jira_oauth_grant");
+
                     b.Property<string>("ProjectId")
                         .IsRequired()
                         .HasColumnType("text")

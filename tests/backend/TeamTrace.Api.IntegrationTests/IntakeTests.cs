@@ -14,11 +14,11 @@ public sealed class IntakeTests
 {
     private static string Connection => Environment.GetEnvironmentVariable("TEAMTRACE_TEST_DATABASE") ?? throw new InvalidOperationException("Set TEAMTRACE_TEST_DATABASE to an isolated PostgreSQL test database.");
     private static OidcApiFactory Factory() => new(new Dictionary<string, string?> { ["ConnectionStrings:Database"] = Connection });
-    private static async Task<HttpClient> Login(OidcApiFactory factory)
+    private static async Task<HttpClient> Login(OidcApiFactory factory, string? subject = null)
     {
         var client = factory.CreateBrowser();
         using var login = await client.GetAsync("/api/auth/login/google");
-        using var callback = await client.GetAsync(factory.CreateCallback(login.Headers.Location!, "google"));
+        using var callback = await client.GetAsync(factory.CreateCallback(login.Headers.Location!, "google", subject: subject));
         Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode); return client;
     }
     private static async Task<Guid> Setup(OidcApiFactory factory, HttpClient client)
@@ -38,6 +38,68 @@ public sealed class IntakeTests
         using var form = new MultipartFormDataContent(); form.Add(new StringContent(version.ToString(System.Globalization.CultureInfo.InvariantCulture)), "expectedVersion"); form.Add(new StringContent(reason), "reason"); form.Add(new ByteArrayContent(Encoding.UTF8.GetBytes(text)), "file", "meeting.vtt"); return await client.PostAsync(path, form);
     }
     private const string Vtt = "WEBVTT\n\n00:00.000 --> 00:01.500\n<v Khang>Xin chào &amp; cảm ơn.\n";
+    [Fact]
+    public async Task NewUserCanCreateTwoWorkspacesWithOwnerAccessAndSafeRetries()
+    {
+        using var factory = Factory();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TeamTraceDbContext>();
+        await db.Database.MigrateAsync();
+        using var client = await Login(factory, Guid.NewGuid().ToString("N"));
+        using var other = await Login(factory, Guid.NewGuid().ToString("N"));
+        using var anonymous = factory.CreateBrowser();
+        const string path = "/api/workspaces";
+        var first = new CreateWorkspace("  First workspace  ", Guid.NewGuid());
+        var userId = await User(client);
+
+        using var denied = await anonymous.PostAsJsonAsync(path, first);
+        Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+        using var missingCsrf = await client.PostAsJsonAsync(path, first);
+        Assert.Equal(HttpStatusCode.BadRequest, missingCsrf.StatusCode);
+        Assert.Empty((await client.GetFromJsonAsync<Workspace[]>(path))!);
+
+        await Token(client);
+        using var invalid = await client.PostAsJsonAsync(path, first with { Name = "   " });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, invalid.StatusCode);
+        using var created = await client.PostAsJsonAsync(path, first);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal($"{path}/{first.RequestId}", created.Headers.Location?.OriginalString);
+
+        await Token(other);
+        using var anotherOwnerReplay = await other.PostAsJsonAsync(path, first);
+        Assert.Equal(HttpStatusCode.Conflict, anotherOwnerReplay.StatusCode);
+        using var privateWorkspace = await other.GetAsync($"{path}/{first.RequestId}");
+        Assert.Equal(HttpStatusCode.NotFound, privateWorkspace.StatusCode);
+
+        var shared = new CreateWorkspace("Shared workspace", Guid.NewGuid());
+        using var sharedCreate = await other.PostAsJsonAsync(path, shared);
+        Assert.Equal(HttpStatusCode.Created, sharedCreate.StatusCode);
+        using var grantAccess = await other.PostAsJsonAsync($"{path}/{shared.RequestId}/members",
+            new ChangeMember(userId, MemberRole.Member, MemberStatus.Active, null));
+        grantAccess.EnsureSuccessStatusCode();
+
+        var competing = await Task.WhenAll(
+            client.PostAsJsonAsync(path, new CreateWorkspace("Second workspace", Guid.NewGuid())),
+            client.PostAsJsonAsync(path, new CreateWorkspace("Third workspace", Guid.NewGuid())));
+        using var left = competing[0];
+        using var right = competing[1];
+        Assert.Single(competing, response => response.StatusCode == HttpStatusCode.Created);
+        var limited = Assert.Single(competing, response => response.StatusCode == HttpStatusCode.Conflict);
+        var problem = await limited.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("WorkspaceCreationLimitReached", problem.GetProperty("code").GetString());
+
+        using var replay = await client.PostAsJsonAsync(path, first);
+        Assert.Equal(HttpStatusCode.Created, replay.StatusCode);
+        Assert.Equal(created.Headers.Location, replay.Headers.Location);
+        var visible = (await client.GetFromJsonAsync<Workspace[]>(path))!;
+        Assert.Equal(3, visible.Length);
+        Assert.Equal("First workspace", Assert.Single(visible, x => x.Id == first.RequestId).Name);
+        var owned = await db.Members.AsNoTracking().Where(x => x.UserId == userId && x.Role == MemberRole.Owner).ToListAsync();
+        Assert.Equal(2, owned.Count);
+        Assert.All(owned, membership => Assert.Equal(MemberStatus.Active, membership.Status));
+        Assert.Equal(2, await db.Activities.CountAsync(x => x.ActorUserId == userId && x.Action == "WorkspaceCreated"));
+    }
+
     [Fact]
     public async Task OidcIntakePersistsRevisionsAndEnforcesCsrfConflictAndArchive()
     {

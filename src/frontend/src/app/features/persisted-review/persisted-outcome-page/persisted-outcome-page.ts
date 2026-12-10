@@ -1,9 +1,10 @@
 import { Button } from '../../../shared/ui/button';
 import { Icon } from '../../../shared/icon/icon';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
+import { Dialog } from '../../../shared/ui/dialog/dialog';
 import { StatusTag } from '../../../shared/ui/status-tag/status-tag';
 import { formatTimestamp } from '../../../shared/format-timestamp';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -11,6 +12,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -54,7 +56,9 @@ import { HandoffPanel } from '../handoff-panel/handoff-panel';
   imports: [
     Button,
     DatePipe,
+    Dialog,
     FormsModule,
+    NgTemplateOutlet,
     RouterLink,
     DraftEditor,
     HandoffPanel,
@@ -77,6 +81,19 @@ export class PersistedOutcomePage {
   private targetRequest?: Subscription;
   readonly outcome = signal<Outcome | null>(null);
   readonly snapshot = signal<Snapshot | null>(null);
+  protected readonly evidencePreviewCount = 3;
+  protected readonly evidencePreviewLength = 160;
+  protected readonly evidenceExpanded = linkedSignal({
+    source: () => this.snapshot()?.id,
+    computation: () => false,
+  });
+  protected readonly hasMoreEvidence = computed(() => {
+    const items = this.snapshot()?.evidence ?? [];
+    return (
+      items.length > this.evidencePreviewCount ||
+      items.some((item) => item.content.length > this.evidencePreviewLength)
+    );
+  });
   readonly historical = signal(false);
   readonly draft = signal<DraftContent>(emptyDraft());
   readonly dirty = signal(false);
@@ -85,6 +102,8 @@ export class PersistedOutcomePage {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+  readonly editError = signal('');
+  readonly editNotice = signal('');
   readonly conflict = signal(false);
   readonly comparison = signal<Outcome | null>(null);
   readonly needsReload = signal(false);
@@ -101,9 +120,8 @@ export class PersistedOutcomePage {
   readonly revisionCursor = signal<string | null>(null);
   readonly events = signal<Activity[]>([]);
   readonly eventCursor = signal<string | null>(null);
-  readonly previewElement = viewChild<ElementRef<HTMLElement>>('confirmPreview');
-  readonly previewButton = viewChild<ElementRef<HTMLButtonElement>>('confirmButton');
   readonly evidenceElement = viewChild<ElementRef<HTMLElement>>('evidenceTitle');
+  private readonly editFeedback = viewChild<ElementRef<HTMLElement>>('editFeedback');
   readonly canEdit = computed(
     () =>
       !this.loading() &&
@@ -112,6 +130,9 @@ export class PersistedOutcomePage {
       !this.needsReload() &&
       this.context.canWrite() &&
       !!this.outcome()?.permittedActions.correct,
+  );
+  readonly canDiscardEdit = computed(
+    () => !this.busy() && !this.loading() && !this.conflict() && !this.needsReload(),
   );
   readonly canConfirm = computed(
     () =>
@@ -184,12 +205,13 @@ export class PersistedOutcomePage {
         this.loadHistory(true);
       });
     effect(() => {
-      const el = this.previewElement();
+      const el = this.evidenceElement();
       if (el) queueMicrotask(() => el.nativeElement.focus());
     });
     effect(() => {
-      const el = this.evidenceElement();
-      if (el) queueMicrotask(() => el.nativeElement.focus());
+      const feedback = this.editFeedback();
+      if (feedback && (this.editError() || this.editNotice()))
+        queueMicrotask(() => feedback.nativeElement.focus());
     });
     this.destroy.onDestroy(() => {
       this.reset.next();
@@ -215,6 +237,8 @@ export class PersistedOutcomePage {
     this.busy.set(false);
     this.error.set('');
     this.notice.set('');
+    this.editError.set('');
+    this.editNotice.set('');
     this.conflict.set(false);
     this.comparison.set(null);
     this.preview.set(false);
@@ -230,6 +254,7 @@ export class PersistedOutcomePage {
     this.rejectionReason = '';
   }
   edit() {
+    if (!this.canEdit() || this.busy() || this.editing()) return;
     this.editing.set(true);
     this.preview.set(false);
     this.clearTargets();
@@ -240,10 +265,12 @@ export class PersistedOutcomePage {
   }
   discard() {
     const o = this.outcome();
-    if (o) {
+    if (o && this.editing() && this.canDiscardEdit()) {
       this.draft.set(editSnapshot(o.latestRevision));
       this.dirty.set(false);
       this.editing.set(false);
+      this.editError.set('');
+      this.editNotice.set('');
       this.reason = '';
     }
   }
@@ -253,29 +280,34 @@ export class PersistedOutcomePage {
     if (
       !o ||
       !s ||
+      !this.editing() ||
       this.busy() ||
       !this.canEdit() ||
       !this.valid(this.draft()) ||
       !this.reason.trim()
     )
       return;
-    this.mutate(`${s.path}/outcomes/${part(o.id)}/revisions`, {
-      expectedVersion: o.version,
-      expectedRevisionId: o.latestRevision.id,
-      content: this.draft(),
-      reason: this.reason,
-    });
+    this.mutate(
+      `${s.path}/outcomes/${part(o.id)}/revisions`,
+      {
+        expectedVersion: o.version,
+        expectedRevisionId: o.latestRevision.id,
+        content: this.draft(),
+        reason: this.reason,
+      },
+      this.editError,
+    );
   }
   openPreview() {
-    if (!this.canConfirm() || this.preview()) return;
+    if (!this.canConfirm() || this.editing() || this.preview()) return;
     this.clearTargets();
     this.preview.set(true);
     if (this.outcome()?.kind === 'Decision') this.loadTargets();
   }
   cancelPreview() {
+    if (this.busy()) return;
     this.preview.set(false);
     this.clearTargets();
-    this.previewButton()?.nativeElement.focus();
   }
   private clearTargets() {
     this.targetRequest?.unsubscribe();
@@ -331,15 +363,15 @@ export class PersistedOutcomePage {
       reason: this.rejectionReason,
     });
   }
-  private mutate(path: string, body: unknown) {
+  private mutate(path: string, body: unknown, error = this.error) {
     this.busy.set(true);
-    this.error.set('');
+    error.set('');
     this.guarded(this.context.api.post<ReviewResult>(path, body)).subscribe({
       next: () => {
         this.busy.set(false);
         this.preview.set(false);
         this.clearTargets();
-        this.notice.set('Change saved. Reloading the committed record…');
+        if (!this.editing()) this.notice.set('Change saved. Reloading the committed record…');
         this.needsReload.set(true);
         this.reloadCurrent();
       },
@@ -347,7 +379,7 @@ export class PersistedOutcomePage {
         this.busy.set(false);
         this.preview.set(false);
         if (e instanceof HttpErrorResponse && e.status === 409) this.conflict.set(true);
-        this.error.set(this.context.fail(e));
+        error.set(this.context.fail(e));
       },
     });
   }
@@ -367,6 +399,8 @@ export class PersistedOutcomePage {
         this.loading.set(false);
         this.conflict.set(false);
         this.error.set('');
+        this.editError.set('');
+        this.editNotice.set('');
         this.clearTargets();
         this.notice.set('Record refreshed from the server.');
         this.reason = '';
@@ -376,7 +410,7 @@ export class PersistedOutcomePage {
       },
       error: (e) => {
         this.loading.set(false);
-        this.error.set(this.context.fail(e));
+        (this.editing() ? this.editError : this.error).set(this.context.fail(e));
       },
     });
   }
@@ -393,7 +427,7 @@ export class PersistedOutcomePage {
       },
       error: (e) => {
         this.busy.set(false);
-        this.error.set(this.context.fail(e));
+        (this.editing() ? this.editError : this.error).set(this.context.fail(e));
       },
     });
   }
@@ -405,10 +439,11 @@ export class PersistedOutcomePage {
     this.comparison.set(null);
     this.conflict.set(false);
     this.error.set('');
+    this.editError.set('');
     this.editing.set(true);
     this.preview.set(false);
     this.dirty.set(true);
-    this.notice.set(
+    this.editNotice.set(
       `Your text is retained. Review it against revision ${row.latestRevision.revisionNo}, then save deliberately.`,
     );
   }

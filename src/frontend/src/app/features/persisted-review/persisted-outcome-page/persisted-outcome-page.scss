@@ -184,16 +184,62 @@ button.evidence-jump[aria-pressed='true'] {
   display: block;
   margin: 3px 0 0;
 }
-.draft-form {
-  margin-top: 16px;
+.draft-fields {
+  max-height: min(55dvh, 34rem);
+  padding-inline: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.draft-actions {
+  padding-top: 12px;
   border-top: 1px solid var(--line);
 }
 .review-controls > details {
   margin-top: 8px;
 }
+.confirmation-summary {
+  padding: 16px;
+  margin-bottom: 16px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.confirmation-summary h3,
+.confirmation-summary p {
+  margin: 0 0 8px;
+}
+.confirmation-summary dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 12px 0 0;
+}
+.confirmation-summary dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.confirmation-summary dd {
+  margin: 2px 0 0;
+  font-weight: 650;
+}
+.confirmation-actions,
+.draft-actions {
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+@media (max-width: 480px) {
+  .draft-fields {
+    max-height: 48dvh;
+  }
+  :is(.confirmation-actions, .draft-actions) > button {
+    flex: 1 0 100%;
+  }
+}
 @media (min-width: 1150px) {
   .outcome-layout {
     grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
     grid-template-areas:
       'content evidence'
       'review evidence';

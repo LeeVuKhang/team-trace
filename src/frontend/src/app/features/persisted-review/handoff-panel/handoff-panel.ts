@@ -1,4 +1,5 @@
 import { Button } from '../../../shared/ui/button';
+import { Dialog } from '../../../shared/ui/dialog/dialog';
 import {
   Component,
   DestroyRef,
@@ -17,6 +18,8 @@ import {
   Subject,
   finalize,
   forkJoin,
+  map,
+  of,
   takeUntil,
   timer,
   switchMap,
@@ -26,7 +29,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReviewContext } from '../review-context';
 import { part } from '../review-api';
-import { Outcome, Page } from '../review-models';
+import { Outcome, Page, uniqueRecords } from '../review-models';
 import {
   JiraConnection,
   jiraProvider,
@@ -60,6 +63,7 @@ export interface HandoffRecord {
 interface Preview {
   snapshot: HandoffSnapshot;
   payloadHash: string;
+  usesJiraDefaultAssignee?: boolean;
   baseUrl: string;
 }
 interface HandoffRequest {
@@ -94,9 +98,9 @@ export function verifiedJiraLink(record: HandoffRecord): string | null {
 }
 @Component({
   selector: 'app-handoff-panel',
-  imports: [Button, FormsModule, RouterLink],
+  imports: [Button, Dialog, FormsModule, RouterLink],
   templateUrl: './handoff-panel.html',
-  styleUrls: ['../review-ui.scss'],
+  styleUrls: ['../review-ui.scss', './handoff-panel.scss'],
 })
 export class HandoffPanel {
   readonly row = input.required<Outcome>();
@@ -104,6 +108,7 @@ export class HandoffPanel {
   readonly context = inject(ReviewContext);
   private readonly destroy = inject(DestroyRef);
   private readonly reset = new Subject<void>();
+  private readonly previewDismissed = new Subject<void>();
   private poll?: Subscription;
   readonly connections = signal<JiraConnection[]>([]);
   readonly connectionsLoaded = signal(false);
@@ -114,9 +119,12 @@ export class HandoffPanel {
   readonly records = signal<HandoffRecord[]>([]);
   readonly cursor = signal<string | null>(null);
   readonly preview = signal<Preview | null>(null);
+  readonly previewOpen = signal(false);
+  readonly previewError = signal('');
   readonly busy = signal(false);
   readonly error = signal('');
   readonly pending = signal<HandoffRequest | null>(null);
+  readonly sending = computed(() => this.busy() && !!this.pending());
   reason = '';
   candidateKey = '';
   readonly isOwner = computed(() => this.context.access()?.role === 'Owner');
@@ -140,6 +148,19 @@ export class HandoffPanel {
       this.row().latestRevision.owner?.status === 'Active' &&
       !!this.row().latestRevision.owner?.userActive,
   );
+  readonly delivered = computed(() => {
+    const connection = this.project();
+    const revision = this.row().latestRevision.id;
+    return this.records().find(
+      (record) =>
+        record.status === 'Succeeded' &&
+        record.connectionId === connection?.id &&
+        record.outcomeRevisionId === revision,
+    );
+  });
+  readonly canPreview = computed(
+    () => this.canSend() && this.connectionsLoaded() && !!this.project() && !this.delivered(),
+  );
   constructor() {
     effect(() => {
       this.row();
@@ -149,8 +170,7 @@ export class HandoffPanel {
         this.records.set([]);
         this.connections.set([]);
         this.connectionsLoaded.set(false);
-        this.preview.set(null);
-        this.pending.set(null);
+        this.closePreview();
         this.error.set('');
         this.busy.set(false);
         if (this.context.scope()) this.refresh();
@@ -159,6 +179,7 @@ export class HandoffPanel {
     this.destroy.onDestroy(() => {
       this.reset.next();
       this.reset.complete();
+      this.previewDismissed.complete();
     });
   }
   private path() {
@@ -180,7 +201,14 @@ export class HandoffPanel {
       forkJoin({
         connections: readJiraConnections(this.context.api, this.workspace()),
         records: this.context.api.get<Page<HandoffRecord>>(this.path()),
-      }),
+      }).pipe(
+        switchMap(({ connections, records }) =>
+          this.withProjectDelivery(
+            records,
+            connections.items.length === 1 ? connections.items[0].id : undefined,
+          ).pipe(map((page) => ({ connections, records: page }))),
+        ),
+      ),
     ).subscribe({
       next: (data) => {
         this.connections.set(data.connections.items);
@@ -191,20 +219,32 @@ export class HandoffPanel {
       error: (e) => this.error.set(this.context.fail(e)),
     });
   }
+  private withProjectDelivery(page: Page<HandoffRecord>, connectionId?: string) {
+    if (
+      !page.nextCursor ||
+      !connectionId ||
+      page.items.some((record) => record.connectionId === connectionId)
+    )
+      return of(page);
+    return this.context.api
+      .get<Page<HandoffRecord>>(this.path(), { connectionId })
+      .pipe(map((matched) => ({ ...page, items: [...page.items, ...matched.items] })));
+  }
   more() {
     this.guarded(
       this.context.api.get<Page<HandoffRecord>>(this.path(), { cursor: this.cursor() }),
     ).subscribe({
       next: (page) => {
-        this.records.update((old) => [...old, ...page.items]);
+        this.records.update((old) => uniqueRecords([...old, ...page.items]));
         this.cursor.set(page.nextCursor);
       },
       error: (e) => this.error.set(this.context.fail(e)),
     });
   }
-  makePreview() {
+  makePreview(trigger?: HTMLElement) {
     const connection = this.project();
-    if (!this.canSend() || this.busy() || !connection) return;
+    if (!this.canPreview() || this.busy() || this.previewOpen() || !connection) return;
+    trigger?.focus({ preventScroll: true });
     const row = this.row();
     const request: HandoffRequest = {
       connectionId: connection.id,
@@ -213,24 +253,41 @@ export class HandoffPanel {
       idempotencyKey: crypto.randomUUID(),
     };
     this.busy.set(true);
-    this.error.set('');
+    this.previewOpen.set(true);
     this.guarded(this.context.api.post<Preview>(`${this.path()}/preview`, request))
-      .pipe(finalize(() => this.busy.set(false)))
+      .pipe(
+        takeUntil(this.previewDismissed),
+        finalize(() => this.busy.set(false)),
+      )
       .subscribe({
         next: (preview) => {
           this.preview.set(preview);
           this.pending.set({ ...request, expectedPayloadHash: preview.payloadHash });
         },
-        error: (e) => this.error.set(this.context.fail(e)),
+        error: (e) => this.previewError.set(this.context.fail(e)),
       });
   }
   cancelPreview() {
+    if (!this.sending()) this.closePreview();
+  }
+
+  private closePreview() {
+    this.previewDismissed.next();
+    this.previewOpen.set(false);
     this.preview.set(null);
     this.pending.set(null);
+    this.previewError.set('');
   }
   send() {
     const request = this.pending();
-    if (request && this.canSend() && !this.busy())
+    if (
+      this.previewOpen() &&
+      request &&
+      this.canPreview() &&
+      request.connectionId === this.project()?.id &&
+      request.outcomeRevisionId === this.row().latestRevision.id &&
+      !this.busy()
+    )
       this.mutate(this.context.api.post<HandoffRecord>(this.path(), request), true);
   }
   retry(record: HandoffRecord) {
@@ -251,22 +308,27 @@ export class HandoffPanel {
         }),
       );
   }
-  private mutate(request: Observable<unknown>, clearPreview = false) {
+  private mutate(request: Observable<unknown>, fromPreview = false) {
     if (this.busy()) return;
     this.busy.set(true);
-    this.error.set('');
+    const error = fromPreview ? this.previewError : this.error;
+    error.set('');
     this.poll?.unsubscribe();
     this.guarded(request)
       .pipe(finalize(() => this.busy.set(false)))
       .subscribe({
         next: () => {
-          if (clearPreview) this.cancelPreview();
+          if (fromPreview) this.closePreview();
           this.changed.emit();
           this.refresh();
           this.poll = this.guarded(
             timer(1000, 1500).pipe(
               take(20),
-              switchMap(() => this.context.api.get<Page<HandoffRecord>>(this.path())),
+              switchMap(() =>
+                this.context.api
+                  .get<Page<HandoffRecord>>(this.path())
+                  .pipe(switchMap((page) => this.withProjectDelivery(page, this.project()?.id))),
+              ),
             ),
           ).subscribe({
             next: (page) => {
@@ -277,7 +339,7 @@ export class HandoffPanel {
           });
         },
         error: (e) => {
-          this.error.set(this.context.fail(e));
+          error.set(this.context.fail(e));
           this.refresh();
         },
       });

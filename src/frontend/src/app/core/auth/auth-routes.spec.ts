@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { DIRECTORY_KEY, WorkspaceDirectory } from '../state/workspace-directory';
 import { API_ORIGIN, AUTH_NAVIGATE, AuthService } from './auth';
+import { sessionExpiryInterceptor } from './session-expiry-interceptor';
 
 const identity = {
   provider: 'google',
@@ -48,7 +49,7 @@ describe('real authentication and demo routes', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([sessionExpiryInterceptor])),
         provideHttpClientTesting(),
         { provide: API_ORIGIN, useValue: '' },
         { provide: AUTH_NAVIGATE, useValue: navigate },
@@ -216,15 +217,44 @@ describe('real authentication and demo routes', () => {
     expect(TestBed.inject(AuthService).identity()).toBeNull();
   });
 
-  it('rechecks on focus and redirects after expiry', async () => {
+  it('opens the expiry page on focus and preserves the account section on sign-in', async () => {
     await openAccount('/account/security');
     window.dispatchEvent(new Event('focus'));
     http.expectOne('/api/auth/me').flush(null, { status: 401, statusText: 'Unauthorized' });
+    const router = TestBed.inject(Router);
+    await vi.waitFor(() =>
+      expect(router.url).toBe('/session-ended?returnUrl=%2Faccount%2Fsecurity'),
+    );
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.querySelector('h1')?.textContent).toBe(
+      'Your session has ended',
+    );
+    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('main a')!.click();
     const load = await vi.waitFor(() => http.expectOne('/api/auth/providers'));
     load.flush([]);
     await harness.fixture.whenStable();
-    expect(TestBed.inject(Router).url).toContain('notice=expired');
+    expect(router.url).toBe('/login?notice=expired&returnUrl=%2Faccount%2Fsecurity');
     expect(TestBed.inject(AuthService).identity()).toBeNull();
+  });
+
+  it('handles expired workspace requests and ignores forbidden requests', async () => {
+    await openAccount('/app/workspaces');
+    const client = TestBed.inject(HttpClient);
+    const apiUrl = '/api/workspaces/example';
+    const request = () => client.get(apiUrl, { withCredentials: true }).subscribe({ error() {} });
+    request();
+    http.expectOne(apiUrl).flush(null, { status: 403, statusText: 'Forbidden' });
+    http.expectNone('/api/auth/me');
+    expect(TestBed.inject(Router).url).toBe('/app/workspaces');
+
+    request();
+    request();
+    for (const result of http.match(apiUrl))
+      result.flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/api/auth/me').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await vi.waitFor(() =>
+      expect(TestBed.inject(Router).url).toBe('/session-ended?returnUrl=%2Fapp%2Fworkspaces'),
+    );
   });
 
   it('keeps the account page retryable when a focus check cannot reach the API', async () => {

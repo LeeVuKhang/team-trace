@@ -83,6 +83,9 @@ export class MeetingReviewPage {
   readonly manualCursor = signal<string | null>(null);
   readonly events = signal<Activity[]>([]);
   readonly eventCursor = signal<string | null>(null);
+  protected readonly listPreviewSize = 3;
+  protected readonly resultsExpanded = signal(false);
+  protected readonly historyExpanded = signal(false);
   readonly error = signal('');
   readonly writing = signal(false);
   readonly loading = signal(false);
@@ -218,6 +221,8 @@ export class MeetingReviewPage {
     this.outcomes.set([]);
     this.manualOutcomes.set([]);
     this.events.set([]);
+    this.resultsExpanded.set(false);
+    this.historyExpanded.set(false);
     this.error.set('');
     this.requests.clear();
     this.pending.set(null);

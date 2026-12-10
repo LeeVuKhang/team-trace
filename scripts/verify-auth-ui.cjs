@@ -109,8 +109,9 @@ async function main() {
       name: "Synthetic reviewer",
       email: null,
     };
+    let workspaceStatus = 200;
     await page.route("**/api/workspaces?page=0", (route) =>
-      route.fulfill({ json: [] }),
+      route.fulfill({ status: workspaceStatus, json: workspaceStatus === 200 ? [] : { status: workspaceStatus } }),
     );
     await page.route("**/api/auth/**", async (route) => {
       const url = new URL(route.request().url());
@@ -194,7 +195,8 @@ async function main() {
     );
     await page.keyboard.press("Enter");
     await page.waitForURL("**/app/workspaces?account=profile");
-    await page.getByText("Synthetic reviewer", { exact: true }).waitFor();
+    const sessionDetails = page.getByRole("region", { name: "Session details" });
+    await sessionDetails.getByText("Synthetic reviewer", { exact: true }).waitFor();
     assert.equal(
       lastLogin,
       "/api/auth/login/google?returnUrl=%2Faccount%2Fprofile",
@@ -205,7 +207,7 @@ async function main() {
     );
 
     await page.reload();
-    await page.getByText("Synthetic reviewer", { exact: true }).waitFor();
+    await sessionDetails.getByText("Synthetic reviewer", { exact: true }).waitFor();
     for (const width of [320, 768, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
       assert.ok(
@@ -253,12 +255,32 @@ async function main() {
     await page.getByText("Active in this browser", { exact: true }).waitFor();
     signedIn = false;
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.waitForURL("**/session-ended?returnUrl=%2Faccount%2Fsecurity");
+    await page.getByRole("heading", { name: "Your session has ended", exact: true }).waitFor();
+    await page.getByRole("link", { name: "Back to sign in", exact: true }).click();
     await page.waitForURL(
       "**/login?notice=expired&returnUrl=%2Faccount%2Fsecurity",
     );
     report.checks.push(
-      "Focus check network failure, retry and expired session",
+      "Focus check network failure, retry and expired session with sign-in link",
     );
+
+    signedIn = true;
+    workspaceStatus = 401;
+    await page.route("**/api/workspaces?page=0", async (route) => {
+      signedIn = false;
+      await route.fallback();
+    }, { times: 1 });
+    await page.goto(origin + "/app/workspaces");
+    await page.waitForURL("**/session-ended?returnUrl=%2Fapp%2Fworkspaces");
+    await page.setViewportSize({ width: 320, height: 700 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: path.join(output, "session-ended-320.png") });
+    await page.waitForURL("**/login?notice=expired&returnUrl=%2Fapp%2Fworkspaces");
+    await page.getByText("Your session has ended. Sign in again to continue.", { exact: true }).waitFor();
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    workspaceStatus = 200;
+    report.checks.push("Workspace HTTP 401, responsive expiry page and automatic sign-in redirect");
 
     failProviders = true;
     await page.goto(origin + "/login");

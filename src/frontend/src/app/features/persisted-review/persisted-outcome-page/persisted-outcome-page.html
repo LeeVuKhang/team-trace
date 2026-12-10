@@ -1,5 +1,5 @@
 @if (context.scope(); as scope) {
-  @if (loading()) {
+  @if (loading() && !editing()) {
     <p role="status">Loading outcome…</p>
   }
   @if (error()) {
@@ -34,8 +34,11 @@
           <span>Revision {{ snap.revisionNo }}</span>
           <span>{{ row.origin === 'Ai' ? 'AI-generated' : 'Manually proposed' }}</span>
         </span>
-        <a ttButton="quiet" [routerLink]="['/app/workspaces', scope.workspaceId, 'review']"
-          ><app-icon name="back" /> Review inbox</a
+        <a
+          ttButton="quiet"
+          [routerLink]="row.analysisRunId ? [scope.base, 'runs', row.analysisRunId] : [scope.base]"
+          ><app-icon name="back" />
+          {{ row.analysisRunId ? 'Analysis results' : 'Meeting review' }}</a
         >
       </app-page-header>
 
@@ -183,52 +186,82 @@
             <h2 id="outcome-evidence-heading">Transcript evidence</h2>
             <span class="evidence-count">{{ snap.evidence.length }}</span>
           </header>
-          <ul class="evidence-list">
-            @for (item of snap.evidence; track item.segmentId + item.purpose) {
-              <li>
-                <button
-                  type="button"
-                  class="evidence-jump"
-                  (click)="openEvidence(item.segmentId)"
-                  [attr.aria-pressed]="evidence()?.id === item.segmentId"
-                  [attr.aria-label]="
-                    item.purpose +
-                    ' · segment ' +
-                    item.sequenceNo +
-                    ' · ' +
-                    (item.speakerLabel || 'Unknown speaker')
-                  "
-                >
-                  <span>{{ timestamp(item.startMs) }}</span>
-                  <strong>{{ item.speakerLabel || 'Unknown speaker' }}</strong>
-                  <app-icon name="arrow" />
-                </button>
-                <blockquote>{{ item.content }}</blockquote>
-                @if (item.purpose !== 'Content') {
-                  <span class="evidence-purpose">{{
-                    item.purpose === 'Owner' ? 'Assignment' : 'Due date'
-                  }}</span>
-                }
-              </li>
-            } @empty {
-              <li class="muted">No transcript excerpts attached.</li>
+          <div
+            class="review-scroll-window"
+            id="outcome-evidence-list"
+            role="region"
+            aria-label="Evidence excerpts"
+            tabindex="0"
+          >
+            <ul class="evidence-list">
+              @for (
+                item of evidenceExpanded()
+                  ? snap.evidence
+                  : snap.evidence.slice(0, evidencePreviewCount);
+                track item.segmentId + item.purpose
+              ) {
+                <li>
+                  <button
+                    type="button"
+                    class="evidence-jump"
+                    (click)="openEvidence(item.segmentId)"
+                    [attr.aria-pressed]="evidence()?.id === item.segmentId"
+                    [attr.aria-label]="
+                      item.purpose +
+                      ' · segment ' +
+                      item.sequenceNo +
+                      ' · ' +
+                      (item.speakerLabel || 'Unknown speaker')
+                    "
+                  >
+                    <span>{{ timestamp(item.startMs) }}</span>
+                    <strong>{{ item.speakerLabel || 'Unknown speaker' }}</strong>
+                    <app-icon name="arrow" />
+                  </button>
+                  <blockquote>
+                    {{
+                      !evidenceExpanded() && item.content.length > evidencePreviewLength
+                        ? item.content.slice(0, evidencePreviewLength).trimEnd() + '…'
+                        : item.content
+                    }}
+                  </blockquote>
+                  @if (item.purpose !== 'Content') {
+                    <span class="evidence-purpose">{{
+                      item.purpose === 'Owner' ? 'Assignment' : 'Due date'
+                    }}</span>
+                  }
+                </li>
+              } @empty {
+                <li class="muted">No transcript excerpts attached.</li>
+              }
+            </ul>
+            @if (evidenceLoading()) {
+              <p role="status" class="muted">Loading exact source segment…</p>
             }
-          </ul>
-          @if (evidenceLoading()) {
-            <p role="status" class="muted">Loading exact source segment…</p>
-          }
-          @if (evidence(); as cue) {
-            <section class="exact-evidence" aria-labelledby="exact-evidence-title">
-              <h3 id="exact-evidence-title" #evidenceTitle tabindex="-1">
-                Exact evidence · segment {{ cue.sequenceNo }}
-              </h3>
-              <p class="muted">
-                {{ cue.speakerLabel || 'Unknown speaker' }} · {{ timestamp(cue.startMs) }}–{{
-                  timestamp(cue.endMs)
-                }}
-              </p>
-              <p class="text">{{ cue.content }}</p>
-            </section>
+            @if (evidence(); as cue) {
+              <section class="exact-evidence" aria-labelledby="exact-evidence-title">
+                <h3 id="exact-evidence-title" #evidenceTitle tabindex="-1">
+                  Exact evidence · segment {{ cue.sequenceNo }}
+                </h3>
+                <p class="muted">
+                  {{ cue.speakerLabel || 'Unknown speaker' }} · {{ timestamp(cue.startMs) }}–{{
+                    timestamp(cue.endMs)
+                  }}
+                </p>
+                <p class="text">{{ cue.content }}</p>
+              </section>
+            }
+          </div>
+          @if (hasMoreEvidence()) {
+            <button
+              ttButton="quiet"
+              type="button"
+              aria-controls="outcome-evidence-list"
+              [attr.aria-expanded]="evidenceExpanded()"
+              (click)="evidenceExpanded.set(!evidenceExpanded())"
+            >
+              {{ evidenceExpanded() ? 'Show less' : 'Show more' }}
+            </button>
           }
           <a
             class="source-link"
@@ -246,11 +279,19 @@
             <section class="detail-card review-controls" aria-labelledby="review-actions-title">
               <h2 id="review-actions-title">Review draft</h2>
               <div class="actions">
-                <button ttButton="secondary" (click)="edit()" [disabled]="busy() || !canEdit()">
-                  Edit draft</button
-                ><button
+                <button
+                  #editButton
+                  ttButton="secondary"
+                  type="button"
+                  aria-haspopup="dialog"
+                  (click)="edit()"
+                  [disabled]="!editing() && (busy() || !canEdit())"
+                >
+                  Edit draft
+                </button>
+                <button
                   ttButton
-                  #confirmButton
+                  aria-haspopup="dialog"
                   (click)="openPreview()"
                   [disabled]="busy() || !canConfirm()"
                 >
@@ -263,73 +304,112 @@
                   date is optional.
                 </p>
               }
-              @if (dirty()) {
-                <p class="notice">
-                  Unsaved edits are separate from the stored revision. Save or discard them before
-                  reviewing.
-                </p>
-              }
               @if (editing()) {
-                <form class="draft-form" (ngSubmit)="save()">
-                  <h3>Edit draft</h3>
-                  <app-draft-editor
-                    [sourceId]="row.transcriptRevisionId"
-                    [kind]="row.kind"
-                    [owner]="row.latestRevision.owner"
-                    [content]="draft()"
-                    (contentChange)="changed($event)"
-                    [disabled]="busy() || loading() || !context.canWrite()"
-                  />
-                  <label
-                    >Reason for correction
-                    <textarea
-                      name="correctionReason"
-                      [disabled]="busy() || loading()"
-                      [(ngModel)]="reason"
-                      maxlength="1000"
-                      required
-                    ></textarea>
-                  </label>
-                  <div class="actions">
-                    <button
-                      ttButton
-                      [disabled]="busy() || !canEdit() || !valid(draft()) || !reason.trim()"
-                    >
-                      Save new revision</button
-                    ><button
-                      ttButton="secondary"
-                      type="button"
-                      (click)="discard()"
-                      [disabled]="busy() || conflict()"
-                    >
-                      Discard unsaved edits
-                    </button>
-                  </div>
-                </form>
+                <app-dialog
+                  title="Edit draft"
+                  description="Saving creates a new draft revision."
+                  [closeDisabled]="!canDiscardEdit()"
+                  [returnFocusTo]="editButton"
+                  (closed)="discard()"
+                >
+                  <form (ngSubmit)="save()">
+                    <div class="draft-fields">
+                      @if (editError()) {
+                        <p #editFeedback class="error" role="alert" tabindex="-1">
+                          {{ editError() }}
+                        </p>
+                      } @else if (editNotice()) {
+                        <p #editFeedback class="notice" role="status" tabindex="-1">
+                          {{ editNotice() }}
+                        </p>
+                      }
+                      @if (conflict()) {
+                        <ng-container *ngTemplateOutlet="conflictDetails" />
+                      }
+                      @if (needsReload()) {
+                        @if (loading()) {
+                          <p role="status">Change saved. Reloading the committed record…</p>
+                        } @else {
+                          <button ttButton="secondary" type="button" (click)="reloadCurrent()">
+                            Reload committed record
+                          </button>
+                        }
+                      }
+                      <app-draft-editor
+                        [sourceId]="row.transcriptRevisionId"
+                        [kind]="row.kind"
+                        [owner]="row.latestRevision.owner"
+                        [content]="draft()"
+                        (contentChange)="changed($event)"
+                        [disabled]="busy() || loading() || needsReload() || !context.canWrite()"
+                      />
+                      <label
+                        >Reason for correction
+                        <textarea
+                          name="correctionReason"
+                          [disabled]="busy() || loading() || needsReload() || !context.canWrite()"
+                          [(ngModel)]="reason"
+                          maxlength="1000"
+                          required
+                        ></textarea>
+                      </label>
+                    </div>
+                    <footer class="actions draft-actions">
+                      <button
+                        ttButton="secondary"
+                        type="button"
+                        (click)="discard()"
+                        [disabled]="!canDiscardEdit()"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        ttButton
+                        type="submit"
+                        [disabled]="busy() || !canEdit() || !valid(draft()) || !reason.trim()"
+                      >
+                        {{ busy() && !conflict() ? 'Saving…' : 'Save draft' }}
+                      </button>
+                    </footer>
+                  </form>
+                </app-dialog>
               }
               @if (preview()) {
-                <section
-                  class="card"
-                  #confirmPreview
-                  tabindex="-1"
-                  aria-labelledby="confirm-heading"
+                <app-dialog
+                  [title]="'Confirm revision ' + row.latestRevision.revisionNo"
+                  description="Review the saved draft before confirming."
+                  (closed)="cancelPreview()"
                 >
-                  <h3 id="confirm-heading">Confirm revision {{ row.latestRevision.revisionNo }}</h3>
-                  <p class="text">{{ row.latestRevision.title }} — {{ row.latestRevision.body }}</p>
-                  @if (row.kind === 'Task') {
-                    <p>
-                      Owner:
-                      {{
-                        row.latestRevision.owner?.displayName ||
-                          (row.latestRevision.ownerMemberId ? 'Workspace member' : 'Not assigned')
-                      }}
-                      · Due: {{ row.latestRevision.dueDate || 'No due date' }}
-                    </p>
-                  }
-                  <p>Content evidence: {{ contentEvidenceCount() }} references</p>
+                  <div class="confirmation-summary">
+                    <h3>{{ row.latestRevision.title }}</h3>
+                    <p class="text">{{ row.latestRevision.body }}</p>
+                    <dl>
+                      @if (row.kind === 'Task') {
+                        <div>
+                          <dt>Assigned member</dt>
+                          <dd>
+                            {{
+                              row.latestRevision.owner?.displayName ||
+                                (row.latestRevision.ownerMemberId
+                                  ? 'Workspace member'
+                                  : 'Not assigned')
+                            }}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Due date</dt>
+                          <dd>{{ row.latestRevision.dueDate || 'No due date' }}</dd>
+                        </div>
+                      }
+                      <div>
+                        <dt>Content evidence</dt>
+                        <dd>{{ contentEvidenceCount() }}</dd>
+                      </div>
+                    </dl>
+                  </div>
                   @if (row.possibleDuplicateOutcomeIds.length) {
                     <p class="notice">
-                      Review possible duplicates above before confirming this separate proposal.
+                      Close this preview to review similar tasks before confirming.
                     </p>
                   }
                   @if (row.kind === 'Decision') {
@@ -389,18 +469,34 @@
                       </p>
                     }
                   }
-                  <button ttButton (click)="confirm()" [disabled]="busy() || !canConfirm()">
-                    {{
-                      target()
-                        ? 'Confirm replacement'
-                        : 'Confirm revision ' + row.latestRevision.revisionNo
-                    }}</button
-                  ><button ttButton="secondary" (click)="cancelPreview()" [disabled]="busy()">
-                    Cancel confirmation
-                  </button>
-                </section>
+                  <div class="actions confirmation-actions">
+                    <button
+                      ttButton="secondary"
+                      type="button"
+                      (click)="cancelPreview()"
+                      [disabled]="busy()"
+                      autofocus
+                    >
+                      Cancel confirmation
+                    </button>
+                    <button
+                      ttButton
+                      type="button"
+                      (click)="confirm()"
+                      [disabled]="busy() || !canConfirm()"
+                    >
+                      {{
+                        busy()
+                          ? 'Confirming…'
+                          : target()
+                            ? 'Confirm replacement'
+                            : 'Confirm revision ' + row.latestRevision.revisionNo
+                      }}
+                    </button>
+                  </div>
+                </app-dialog>
               }
-              @if (context.canReview() && row.permittedActions.reject && !preview() && !editing()) {
+              @if (context.canReview() && row.permittedActions.reject && !preview()) {
                 <details>
                   <summary>Reject draft</summary>
                   <form (ngSubmit)="reject()">
@@ -424,7 +520,10 @@
               }
             </section>
           }
-          @if (conflict()) {
+          @if (conflict() && !editing()) {
+            <ng-container *ngTemplateOutlet="conflictDetails" />
+          }
+          <ng-template #conflictDetails>
             <section class="notice">
               <h3>This record changed</h3>
               <p>
@@ -436,7 +535,12 @@
                   Selected replacement target: {{ selected.title }} · {{ selected.meetingTitle }}
                 </p>
               }
-              <button ttButton="secondary" (click)="compare()" [disabled]="busy()">
+              <button
+                ttButton="secondary"
+                type="button"
+                (click)="compare()"
+                [disabled]="busy() || loading()"
+              >
                 Load current record for comparison
               </button>
               @if (comparison(); as current) {
@@ -456,17 +560,27 @@
                   · Due {{ current.latestRevision.dueDate || 'No due date' }}
                 </p>
                 @if (current.permittedActions.correct && context.canWrite()) {
-                  <button ttButton="secondary" (click)="rebase()">
+                  <button
+                    ttButton="secondary"
+                    type="button"
+                    (click)="rebase()"
+                    [disabled]="busy() || loading()"
+                  >
                     Keep my text on revision {{ current.latestRevision.revisionNo }}
                   </button>
                 }
-                <button ttButton="secondary" (click)="reloadCurrent()">
+                <button
+                  ttButton="secondary"
+                  type="button"
+                  (click)="reloadCurrent()"
+                  [disabled]="busy() || loading()"
+                >
                   View current record and discard my edits
                 </button>
               }
             </section>
-          }
-          @if (needsReload()) {
+          </ng-template>
+          @if (needsReload() && !editing()) {
             <button ttButton="secondary" (click)="reloadCurrent()" [disabled]="loading()">
               Reload committed record
             </button>

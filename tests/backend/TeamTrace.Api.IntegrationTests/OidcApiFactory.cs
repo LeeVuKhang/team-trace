@@ -54,11 +54,11 @@ public sealed class OidcApiFactory : WebApplicationFactory<Program>
         HandleCookies = true
     });
 
-    public string CreateCallback(Uri authorizationUri, string provider, string tokenCase = "valid")
+    public string CreateCallback(Uri authorizationUri, string provider, string tokenCase = "valid", string? subject = null)
     {
         var query = QueryHelpers.ParseQuery(authorizationUri.Query);
         var code = Guid.NewGuid().ToString("N");
-        _codes[code] = new(provider, query["nonce"].ToString(), query["code_challenge"].ToString(), tokenCase, query["scope"].ToString());
+        _codes[code] = new(provider, query["nonce"].ToString(), query["code_challenge"].ToString(), tokenCase, query["scope"].ToString(), subject);
         return QueryHelpers.AddQueryString($"/api/auth/callback/{provider}", new Dictionary<string, string?>
         {
             ["code"] = code,
@@ -134,7 +134,7 @@ public sealed class OidcApiFactory : WebApplicationFactory<Program>
         }
     }
 
-    private sealed record PendingCode(string Provider, string Nonce, string CodeChallenge, string TokenCase, string Scope);
+    private sealed record PendingCode(string Provider, string Nonce, string CodeChallenge, string TokenCase, string Scope, string? Subject);
 
     public sealed class AdjustableTimeProvider : TimeProvider
     {
@@ -173,7 +173,7 @@ public sealed class OidcApiFactory : WebApplicationFactory<Program>
 
             var claims = new List<Claim>
             {
-                new("sub", pending.TokenCase == "wrong-account" ? "different-test-user" : "external-test-user"),
+                new("sub", pending.Subject ?? (pending.TokenCase == "wrong-account" ? "different-test-user" : "external-test-user")),
                 new("name", "Synthetic User"),
                 new("email", "synthetic@example.test"),
                 new("roles", "Owner"),

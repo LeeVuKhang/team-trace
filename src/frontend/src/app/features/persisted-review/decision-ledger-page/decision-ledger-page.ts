@@ -101,7 +101,12 @@ export class DecisionLedgerPage {
       });
     effect(() => {
       const status = this.auth.session().status;
-      if (this.auth.signingOut() || status === 'anonymous' || status === 'unavailable') {
+      if (
+        this.auth.signingOut() ||
+        status === 'anonymous' ||
+        status === 'expired' ||
+        status === 'unavailable'
+      ) {
         this.request?.unsubscribe();
         this.rows.set([]);
         this.cursor.set(null);
@@ -159,7 +164,6 @@ export class DecisionLedgerPage {
             this.rows.set([]);
             this.cursor.set(null);
           }
-          if (error?.status === 401) void this.auth.refreshSession();
           this.error.set(reviewError(error));
           this.busy.set(false);
         },

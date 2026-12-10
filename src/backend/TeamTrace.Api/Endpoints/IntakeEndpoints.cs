@@ -23,10 +23,19 @@ public static class IntakeEndpoints
                 catch (AntiforgeryValidationException) { return Results.Problem(statusCode: 400, title: "Invalid CSRF token."); }
             }
             try { return await next(context); }
-            catch (IntakeException e) { return Results.Problem(statusCode: e.Status, title: e.Message); }
+            catch (IntakeException e)
+            {
+                var extensions = e.Code is null ? null : new Dictionary<string, object?> { ["code"] = e.Code };
+                return Results.Problem(statusCode: e.Status, title: e.Message, extensions: extensions);
+            }
             catch (DbUpdateConcurrencyException) { return Results.Problem(statusCode: 409, title: "Data changed. Reload and retry."); }
         });
         group.MapGet("", (HttpContext h, IIntakeService service, int page = 0) => service.ReadAsync(User(h), null, null, null, "workspaces", page, h.RequestAborted));
+        group.MapPost("", async (CreateWorkspace request, HttpContext h, IIntakeService service) =>
+        {
+            var id = await service.CreateWorkspaceAsync(User(h), request, h.RequestAborted);
+            return Results.Created($"/api/workspaces/{id}", new { id });
+        });
         group.MapGet("/{workspaceId:guid}", (Guid workspaceId, HttpContext h, IIntakeService s) => s.ReadAsync(User(h), workspaceId, null, null, "workspace", 0, h.RequestAborted));
         group.MapGet("/{workspaceId:guid}/members", (Guid workspaceId, HttpContext h, IIntakeService s, int page = 0) =>
             s.ReadAsync(User(h), workspaceId, null, null, "members", page, h.RequestAborted));

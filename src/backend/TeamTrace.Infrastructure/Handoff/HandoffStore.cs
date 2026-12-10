@@ -114,14 +114,61 @@ public sealed class HandoffStore(TeamTraceDbContext db, IWorkspaceAuthorization 
         db.Connections.Add(connection); ConnectionEvent(connection, user, member, "ConnectionCreated");
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return View(connection);
     }
+    public async Task CheckJiraOAuthAccess(Guid user, Guid workspace, CancellationToken ct)
+    {
+        await Access(user, workspace, true, true, ct);
+        if (await db.Connections.AnyAsync(x => x.WorkspaceId == workspace && x.Provider == "jira-cloud" && x.Enabled, ct))
+            throw Error(409, "JiraProjectAlreadyConnected");
+    }
+
+    public async Task CompleteJiraOAuth(Guid user, Guid workspace, JiraProjectRequest request, string code,
+        string redirectUri, JiraOAuthClient client, JiraOAuthGrants grants, CancellationToken ct)
+    {
+        await CheckJiraOAuthAccess(user, workspace, ct);
+        var tokens = await client.Exchange(code, redirectUri, ct);
+        var project = await client.Project(request, tokens.Access, ct);
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await LockWorkspace(workspace, ct);
+        var member = await Access(user, workspace, true, true, ct);
+        var reference = $"oauth-{project.CloudId:N}-{project.ProjectId}-{project.IssueTypeId}";
+        var existing = await db.Connections.SingleOrDefaultAsync(x => x.WorkspaceId == workspace &&
+            x.TargetReference == reference, ct);
+        if (existing is not null && (existing.JiraCloudId != project.CloudId || existing.BaseUrl != request.Site))
+            throw Error(409, "TargetReferenceChanged");
+        var connection = existing ?? new IntegrationConnection
+        {
+            WorkspaceId = workspace,
+            BaseUrl = request.Site,
+            ProjectId = project.ProjectId,
+            IssueTypeId = project.IssueTypeId,
+            JiraCloudId = project.CloudId,
+            TargetReference = reference,
+            CreatedByUserId = user,
+            CreatedAt = Now
+        };
+        await EnsureJiraProjectSlot(connection, ct);
+        if (existing?.Enabled == true) throw Error(409, "JiraProjectAlreadyConnected");
+        connection.JiraOAuthGrant = grants.Seal(connection, tokens);
+        connection.Enabled = true;
+        if (existing is null) db.Connections.Add(connection);
+        else connection.Version++;
+        ConnectionEvent(connection, user, member, existing is null ? "ConnectionCreated" : "ConnectionEnabled");
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+    }
+
     public async Task<ConnectionView> UpdateConnectionAsync(Guid user, Guid workspace, Guid id, UpdateConnection request, CancellationToken ct)
     {
         await Access(user, workspace, false, true, ct); await using var tx = await db.Database.BeginTransactionAsync(ct); await LockWorkspace(workspace, ct);
         var member = await Access(user, workspace, true, true, ct);
         var c = await db.Connections.SingleOrDefaultAsync(x => x.Id == id && x.WorkspaceId == workspace, ct) ?? throw Error(404, "ConnectionUnavailable");
         if (request.ExpectedVersion != c.Version) throw Error(409, "VersionConflict");
+        if (request.Enabled && c.JiraCloudId is not null && c.JiraOAuthGrant is null)
+            throw Error(409, "JiraReconnectRequired");
         if (request.Enabled && !c.Enabled) await EnsureJiraProjectSlot(c, ct);
         c.Enabled = request.Enabled; c.Version++; ConnectionEvent(c, user, member, request.Enabled ? "ConnectionEnabled" : "ConnectionDisabled");
+        if (!c.Enabled) c.JiraOAuthGrant = null;
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return View(c);
     }
     private void ConnectionEvent(IntegrationConnection c, Guid user, WorkspaceMember member, string action) => db.Activities.Add(new ActivityEvent { WorkspaceId = c.WorkspaceId, ConnectionId = c.Id, ActorUserId = user, ActorRole = member.Role.ToString(), Action = action, OccurredAt = Now });
@@ -134,7 +181,7 @@ public sealed class HandoffStore(TeamTraceDbContext db, IWorkspaceAuthorization 
         var revision = await Eligible(row, request.OutcomeRevisionId, c, ct);
         await EnsureJiraProjectSlot(c, ct);
         var payload = targets.Snapshot(c, revision.OwnerMemberId!.Value, revision.Title, revision.Body, revision.DueDate, revision.Id);
-        return new(payload, Hash(payload), c.BaseUrl);
+        return new(payload, Hash(payload), c.BaseUrl, c.JiraCloudId is not null);
     }
     public async Task<HandoffView> RequestAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, RequestHandoff request, CancellationToken ct)
     {
@@ -168,10 +215,13 @@ public sealed class HandoffStore(TeamTraceDbContext db, IWorkspaceAuthorization 
         await Access(user, workspace, false, false, ct);
         if (!await db.Outcomes.AnyAsync(x => x.WorkspaceId == workspace && x.MeetingId == meeting && x.Id == outcome, ct)) throw Error(404, "OutcomeUnavailable");
     }
-    public async Task<HandoffPage<HandoffView>> ListAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, string? cursor, CancellationToken ct)
+    public async Task<HandoffPage<HandoffView>> ListAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, string? cursor, CancellationToken ct, Guid? connectionId = null)
     {
         await CheckScope(user, workspace, meeting, outcome, ct); var after = Cursor(cursor);
-        var rows = await db.Handoffs.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.MeetingId == meeting && x.OutcomeId == outcome && (after == null || x.Id.CompareTo(after.Value) > 0)).OrderBy(x => x.Id).Take(51).ToListAsync(ct);
+        var rows = await db.Handoffs.AsNoTracking()
+            .Where(x => x.WorkspaceId == workspace && x.MeetingId == meeting && x.OutcomeId == outcome
+                && (connectionId == null || x.ConnectionId == connectionId) && (after == null || x.Id.CompareTo(after.Value) > 0))
+            .OrderBy(x => x.Id).Take(51).ToListAsync(ct);
         var result = new List<HandoffView>(); foreach (var h in rows.Take(50)) result.Add(await View(h, ct));
         return new(result, rows.Count > 50 ? rows[49].Id.ToString() : null);
     }

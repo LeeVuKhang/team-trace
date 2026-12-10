@@ -142,6 +142,7 @@ export interface Activity {
 }
 export function activityLabel(action: string): string {
   if (action === 'MemberChanged') return 'Workspace access updated';
+  if (action === 'WorkspaceCreated') return 'Created workspace';
   if (action === 'OutlookMeetingImported') return 'Imported Outlook meeting';
   if (action === 'OutlookDraftSaved') return 'Saved Outlook draft';
   if (action === 'OutlookFollowUpCreated') return 'Created Outlook follow-up';

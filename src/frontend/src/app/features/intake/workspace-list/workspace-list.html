@@ -2,7 +2,9 @@
   eyebrow=""
   title="Workspaces"
   description="Pick a workspace to add meeting transcripts, review drafts and track decisions."
-/>
+>
+  <button ttButton type="button" (click)="openCreate()">Create workspace</button>
+</app-page-header>
 @if (workspaces.isLoading()) {
   <div class="tt-panel"><app-loading label="Loading workspaces…" [rows]="3" /></div>
 } @else if (workspaces.error()) {
@@ -30,7 +32,7 @@
         <li>
           <app-empty-state
             title="No workspaces yet"
-            description="Ask a workspace owner to give your account access."
+            description="Create a workspace for your team, or ask an owner to give you access to an existing one."
             icon="grid"
           />
         </li>
@@ -45,6 +47,42 @@
       }
     }
   </ul>
+}
+@if (creating()) {
+  <app-dialog
+    title="Create workspace"
+    description="You can create up to 2 workspaces."
+    (closed)="!saving() && creating.set(false)"
+  >
+    <form class="tt-form" (ngSubmit)="create()">
+      <app-feedback [message]="createError()" tone="error" [focusOnShow]="true" />
+      <app-form-field fieldId="workspace-name" label="Workspace name">
+        <input
+          class="tt-input"
+          id="workspace-name"
+          name="name"
+          required
+          maxlength="200"
+          autofocus
+          [(ngModel)]="name"
+          [disabled]="saving()"
+        />
+      </app-form-field>
+      <div class="tt-actions">
+        <button ttButton type="submit" [disabled]="saving() || !name().trim()">
+          {{ saving() ? 'Creating…' : 'Create workspace' }}
+        </button>
+        <button
+          ttButton="secondary"
+          type="button"
+          [disabled]="saving()"
+          (click)="creating.set(false)"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  </app-dialog>
 }
 @if (page() > 0 || (workspaces.hasValue() && workspaces.value().length === 50)) {
   <nav class="tt-actions" aria-label="Workspace pages">

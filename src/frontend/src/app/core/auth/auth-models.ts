@@ -12,7 +12,7 @@ export interface ExternalIdentity {
   microsoftGraphEnabled?: boolean;
 }
 export type AuthSession =
-  | { status: 'unknown' | 'checking' | 'anonymous' | 'unavailable' }
+  | { status: 'unknown' | 'checking' | 'anonymous' | 'expired' | 'unavailable' }
   | { status: 'authenticated'; identity: ExternalIdentity };
 export interface CsrfResponse {
   token: string;

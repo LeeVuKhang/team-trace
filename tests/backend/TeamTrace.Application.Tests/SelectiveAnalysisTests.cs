@@ -13,7 +13,7 @@ public sealed class SelectiveAnalysisTests
             Guid.NewGuid(), i, "Speaker", i * 1000, (i + 1) * 1000, new string('a', 1300))).ToArray();
         var input = new AnalysisInput(null, "UTC", segments);
         var model = new ModelReference("test", "fixed", "digest", 3250, 8000, 8192, 5,
-            AnalysisContract.StructuredPromptVersion, MaxOutputTokens: 2048, LongTranscriptVersion: LongTranscriptAnalysis.Version);
+            AnalysisContract.StructuredPromptVersion, MaxOutputTokens: 2048, LongTranscriptVersion: LongTranscriptAnalysis.SelectiveVersion);
         var calls = new List<string>();
         var result = await LongTranscriptAnalysis.RunAsync(model, input, Generate,
             (_, _) => Task.CompletedTask, (_, _, _, _) => Task.FromResult<CheckpointHit?>(null),

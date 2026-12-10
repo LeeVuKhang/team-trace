@@ -19,6 +19,11 @@ public static class HandoffRegistration
                 "Invalid handoff limits or deployment target configuration.").ValidateOnStart();
         services.AddSingleton<HandoffTargets>(); services.AddSingleton<IHandoffTargets>(sp => sp.GetRequiredService<HandoffTargets>());
         services.AddScoped<IHandoffStore, HandoffStore>();
+        services.AddScoped<HandoffStore>(sp => (HandoffStore)sp.GetRequiredService<IHandoffStore>());
+        services.AddHttpClient<JiraOAuthClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers();
+        services.AddScoped<JiraOAuthGrants>();
         services.AddHttpClient<JiraCloudAdapter>(client => client.Timeout = Timeout.InfiniteTimeSpan)
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
         services.AddSingleton<ITaskDestinationAdapter>(sp => sp.GetRequiredService<JiraCloudAdapter>());

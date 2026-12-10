@@ -45,7 +45,12 @@ export class ReviewContext {
     this.changes.next(null);
     effect(() => {
       const status = this.auth.session().status;
-      if (this.auth.signingOut() || status === 'anonymous' || status === 'unavailable')
+      if (
+        this.auth.signingOut() ||
+        status === 'anonymous' ||
+        status === 'expired' ||
+        status === 'unavailable'
+      )
         this.clear('Sign in or refresh your session to view workspace records.');
     });
     destroy.onDestroy(() => {
@@ -96,7 +101,6 @@ export class ReviewContext {
         next: (data) => this.apply(data),
         error: (e) => {
           this.clear(reviewError(e));
-          if (e instanceof HttpErrorResponse && e.status === 401) void this.auth.refreshSession();
         },
       });
   }
@@ -104,7 +108,6 @@ export class ReviewContext {
     const text = reviewError(e);
     if (e instanceof HttpErrorResponse && [401, 403, 404].includes(e.status)) {
       this.clear(text);
-      if (e.status === 401) void this.auth.refreshSession();
     }
     return text;
   }

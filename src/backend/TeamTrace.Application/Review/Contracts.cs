@@ -21,6 +21,7 @@ public sealed record EvidenceKey(Guid SegmentId, EvidencePurpose Purpose);
 public sealed record MemberView(Guid Id, Guid UserId, string? DisplayName, string Status, bool UserActive);
 public sealed record EvidenceView(Guid SegmentId, string Purpose, int SequenceNo, string? SpeakerLabel, long StartMs, long EndMs, string Content);
 public sealed record SegmentView(Guid Id, Guid TranscriptRevisionId, int SequenceNo, string? SpeakerLabel, long StartMs, long EndMs, string Content);
+public sealed record SegmentSearchPage(IReadOnlyList<SegmentView> Items, bool HasMore);
 public sealed record NormalizedDraftHints(MemberView? Owner, DateOnly? DueDate);
 public sealed record RevisionView(Guid Id, int RevisionNo, Guid TranscriptRevisionId, string Title, string Body,
     string? ProposedOwnerText, string? ProposedDueText, Guid? OwnerMemberId, MemberView? Owner, DateOnly? DueDate,
@@ -76,6 +77,7 @@ public interface IReviewReads
     Task<ReviewPage<RevisionView>> RevisionsAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, string? cursor, int limit, CancellationToken ct);
     Task<RevisionView> RevisionAsync(Guid user, Guid workspace, Guid meeting, Guid outcome, Guid revision, CancellationToken ct);
     Task<SegmentView> SegmentAsync(Guid user, Guid workspace, Guid meeting, Guid source, Guid segment, CancellationToken ct);
+    Task<SegmentSearchPage> SearchSegmentsAsync(Guid user, Guid workspace, Guid meeting, Guid source, string? search, int page, CancellationToken ct);
     Task<ReviewPage<ActivityView>> ActivityAsync(Guid user, Guid workspace, Guid meeting, Guid? outcome, string? cursor, int limit, CancellationToken ct);
     Task<IReadOnlyList<ActivityView>> LegacyActivityAsync(Guid user, Guid workspace, int page, CancellationToken ct, string? category = null);
 }

@@ -67,6 +67,12 @@ a:where(:not(.tt-button)) {
   outline: 3px solid var(--teal);
   outline-offset: 3px;
 }
+.review-scroll-window {
+  max-block-size: min(22rem, 55vh);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  scrollbar-gutter: stable;
+}
 .actions,
 .row {
   display: flex;
