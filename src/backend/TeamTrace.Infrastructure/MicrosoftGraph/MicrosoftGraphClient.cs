@@ -20,7 +20,7 @@ public sealed class MicrosoftGraphClient(HttpClient http, IOptions<MicrosoftGrap
             ["refresh_token"] = refresh
         });
         using var request = new HttpRequestMessage(HttpMethod.Post,
-            $"https://login.microsoftonline.com/{settings.TenantId:D}/oauth2/v2.0/token")
+            $"https://login.microsoftonline.com/{(settings.AnyTenant ? "common" : settings.TenantId.ToString("D"))}/oauth2/v2.0/token")
         { Content = body };
         using var response = await SendAsync(request, false, ct);
         if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized)

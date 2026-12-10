@@ -26,6 +26,10 @@ public sealed class OidcProviderOptions
     public bool Enabled { get; set; }
     public string ClientId { get; set; } = "";
     public string ClientSecret { get; set; } = "";
+    /// <summary>
+    /// Microsoft only: one directory GUID (that directory's accounts), or <c>common</c> for personal Microsoft
+    /// accounts and work/school accounts from any directory. Sign-in never grants workspace access.
+    /// </summary>
     public string TenantId { get; set; } = "";
 }
 
@@ -52,10 +56,10 @@ public sealed class ApiAuthenticationOptionsValidator : IValidateOptions<ApiAuth
 
         ValidateProvider(options.Google, "Google", errors);
         ValidateProvider(options.Microsoft, "Microsoft", errors);
-        if (options.Microsoft.Enabled
+        if (options.Microsoft.Enabled && !MicrosoftIssuer.IsCommon(options.Microsoft.TenantId)
             && (!Guid.TryParseExact(options.Microsoft.TenantId, "D", out var tenant) || tenant == Guid.Empty))
         {
-            errors.Add("Authentication:Microsoft:TenantId must be an explicit directory GUID.");
+            errors.Add("Authentication:Microsoft:TenantId must be an explicit directory GUID or \"common\".");
         }
 
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);

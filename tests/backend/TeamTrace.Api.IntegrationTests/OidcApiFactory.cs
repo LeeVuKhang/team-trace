@@ -26,6 +26,9 @@ public sealed class OidcApiFactory : WebApplicationFactory<Program>
 {
     private static readonly string[] Providers = ["microsoft", "google"];
     public const string TenantId = "11111111-2222-3333-4444-555555555555";
+    public const string OtherTenantId = "66666666-7777-8888-9999-000000000000";
+    /// <summary>Microsoft's fixed tenant for personal accounts (outlook.com, hotmail.com, live.com).</summary>
+    public const string ConsumerTenantId = "9188040d-6c67-4c5b-b112-36a304b66dad";
     public const string ApiOrigin = "https://localhost:7080";
     public const string FrontendOrigin = "https://localhost:4200";
     private readonly RSA _rsa = RSA.Create(2048);
@@ -176,12 +179,25 @@ public sealed class OidcApiFactory : WebApplicationFactory<Program>
                 new("roles", "Owner"),
                 new("nonce", pending.TokenCase == "wrong-nonce" ? "invalid-nonce" : pending.Nonce)
             };
+            // Microsoft tokens carry the signed-in user's tenant; "common" validates issuer against it.
+            var tenant = pending.TokenCase switch
+            {
+                "consumer-account" => ConsumerTenantId,
+                "other-tenant" or "tenant-mismatch" => OtherTenantId,
+                _ => TenantId
+            };
+            if (pending.Provider == "microsoft" && pending.TokenCase != "missing-tid")
+            {
+                claims.Add(new("tid", tenant));
+            }
+
             if (pending.Provider == "microsoft-graph")
             {
-                claims.Add(new("tid", pending.TokenCase == "wrong-tenant" ? Guid.Empty.ToString() : TenantId));
+                claims.Add(new("tid", pending.TokenCase == "wrong-tenant" ? Guid.Empty.ToString() : tenant));
                 claims.Add(new("oid", "09b9ff97-c392-4471-a6f2-4c36aa2e6744"));
                 claims.Add(new("preferred_username", "outlook@example.test"));
             }
+
             if (pending.TokenCase == "missing-sub")
             {
                 claims.RemoveAll(claim => claim.Type == "sub");
@@ -208,6 +224,7 @@ public sealed class OidcApiFactory : WebApplicationFactory<Program>
                 {
                     "wrong-issuer" => "https://untrusted.example",
                     "google-legacy-issuer" => "accounts.google.com",
+                    "consumer-account" or "other-tenant" => $"https://login.microsoftonline.com/{tenant}/v2.0",
                     _ => Issuer(pending.Provider)
                 },
                 pending.TokenCase == "wrong-audience" ? "another-client" : $"{credentials}-test-client",
