@@ -102,7 +102,7 @@ public static partial class ApiAuthenticationExtensions
     {
         var configured = settings.FindProvider(provider)!;
         oidc.Authority = provider == "google" ? "https://accounts.google.com"
-            : $"https://login.microsoftonline.com/{configured.TenantId}/v2.0";
+            : MicrosoftIssuer.ForTenant(configured.TenantId);
         oidc.ClientId = configured.ClientId;
         oidc.ClientSecret = configured.ClientSecret;
         oidc.SignInScheme = SessionScheme;
@@ -134,6 +134,11 @@ public static partial class ApiAuthenticationExtensions
         if (provider == "google")
         {
             oidc.TokenValidationParameters.ValidIssuers = ["https://accounts.google.com", "accounts.google.com"];
+        }
+        else if (MicrosoftIssuer.IsCommon(configured.TenantId))
+        {
+            // Multi-tenant + personal accounts: the issuer must be the token's own tenant, never a template.
+            oidc.TokenValidationParameters.IssuerValidator = MicrosoftIssuer.ValidateCommon;
         }
         oidc.NonceCookie.Name = $"__Host-TeamTrace.Nonce.{provider}.";
         oidc.CorrelationCookie.Name = $"__Host-TeamTrace.Correlation.{provider}.";

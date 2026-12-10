@@ -357,7 +357,7 @@ public sealed class AuthenticationTests
     [InlineData("Authentication:Google:ClientId", "")]
     [InlineData("Authentication:Google:ClientSecret", "")]
     [InlineData("Authentication:Microsoft:ClientSecret", "")]
-    [InlineData("Authentication:Microsoft:TenantId", "common")]
+    [InlineData("Authentication:Microsoft:TenantId", "organizations")]
     [InlineData("Authentication:Microsoft:TenantId", "../private-value")]
     [InlineData("Authentication:SessionMinutes", "0")]
     [InlineData("Authentication:LoginAttemptsPerMinute", "0")]
