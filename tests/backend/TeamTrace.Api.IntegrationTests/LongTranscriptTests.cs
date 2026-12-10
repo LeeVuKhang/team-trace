@@ -269,7 +269,11 @@ public sealed class LongTranscriptTests(ITestOutputHelper output)
 
         static object Draft(string title, string body, string[] contentIds, string owner, string ownerCue) => new
         {
-            kind = "Task", title, body, proposedOwnerText = owner, proposedDueText = (string?)null,
+            kind = "Task",
+            title,
+            body,
+            proposedOwnerText = owner,
+            proposedDueText = (string?)null,
             evidence = new { contentSegmentIds = contentIds, ownerSegmentIds = new[] { ownerCue }, dueDateSegmentIds = Array.Empty<string>() }
         };
     }

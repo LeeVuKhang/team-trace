@@ -81,6 +81,9 @@ internal static class JiraOAuthEndpoints
         protection.CreateProtector("TeamTrace.JiraOAuth.State.v1").ToTimeLimitedDataProtector();
     private static CookieOptions FlowCookie() => new()
     {
-        HttpOnly = true, Secure = true, SameSite = SameSiteMode.Lax, Path = CallbackPath
+        HttpOnly = true,
+        Secure = true,
+        SameSite = SameSiteMode.Lax,
+        Path = CallbackPath
     };
 }

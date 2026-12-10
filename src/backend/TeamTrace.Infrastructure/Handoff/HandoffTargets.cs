@@ -53,8 +53,11 @@ public sealed class HandoffTargets(IOptionsMonitor<HandoffOptions> options) : IH
                 throw new HandoffException(503, "JiraReconnectRequired");
             return new()
             {
-                CloudId = cloudId, BaseUrl = c.BaseUrl, ProjectId = c.ProjectId,
-                IssueTypeId = c.IssueTypeId, AllowUnassigned = true
+                CloudId = cloudId,
+                BaseUrl = c.BaseUrl,
+                ProjectId = c.ProjectId,
+                IssueTypeId = c.IssueTypeId,
+                AllowUnassigned = true
             };
         }
         var t = Scoped(c.WorkspaceId).SingleOrDefault(x => x.Reference == c.TargetReference && x.BaseUrl.TrimEnd('/') == c.BaseUrl && x.ProjectId == c.ProjectId && x.IssueTypeId == c.IssueTypeId)

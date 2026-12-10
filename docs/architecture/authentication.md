@@ -12,7 +12,9 @@ With persistence configured, external sign-in maps issuer+subject to an internal
 
 ### Microsoft account scope
 
-Microsoft sign-in uses the explicit directory GUID in `Authentication:Microsoft:TenantId`. Configure an app registration for that directory and register the callback as a **Web** redirect URI. The implementation validates the tenant-specific issuer and does not accept `common`, `organizations`, or arbitrary authority URLs. This keeps the set of trusted issuers explicit while multi-directory sign-in policy remains unresolved. Supporting accounts across multiple directories requires a separate issuer/tenant policy; a Microsoft directory is not automatically a TeamTrace workspace. See [Microsoft's OIDC authority documentation](https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc).
+Microsoft sign-in uses the explicit directory GUID in `Authentication:Microsoft:TenantId`. Configure an app registration for that directory and register the callback as a **Web** redirect URI. With a GUID the implementation validates that tenant-specific issuer only; `common` is the one supported multi-tenant option (below), and `organizations`, `consumers` or arbitrary authority URLs are rejected. A Microsoft directory is not automatically a TeamTrace workspace. See [Microsoft's OIDC authority documentation](https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc).
+
+**`common` (user-selected, 2026-12-07).** `Authentication:Microsoft:TenantId=common` accepts personal Microsoft accounts and work/school accounts from any directory; the app registration must use the "Accounts in any organizational directory and personal Microsoft accounts" audience (`AzureADandPersonalMicrosoftAccount`). Discovery for `common` publishes an issuer template, so the API does not trust it: every ID token must carry a GUID `tid` claim, and its `iss` must equal exactly `https://login.microsoftonline.com/{tid}/v2.0` (personal accounts use Microsoft's fixed consumer tenant `9188040d-6c67-4c5b-b112-36a304b66dad`). Signature, audience, lifetime, nonce, state and PKCE checks are unchanged. The stored identity key stays issuer + subject, so the same person in two tenants gets two internal accounts. Signing in still grants no workspace membership; there is currently no tenant allow-list, so any Microsoft account can create an empty internal account. Other values (`organizations`, `consumers`, paths) are rejected; a directory GUID keeps the original single-directory behaviour.
 
 Google uses its fixed discovery authority, `https://accounts.google.com`. Its two documented issuer spellings are validated and normalized to the HTTPS form. Register a **Web application** OAuth client and complete the consent-screen/test-user setup described in [Google's OIDC guide](https://developers.google.com/identity/openid-connect/openid-connect).
 
@@ -51,7 +53,7 @@ Use environment variables with `__` between sections, or .NET development user s
 | `Authentication:Google:ClientId` | Google Web application client ID. |
 | `Authentication:Google:ClientSecret` | Supply through a secret store or environment variable. |
 | `Authentication:Microsoft:Enabled` | `true` to register Microsoft. |
-| `Authentication:Microsoft:TenantId` | Explicit directory GUID. |
+| `Authentication:Microsoft:TenantId` | Explicit directory GUID (that directory only), or `common` (personal + any directory; see above). |
 | `Authentication:Microsoft:ClientId` | Microsoft Web application client ID. |
 | `Authentication:Microsoft:ClientSecret` | Supply through a secret store or environment variable. |
 | `Cors:AllowedOrigins` | Include the exact frontend origin when API requests cross origins. |
@@ -75,6 +77,17 @@ The timeouts and limits above are configurable technical defaults, not product r
 6. Serve the frontend over HTTPS on the same site using the setup below. A basic backend-only smoke test can instead set both origins to `https://localhost:7080` and navigate to `https://localhost:7080/api/auth/login/google?returnUrl=/api/auth/me` (or the Microsoft route). The post-login page then displays the authenticated identity directly.
 
 The original HTTP launch profile remains the default for work with both providers disabled.
+
+### Teammate quick start (shared Microsoft app registration)
+
+The team's Microsoft app registration uses `TenantId=common` and already lists `https://localhost:7080/api/auth/callback/microsoft`, so any developer machine can use it without changing the registration.
+
+1. `copy .env.example .env` if `.env` is absent. Set `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`, getting the secret privately from the registration owner. Keep `MICROSOFT_TENANT_ID=common`.
+2. Run `powershell -File scripts/set-local-auth-secrets.ps1`. It copies the values into the API's user secrets, together with `PublicOrigin=https://localhost:7080`, `FrontendOrigin=https://localhost:4200` and the CORS origin. It never prints secret values. Re-run it whenever `.env` changes.
+3. Trust the development certificate (`dotnet dev-certs https --trust`), then run `dotnet run --project src/backend/TeamTrace.Api --launch-profile https` and `pnpm --dir src/frontend start:auth`. Open `https://localhost:4200` and choose **Sign in with Microsoft**.
+4. Persisted features (workspaces, Outlook) also need `DATABASE_CONNECTION_STRING`. Note that `compose.yaml` attaches PostgreSQL and RabbitMQ only to the `internal` backend network, so their host ports are not reachable from `dotnet run`. For local runs, either use the disposable acceptance stack (`docker compose -f compose.acceptance.yaml up -d`, PostgreSQL on 55435, RabbitMQ on 5675) and point the connection string and `RabbitMq:*` settings at it, or use your own PostgreSQL. Then apply migrations as described in the intake runbook.
+
+With `common`, Outlook connection (`MicrosoftGraph:Enabled=true`) accepts the signed-in account's own verified tenant (`tid`) rather than one configured directory. It still requires the Graph consent to come from the same issuer and subject as the TeamTrace sign-in. Token refresh uses the `common` token endpoint.
 
 ### Frontend integration contract
 

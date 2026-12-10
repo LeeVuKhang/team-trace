@@ -78,6 +78,25 @@ public sealed class MicrosoftOutlookTests
         Assert.Empty(graph.Writes);
     }
 
+    [Theory]
+    [InlineData("consumer-account")]
+    [InlineData("other-tenant")]
+    public async Task CommonTenantConnectsAccountsFromAnyTenantButStillRequiresAVerifiedTenant(string tokenCase)
+    {
+        await using var f = await AnalysisFixture.CreateAsync();
+        var graph = new GraphFixture();
+        using var factory = Factory(f, graph, "common");
+        using var client = await LoginAsync(factory, "microsoft", tokenCase);
+        await CsrfAsync(client);
+        Assert.Equal("disconnected", await StatusAsync(client));
+        Assert.NotEqual("connected", await ConsentAsync(factory, client, MicrosoftScopes.ReadCalendar, "wrong-tenant"));
+        Assert.Equal("disconnected", await StatusAsync(client));
+        Assert.Equal("connected", await ConsentAsync(factory, client, MicrosoftScopes.ReadCalendar, tokenCase));
+        var expected = tokenCase == "consumer-account" ? OidcApiFactory.ConsumerTenantId : OidcApiFactory.OtherTenantId;
+        Assert.Equal(Guid.Parse(expected), await f.ReadDb(db => db.MicrosoftConnections.Select(x => x.TenantId).SingleAsync()));
+        Assert.Equal("connected", await StatusAsync(client));
+    }
+
     [Fact]
     public async Task ImportsOnlySelectedEventAndDeduplicatesConcurrentRequestsWithoutAnalysis()
     {
@@ -216,14 +235,18 @@ public sealed class MicrosoftOutlookTests
         Assert.Equal(2, graph.Writes.Count);
     }
 
-    private static OidcApiFactory Factory(AnalysisFixture f, GraphFixture graph) =>
-        new(new Dictionary<string, string?>(f.Settings) { ["MicrosoftGraph:Enabled"] = "true" }, () => new GraphBackchannel(graph));
+    private static OidcApiFactory Factory(AnalysisFixture f, GraphFixture graph, string? tenant = null)
+    {
+        var settings = new Dictionary<string, string?>(f.Settings) { ["MicrosoftGraph:Enabled"] = "true" };
+        if (tenant is not null) settings["Authentication:Microsoft:TenantId"] = tenant;
+        return new(settings, () => new GraphBackchannel(graph));
+    }
 
-    private static async Task<HttpClient> LoginAsync(OidcApiFactory factory, string provider)
+    private static async Task<HttpClient> LoginAsync(OidcApiFactory factory, string provider, string tokenCase = "valid")
     {
         var client = factory.CreateBrowser();
         using var login = await client.GetAsync("/api/auth/login/" + provider);
-        using var returned = await client.GetAsync(factory.CreateCallback(login.Headers.Location!, provider));
+        using var returned = await client.GetAsync(factory.CreateCallback(login.Headers.Location!, provider, tokenCase));
         Assert.Equal(HttpStatusCode.Redirect, returned.StatusCode);
         return client;
     }

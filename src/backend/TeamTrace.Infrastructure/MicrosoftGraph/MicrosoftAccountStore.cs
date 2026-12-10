@@ -34,7 +34,7 @@ public sealed class MicrosoftAccountStore(
     public async Task ConnectAsync(MicrosoftIdentity identity, Guid? expectedConnection, MicrosoftGrant grant, CancellationToken ct)
     {
         EnsureEnabled();
-        if (grant.TenantId != configured.Value.TenantId || grant.ObjectId == Guid.Empty)
+        if (!configured.Value.AllowsTenant(grant.TenantId) || grant.ObjectId == Guid.Empty)
             throw new MicrosoftGraphException(409, "MicrosoftAccountMismatch");
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -138,7 +138,7 @@ public sealed class MicrosoftAccountStore(
     }
 
     private bool Matches(MicrosoftConnection row, MicrosoftIdentity identity) =>
-        row.TenantId == configured.Value.TenantId && row.Issuer == identity.Issuer && row.Subject == identity.Subject;
+        configured.Value.AllowsTenant(row.TenantId) && row.Issuer == identity.Issuer && row.Subject == identity.Subject;
 
     private void EnsureEnabled()
     {

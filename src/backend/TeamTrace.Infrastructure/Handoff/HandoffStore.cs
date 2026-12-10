@@ -138,9 +138,14 @@ public sealed class HandoffStore(TeamTraceDbContext db, IWorkspaceAuthorization 
             throw Error(409, "TargetReferenceChanged");
         var connection = existing ?? new IntegrationConnection
         {
-            WorkspaceId = workspace, BaseUrl = request.Site, ProjectId = project.ProjectId,
-            IssueTypeId = project.IssueTypeId, JiraCloudId = project.CloudId, TargetReference = reference,
-            CreatedByUserId = user, CreatedAt = Now
+            WorkspaceId = workspace,
+            BaseUrl = request.Site,
+            ProjectId = project.ProjectId,
+            IssueTypeId = project.IssueTypeId,
+            JiraCloudId = project.CloudId,
+            TargetReference = reference,
+            CreatedByUserId = user,
+            CreatedAt = Now
         };
         await EnsureJiraProjectSlot(connection, ct);
         if (existing?.Enabled == true) throw Error(409, "JiraProjectAlreadyConnected");

@@ -30,6 +30,7 @@ internal static class MicrosoftGraphAuthentication
         {
             options.Enabled = enabled;
             options.TenantId = Guid.TryParse(settings.Microsoft.TenantId, out var tenant) ? tenant : Guid.Empty;
+            options.AnyTenant = MicrosoftIssuer.IsCommon(settings.Microsoft.TenantId);
             options.ClientId = settings.Microsoft.ClientId;
             options.ClientSecret = settings.Microsoft.ClientSecret;
             options.KeyRingPath = enabled && !string.IsNullOrWhiteSpace(keyRing) ? keyRing : null;
@@ -112,8 +113,7 @@ internal static class MicrosoftGraphAuthentication
             var principal = context.Principal;
             if (flow is null || principal?.FindFirst("iss")?.Value != flow.Identity.Issuer ||
                 principal.FindFirst("sub")?.Value != flow.Identity.Subject ||
-                !Guid.TryParse(principal.FindFirst("tid")?.Value, out var tenant) ||
-                !Guid.TryParse(settings.Microsoft.TenantId, out var configuredTenant) || tenant != configuredTenant ||
+                !Guid.TryParse(principal.FindFirst("tid")?.Value, out var tenant) || !TenantAllowed(settings, tenant) ||
                 !Guid.TryParse(principal.FindFirst("oid")?.Value, out var objectId) || objectId == Guid.Empty)
             {
                 context.HttpContext.Items[GrantItem] = "account-mismatch";
@@ -178,6 +178,10 @@ internal static class MicrosoftGraphAuthentication
 
     private static void Redirect(HttpContext context, ApiAuthenticationOptions settings, string status) =>
         context.Response.Redirect(settings.FrontendOrigin + "/account/profile?microsoft=" + status);
+
+    private static bool TenantAllowed(ApiAuthenticationOptions settings, Guid tenant) =>
+        tenant != Guid.Empty && (MicrosoftIssuer.IsCommon(settings.Microsoft.TenantId) ||
+            (Guid.TryParse(settings.Microsoft.TenantId, out var configured) && tenant == configured));
 
     private static ConsentFlow? Flow(AuthenticationProperties? properties) =>
         properties?.Items.TryGetValue(FlowItem, out var value) == true && value is not null

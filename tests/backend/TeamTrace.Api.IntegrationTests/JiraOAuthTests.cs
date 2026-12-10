@@ -40,7 +40,9 @@ public sealed class JiraOAuthTests
         }));
         using var browser = host.CreateClient(new()
         {
-            BaseAddress = new Uri(OidcApiFactory.ApiOrigin), AllowAutoRedirect = false, HandleCookies = true
+            BaseAddress = new Uri(OidcApiFactory.ApiOrigin),
+            AllowAutoRedirect = false,
+            HandleCookies = true
         });
         using var login = await browser.GetAsync("/api/auth/login/google");
         using var loginCallback = await browser.GetAsync(factory.CreateCallback(login.Headers.Location!, "google"));
@@ -81,7 +83,8 @@ public sealed class JiraOAuthTests
 
         var callbackUrl = QueryHelpers.AddQueryString(Callback, new Dictionary<string, string?>
         {
-            ["code"] = "synthetic-code", ["state"] = query["state"]
+            ["code"] = "synthetic-code",
+            ["state"] = query["state"]
         });
         using var completed = await browser.GetAsync(callbackUrl);
         Assert.Equal(HttpStatusCode.Redirect, completed.StatusCode);
