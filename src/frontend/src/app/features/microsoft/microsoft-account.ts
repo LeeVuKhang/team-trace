@@ -59,6 +59,23 @@ export class MicrosoftAccount {
     }
   }
 
+  protected readonly canWrite = (account: MicrosoftAccountStatus) =>
+    account.status === 'connected' && !!account.scopes?.includes(calendarWrite);
+
+  protected async setCalendarSync(enabled: boolean): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const account = await this.api.setCalendarSync(enabled);
+      if (!this.destroy.destroyed) this.status.set(account);
+    } catch (error) {
+      if (!this.destroy.destroyed) this.error.set(microsoftError(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   protected async disconnect(): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);

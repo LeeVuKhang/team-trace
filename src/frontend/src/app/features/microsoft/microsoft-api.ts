@@ -13,6 +13,7 @@ export interface MicrosoftAccountStatus {
   account?: string;
   tenantId?: string;
   scopes?: string[];
+  autoCalendar?: boolean;
 }
 
 export const hasScope = (account: MicrosoftAccountStatus | null, scope: string) =>
@@ -80,6 +81,10 @@ export class MicrosoftApi {
     if (!/^\/api\/auth\/microsoft-graph\/authorize\?request=[A-Za-z0-9_%.-]+$/.test(url))
       throw new Error('Invalid Outlook consent URL');
     this.navigate(this.origin + url);
+  }
+
+  setCalendarSync(enabled: boolean): Promise<MicrosoftAccountStatus> {
+    return this.write(this.accountPath + '/calendar-sync', { enabled });
   }
 
   disconnect(): Promise<void> {

@@ -70,6 +70,29 @@
           }
         </ul>
         @if (account.status !== 'disconnected') {
+          <div class="auto-sync">
+            <label>
+              <input
+                type="checkbox"
+                [checked]="!!account.autoCalendar"
+                [disabled]="busy() || (!account.autoCalendar && !canWrite(account))"
+                (change)="setCalendarSync($any($event.target).checked)"
+              />
+              <span
+                >Automatically add confirmed tasks and scheduled meetings to my Outlook
+                calendar</span
+              >
+            </label>
+            <small>
+              @if (account.autoCalendar) {
+                On. Items also appear in your Microsoft Teams calendar. No invitations are sent.
+              } @else if (canWrite(account)) {
+                Off. Turn on to add your confirmed tasks and upcoming team meetings.
+              } @else {
+                Allow “Create calendar follow-ups” first.
+              }
+            </small>
+          </div>
           <p>
             Disconnect removes TeamTrace’s local access. Manage Microsoft consent separately in your
             organization.

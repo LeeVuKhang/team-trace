@@ -30,6 +30,7 @@ import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { SampleWorkspace } from '../../core/state/sample-workspace';
 import { Icon, IconName } from '../../shared/icon/icon';
 import { SessionAccountPanel } from '../../features/auth/session-account-panel/session-account-panel';
+import { NotificationBell } from '../../features/notifications/notification-bell/notification-bell';
 import { Dialog } from '../../shared/ui/dialog/dialog';
 import { Menu } from '../../shared/ui/menu/menu';
 import { Feedback } from '../../shared/ui/feedback/feedback';
@@ -47,6 +48,7 @@ import { Loading } from '../../shared/ui/loading/loading';
     EmptyState,
     Dialog,
     SessionAccountPanel,
+    NotificationBell,
   ],
   selector: 'app-shell',
   styleUrl: './app-shell.scss',
@@ -121,6 +123,7 @@ export class AppShell {
       if (current.includes('/integrations')) return 'Integrations';
       if (current.includes('/settings')) return 'Workspace settings';
       if (current.endsWith('/decisions')) return 'Decision Ledger';
+      if (current.endsWith('/calendar')) return 'Team calendar';
       if (current.endsWith('/history')) return 'History';
       if (current.endsWith('/transcript')) return 'Transcript';
       if (current.includes('/outcomes/')) return 'Outcome review';
@@ -155,6 +158,7 @@ export class AppShell {
             { label: 'Meetings', path: base + '/meetings', icon: 'meeting' },
             { label: 'Review inbox', path: base + '/review', icon: 'inbox' },
             { label: 'Decision Ledger', path: base + '/decisions', icon: 'checkCircle' },
+            { label: 'Team calendar', path: base + '/calendar', icon: 'calendar' },
             { label: 'History', path: base + '/history', icon: 'clock' },
             { label: 'Integrations', path: base + '/integrations', icon: 'link' },
           ]

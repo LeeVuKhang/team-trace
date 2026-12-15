@@ -1,0 +1,59 @@
+<main class="invitation" id="main">
+  <section class="card" aria-labelledby="invitation-title">
+    <span class="mark" aria-hidden="true"><app-icon name="users" /></span>
+    @switch (state()) {
+      @case ('loading') {
+        <h1 id="invitation-title">Checking your invitation…</h1>
+      }
+      @case ('signin') {
+        <h1 id="invitation-title">You're invited to TeamTrace</h1>
+        <p>Sign in with the account the invitation was sent to. You'll come back here to join.</p>
+        <a ttButton routerLink="/login" [queryParams]="{ returnUrl: '/app/invitation' }">
+          Sign in to continue
+        </a>
+      }
+      @case ('ready') {
+        @if (preview(); as invite) {
+          <h1 id="invitation-title">Join {{ invite.workspaceName }}</h1>
+          <p>
+            @if (invite.invitedBy) {
+              <strong>{{ invite.invitedBy }}</strong> invited you
+            } @else {
+              You were invited
+            }
+            as <strong>{{ invite.role }}</strong
+            >.
+          </p>
+          @if (invite.alreadyMember) {
+            <app-feedback message="You're already a member of this workspace." />
+            <a ttButton routerLink="/app/workspaces" (click)="forget()">Open workspaces</a>
+          } @else if (invite.status !== 'pending') {
+            <app-feedback
+              tone="error"
+              [message]="
+                invite.status === 'expired'
+                  ? 'This invitation has expired. Ask the workspace owner for a new link.'
+                  : 'This invitation link is no longer valid.'
+              "
+            />
+          } @else if (invite.emailMismatch) {
+            <app-feedback
+              tone="error"
+              message="This invitation was sent to a different email. Sign out and sign in with the invited account."
+            />
+          } @else {
+            <p class="muted">Link expires {{ invite.expiresAt | date: 'MMM d, y, h:mm a' }}.</p>
+            <button ttButton type="button" [disabled]="busy()" (click)="accept()">
+              <app-icon name="check" /> Accept and join
+            </button>
+          }
+        }
+      }
+      @case ('invalid') {
+        <h1 id="invitation-title">Invitation unavailable</h1>
+        <a ttButton="secondary" routerLink="/app/workspaces" (click)="forget()">Go to workspaces</a>
+      }
+    }
+    <app-feedback tone="error" [message]="error()" />
+  </section>
+</main>

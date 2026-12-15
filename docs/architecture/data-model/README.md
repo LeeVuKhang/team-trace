@@ -23,7 +23,7 @@ Giữ một backend dạng modular monolith, API và worker như repository hi�
 | Lõi bắt buộc | Tài khoản từ OIDC, thành viên workspace, nhập VTT, transcript bất biến theo phiên bản, AI draft, bằng chứng, sửa/duyệt và lịch sử | 12 bảng nghiệp vụ lõi và 1 bảng kỹ thuật outbox |
 | Hoàn tất luồng FR-09 | Bàn giao task tới **một** đích được cấu hình; lưu kết quả, lỗi và chống gửi lặp trong phạm vi có thể bảo đảm | Thêm `integration_connection`, `task_handoff`: tổng 15 bảng |
 | Thứ yếu FR-11 | Decision Ledger và quan hệ quyết định thay thế | Dùng `outcome.kind = Decision` và self-FK; không thêm một phân hệ lớn |
-| Hoãn | Bot tham gia họp, audio/video, Whisper, voice profile, live transcription, calendar, custom template designer, chat/RAG, vector search, invitation email, notification center, analytics, billing, task board, đồng bộ task hai chiều | Không tạo bảng trước cho các khả năng này |
+| Hoãn | Bot tham gia họp, audio/video, Whisper, voice profile, live transcription, calendar, custom template designer, chat/RAG, vector search, gửi email mời tự động, analytics, billing, task board, đồng bộ task hai chiều | Không tạo bảng trước cho các khả năng này |
 
 Lõi vẫn dùng RabbitMQ theo định hướng repository. `outbox_message` là bảng kỹ thuật để không mất yêu cầu xử lý giữa DB và queue, không phải một chức năng sản phẩm mới. Một outbox dispatcher trong worker là đủ; không cần event sourcing, workflow engine hoặc microservices bổ sung.
 
@@ -157,6 +157,8 @@ Archive meeting/workspace làm ngừng tạo phân tích, sửa/duyệt/handoff 
 | Yêu cầu handoff Task đã Confirmed | Có | Có | Không | Không |
 | Archive meeting | Có | Có | Không | Không |
 | Quản trị member/role, connection và archive workspace | Có | Không | Không | Không |
+
+Bổ sung 2026-12-14 (người dùng chọn, trước đây thuộc mục Hoãn): Owner mời người qua link dùng một lần (`workspace_invitation`: chỉ lưu SHA-256 của token, hết hạn 7 ngày, có thể thu hồi, vai trò Manager/Member/Viewer; không tạo Owner qua link) và quản lý role/trạng thái thành viên trên trang Members. Link là thông tin xác thực; email claim của provider không được coi là đã xác minh, chỉ dùng để từ chối khi rõ ràng là tài khoản khác. TeamTrace không tự gửi email. Chuông thông báo đọc từ `activity_event` trong các workspace đang active của người dùng; `notification_state` chỉ lưu thời điểm đã xem. Thông báo không cấp quyền cho thao tác nào.
 
 Không cho vô hiệu hóa/hạ quyền Owner active cuối cùng. Việc tạo workspace và gán Owner đầu tiên phải atomic. Member bị vô hiệu hóa vẫn được giữ trong dữ liệu lịch sử. Nếu owner của task không còn active, giữ trách nhiệm đã ghi nhận nhưng báo “cần xem lại người phụ trách”; chặn handoff mới, không âm thầm chuyển owner sang người khác.
 

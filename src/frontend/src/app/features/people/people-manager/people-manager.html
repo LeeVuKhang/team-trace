@@ -1,0 +1,181 @@
+@let data = people();
+<app-feedback tone="error" [message]="error()" />
+<app-feedback [message]="notice()" />
+
+@if (data && data.canManage) {
+  <app-settings-section
+    title="Invite people"
+    description="Create a single-use link for one email address. It expires in 7 days."
+  >
+    <form class="invite-form" (ngSubmit)="invite()">
+      <app-form-field fieldId="invite-email" label="Email address">
+        <input
+          class="tt-input"
+          id="invite-email"
+          name="email"
+          type="email"
+          autocomplete="off"
+          maxlength="254"
+          required
+          placeholder="name@company.com"
+          [ngModel]="email()"
+          (ngModelChange)="email.set($event)"
+        />
+      </app-form-field>
+      <app-form-field fieldId="invite-role" label="Role" [hint]="roleHelp[role()]">
+        <select
+          class="tt-input"
+          id="invite-role"
+          name="role"
+          [ngModel]="role()"
+          (ngModelChange)="role.set($event)"
+        >
+          @for (option of inviteRoles; track option) {
+            <option [value]="option">{{ option }}</option>
+          }
+        </select>
+      </app-form-field>
+      <button ttButton [disabled]="busy() || !email().trim()">
+        <app-icon name="link" /> Create invite link
+      </button>
+    </form>
+
+    @if (link(); as created) {
+      <div class="invite-link" role="group" aria-label="New invite link">
+        <p>
+          Send this link to <strong>{{ created.email }}</strong
+          >. They sign in with that account to join.
+        </p>
+        <div class="invite-link-row">
+          <input
+            class="tt-input"
+            readonly
+            aria-label="Invite link"
+            [value]="created.url"
+            (focus)="$any($event.target).select()"
+          />
+          <button ttButton="secondary" type="button" (click)="copy(created.url)">
+            <app-icon name="copy" /> {{ copied() ? 'Copied' : 'Copy link' }}
+          </button>
+          <a ttButton="secondary" [href]="mailto(created.email, created.url)">
+            <app-icon name="mail" /> Email invite
+          </a>
+        </div>
+      </div>
+    }
+
+    @if (data.invitations.length) {
+      <h3 class="list-heading">Pending invitations</h3>
+      <ul class="tt-list" aria-label="Pending invitations">
+        @for (invitation of data.invitations; track invitation.id) {
+          <li class="tt-row person">
+            <span class="tt-monogram" aria-hidden="true"><app-icon name="mail" /></span>
+            <div class="tt-row-main">
+              <strong>{{ invitation.email }}</strong>
+              <small
+                >{{ invitation.role }} · expires {{ invitation.expiresAt | date: 'MMM d, h:mm a' }}
+                @if (invitation.invitedBy) {
+                  · invited by {{ invitation.invitedBy }}
+                }
+              </small>
+            </div>
+            <app-status-tag label="Pending" tone="draft" />
+            <button
+              ttButton="quiet"
+              type="button"
+              [disabled]="busy()"
+              (click)="revoke(invitation.id, invitation.email)"
+            >
+              Revoke
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </app-settings-section>
+}
+
+<app-settings-section
+  title="People"
+  [description]="
+    activeCount() +
+    (activeCount() === 1 ? ' active member' : ' active members') +
+    (data?.canManage ? '. Change roles or remove access here.' : '.')
+  "
+>
+  <app-form-field fieldId="member-name" label="Search people">
+    <input
+      class="tt-input"
+      id="member-name"
+      name="search"
+      type="search"
+      maxlength="200"
+      [ngModel]="search()"
+      (ngModelChange)="search.set($event)"
+    />
+  </app-form-field>
+  @if (loading() && !data) {
+    <p role="status">Loading people…</p>
+  }
+  @if (data) {
+    <ul class="tt-list people" aria-label="Workspace members">
+      @for (person of members(); track person.id) {
+        <li class="tt-row person" [class.inactive]="person.status === 'Inactive'">
+          <span class="tt-monogram" aria-hidden="true">{{ initials(person) }}</span>
+          <div class="tt-row-main">
+            <strong
+              >{{ name(person) }}
+              @if (person.isYou) {
+                <span class="you">(you)</span>
+              }
+            </strong>
+            @if (person.email) {
+              <small>{{ person.email }}</small>
+            }
+          </div>
+          @if (person.status === 'Inactive') {
+            <app-status-tag label="Removed" tone="rejected" />
+          }
+          @if (data.canManage) {
+            <label class="sr-only" [for]="'role-' + person.id">Role for {{ name(person) }}</label>
+            <select
+              class="tt-input role-select"
+              [id]="'role-' + person.id"
+              [disabled]="busy() || person.status === 'Inactive'"
+              [ngModel]="person.role"
+              (ngModelChange)="changeRole(person, $event)"
+            >
+              @for (option of roles; track option) {
+                <option [value]="option">{{ option }}</option>
+              }
+            </select>
+            @if (person.status === 'Active') {
+              <button
+                ttButton="quiet"
+                type="button"
+                [disabled]="busy() || person.isYou"
+                [title]="person.isYou ? 'You cannot remove yourself' : 'Remove access'"
+                (click)="setActive(person, false)"
+              >
+                Remove
+              </button>
+            } @else {
+              <button
+                ttButton="quiet"
+                type="button"
+                [disabled]="busy()"
+                (click)="setActive(person, true)"
+              >
+                Restore
+              </button>
+            }
+          } @else {
+            <app-status-tag [label]="person.role" />
+          }
+        </li>
+      } @empty {
+        <li class="tt-row">{{ search() ? 'No people match this search.' : 'No members yet.' }}</li>
+      }
+    </ul>
+  }
+</app-settings-section>

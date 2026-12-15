@@ -15,7 +15,7 @@ public interface IMicrosoftTokenProtection
 
 public sealed class MicrosoftAccountStore(
     TeamTraceDbContext db, IOptions<MicrosoftGraphOptions> configured, IMicrosoftTokenProtection protection,
-    MicrosoftGraphClient graph, TimeProvider clock) : IMicrosoftAccounts
+    MicrosoftGraphClient graph, TimeProvider clock, OutlookCalendarScheduler calendar) : IMicrosoftAccounts
 {
     public bool Enabled => configured.Value.Enabled;
 
@@ -28,7 +28,7 @@ public sealed class MicrosoftAccountStore(
         try { _ = protection.Unprotect(row.ProtectedTokens); }
         catch (CryptographicException) { return new("reconnect", row.ConnectionId, row.Account, row.TenantId); }
         return new(row.NeedsReconnect ? "reconnect" : "connected", row.ConnectionId, row.Account, row.TenantId,
-            MicrosoftScopes.Parse(row.Scopes));
+            MicrosoftScopes.Parse(row.Scopes), row.AutoCalendarSync);
     }
 
     public async Task ConnectAsync(MicrosoftIdentity identity, Guid? expectedConnection, MicrosoftGrant grant, CancellationToken ct)
@@ -83,9 +83,35 @@ public sealed class MicrosoftAccountStore(
             row.Scopes = "";
             row.ProtectedTokens = null;
             row.NeedsReconnect = false;
+            row.AutoCalendarSync = false;
             await db.SaveChangesAsync(ct);
         }
         await transaction.CommitAsync(ct);
+    }
+
+    public async Task<MicrosoftAccount> SetCalendarSyncAsync(MicrosoftIdentity identity, bool enabled, CancellationToken ct)
+    {
+        EnsureEnabled();
+        await using (var transaction = await db.Database.BeginTransactionAsync(ct))
+        {
+            await LockAsync(identity.UserId, ct);
+            var row = await db.MicrosoftConnections.SingleOrDefaultAsync(x => x.UserId == identity.UserId, ct);
+            if (row is null || row.ProtectedTokens is null || !Matches(row, identity) || row.NeedsReconnect)
+                throw new MicrosoftGraphException(409, "MicrosoftReconnectRequired");
+            if (enabled && !MicrosoftScopes.Allows(MicrosoftScopes.Parse(row.Scopes), MicrosoftScopes.WriteCalendar))
+                throw new MicrosoftGraphException(403, "MicrosoftPermissionRequired");
+            var turnedOn = enabled && !row.AutoCalendarSync;
+            row.AutoCalendarSync = enabled;
+            await db.SaveChangesAsync(ct);
+            // Queue items that are already confirmed or scheduled, so turning sync on is not only forward-looking.
+            if (turnedOn)
+            {
+                await calendar.BackfillAsync(identity.UserId, ct);
+                await db.SaveChangesAsync(ct);
+            }
+            await transaction.CommitAsync(ct);
+        }
+        return await StatusAsync(identity, ct);
     }
 
     // Keep a personal connection stable for the entire provider operation, including refresh.

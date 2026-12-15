@@ -36,6 +36,23 @@ export interface EvidenceView extends Evidence {
   endMs: number;
   content: string;
 }
+/** One transcript segment shown once, with every reason it was cited (content, owner, due date). */
+export interface EvidenceGroup extends Omit<EvidenceView, 'purpose'> {
+  purposes: Purpose[];
+}
+/** Groups evidence by segment in first-cited order, so a segment cited for several purposes is listed once. */
+export function groupEvidence(items: readonly EvidenceView[]): EvidenceGroup[] {
+  const groups = new Map<string, EvidenceGroup>();
+  for (const { purpose, ...segment } of items) {
+    const group = groups.get(segment.segmentId);
+    if (!group) groups.set(segment.segmentId, { ...segment, purposes: [purpose] });
+    else if (!group.purposes.includes(purpose)) group.purposes.push(purpose);
+  }
+  return [...groups.values()];
+}
+export function evidencePurposeLabel(purpose: Purpose): string {
+  return purpose === 'Owner' ? 'Assignment' : purpose === 'DueDate' ? 'Due date' : 'Content';
+}
 export interface DraftContent {
   title: string;
   body: string;
@@ -146,6 +163,10 @@ export function activityLabel(action: string): string {
   if (action === 'OutlookMeetingImported') return 'Imported Outlook meeting';
   if (action === 'OutlookDraftSaved') return 'Saved Outlook draft';
   if (action === 'OutlookFollowUpCreated') return 'Created Outlook follow-up';
+  if (action === 'OutlookCalendarSynced') return 'Added to Outlook calendar';
+  if (action === 'InvitationCreated') return 'Created an invite link';
+  if (action === 'InvitationAccepted') return 'Joined via invitation';
+  if (action === 'InvitationRevoked') return 'Revoked an invite link';
   return action.replace(
     /([a-z0-9])([A-Z])/g,
     (_, previous: string, upper: string) => previous + ' ' + upper.toLowerCase(),

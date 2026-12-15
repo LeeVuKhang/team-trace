@@ -25,7 +25,12 @@ export function accountSection(value: string | null | undefined): AccountSection
 }
 
 export function accountReturnUrl(value: string | null | undefined): string {
-  if (value === '/account/profile' || value === '/account/security' || value === '/app/workspaces')
+  if (
+    value === '/account/profile' ||
+    value === '/account/security' ||
+    value === '/app/workspaces' ||
+    value === '/app/invitation'
+  )
     return value;
   if (!value || /[\s%\\]/u.test(value)) return '/account/profile';
   const id = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
@@ -41,7 +46,7 @@ export function accountReturnUrl(value: string | null | undefined): string {
   const deep = new RegExp(
     '^' +
       root +
-      '(?:/home|/review|/meetings|/history|/settings(?:/(?:general|members|integrations))?' +
+      '(?:/home|/review|/meetings|/calendar|/history|/settings(?:/(?:general|members|integrations))?' +
       '|/integrations(?:/[a-z][a-z0-9-]{0,63})?' +
       '|/decisions(?:\\?meetingId=' +
       id +

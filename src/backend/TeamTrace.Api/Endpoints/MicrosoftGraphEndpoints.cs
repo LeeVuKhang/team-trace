@@ -31,6 +31,8 @@ internal static partial class MicrosoftGraphEndpoints
             await accounts.DisconnectAsync(RequireIdentity(context), context.RequestAborted);
             return Results.NoContent();
         });
+        account.MapPost("/calendar-sync", async (CalendarSyncRequest request, HttpContext context, IMicrosoftAccounts accounts) =>
+            await accounts.SetCalendarSyncAsync(RequireIdentity(context), request.Enabled, context.RequestAborted));
         MapCalendar(app);
         MapExport(app);
     }
@@ -58,4 +60,5 @@ internal static partial class MicrosoftGraphEndpoints
         extensions: new Dictionary<string, object?> { ["code"] = code });
 
     private sealed record ConsentRequest(string Scope);
+    private sealed record CalendarSyncRequest(bool Enabled);
 }

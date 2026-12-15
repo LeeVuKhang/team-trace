@@ -28,7 +28,7 @@ public sealed class MicrosoftGraphException(int status, string code) : Exception
 
 public sealed record MicrosoftIdentity(Guid UserId, string Issuer, string Subject);
 public sealed record MicrosoftAccount(string Status, Guid? ConnectionId = null, string? Account = null,
-    Guid? TenantId = null, string[]? Scopes = null);
+    Guid? TenantId = null, string[]? Scopes = null, bool AutoCalendar = false);
 public sealed record MicrosoftGrant(Guid TenantId, Guid ObjectId, string? Account, string AccessToken,
     string RefreshToken, DateTimeOffset ExpiresAt, string[] Scopes);
 
@@ -38,4 +38,7 @@ public interface IMicrosoftAccounts
     Task<MicrosoftAccount> StatusAsync(MicrosoftIdentity identity, CancellationToken ct);
     Task ConnectAsync(MicrosoftIdentity identity, Guid? expectedConnection, MicrosoftGrant grant, CancellationToken ct);
     Task DisconnectAsync(MicrosoftIdentity identity, CancellationToken ct);
+
+    /// <summary>Turns automatic Outlook calendar entries for confirmed tasks and scheduled meetings on or off.</summary>
+    Task<MicrosoftAccount> SetCalendarSyncAsync(MicrosoftIdentity identity, bool enabled, CancellationToken ct);
 }

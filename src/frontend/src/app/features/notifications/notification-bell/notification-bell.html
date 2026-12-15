@@ -1,0 +1,49 @@
+<button
+  type="button"
+  class="bell"
+  [attr.aria-expanded]="open()"
+  aria-controls="notification-panel"
+  [attr.aria-label]="'Notifications' + (badge() ? ', ' + feed().unreadCount + ' unread' : '')"
+  title="Notifications"
+  (click)="toggle()"
+>
+  <app-icon name="bell" />
+  @if (badge()) {
+    <span class="badge" aria-hidden="true">{{ badge() }}</span>
+  }
+</button>
+@if (open()) {
+  <section id="notification-panel" class="panel" aria-label="Notifications">
+    <header>
+      <h2>Notifications</h2>
+    </header>
+    @if (unavailable()) {
+      <p class="empty">Notifications are unavailable right now.</p>
+    }
+    <ul>
+      @for (item of feed().items; track item.id) {
+        <li [class.unread]="item.unread">
+          <a [routerLink]="link(item)" (click)="open.set(false)">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="body">
+              <strong>{{ text(item) }}</strong>
+              <small>
+                @if (item.meetingTitle) {
+                  {{ item.meetingTitle }} ·
+                }
+                {{ item.workspaceName }}
+              </small>
+              <time [attr.datetime]="item.occurredAt">{{
+                item.occurredAt | date: 'MMM d, h:mm a'
+              }}</time>
+            </span>
+          </a>
+        </li>
+      } @empty {
+        @if (!unavailable()) {
+          <li class="empty">You're all caught up.</li>
+        }
+      }
+    </ul>
+  </section>
+}

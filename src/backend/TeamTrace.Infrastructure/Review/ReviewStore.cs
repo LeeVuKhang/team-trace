@@ -5,11 +5,13 @@ using TeamTrace.Application.Review;
 using TeamTrace.Domain.Intake;
 using TeamTrace.Domain.Outcomes;
 using TeamTrace.Domain.Review;
+using TeamTrace.Infrastructure.MicrosoftGraph;
 using TeamTrace.Infrastructure.Persistence;
 
 namespace TeamTrace.Infrastructure.Review;
 
-public sealed class ReviewStore(TeamTraceDbContext db, IWorkspaceAuthorization authorization, TimeProvider clock) : IReviewStore
+public sealed class ReviewStore(TeamTraceDbContext db, IWorkspaceAuthorization authorization, TimeProvider clock,
+    OutlookCalendarScheduler calendar) : IReviewStore
 {
     public async Task<T> MutateAsync<T>(Guid user, Guid workspace, Guid meeting, Guid? outcome,
         Func<ReviewState, IReviewTransaction, CancellationToken, Task<T>> action, CancellationToken ct)
@@ -31,6 +33,10 @@ public sealed class ReviewStore(TeamTraceDbContext db, IWorkspaceAuthorization a
         try
         {
             var response = await action(state, new Writer(db, state, clock), ct);
+            // Queue the owner's automatic Outlook entry in the same transaction as the confirmation.
+            if (result is { Kind: OutcomeKind.Task, ReviewStatus: ReviewStatus.Confirmed } && latest is not null &&
+                db.Entry(result).Property(x => x.ReviewStatus).OriginalValue != ReviewStatus.Confirmed)
+                await calendar.TaskConfirmedAsync(result, latest, ct);
             await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return response;
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException

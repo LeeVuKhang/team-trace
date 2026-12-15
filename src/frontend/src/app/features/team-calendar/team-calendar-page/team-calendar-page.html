@@ -1,0 +1,118 @@
+<app-page-header
+  [eyebrow]="space.workspace()?.name ?? ''"
+  title="Team calendar"
+  description="Upcoming meetings and confirmed task due dates for the whole team."
+/>
+@if (autoSync() === false) {
+  <p class="sync-note" role="note">
+    Want these in Outlook and Microsoft Teams? Open your account panel and turn on
+    <strong>automatic Outlook calendar</strong>.
+    <a class="text-link" routerLink="." [queryParams]="{ account: 'profile' }">Open account</a>
+  </p>
+} @else if (autoSync()) {
+  <p class="sync-note on" role="note">
+    Automatic Outlook calendar is on. Your confirmed tasks and new team meetings are added for you.
+  </p>
+}
+<section class="tt-panel calendar" aria-label="Team calendar" [attr.aria-busy]="busy()">
+  <div class="calendar-toolbar">
+    <h2>{{ month() | date: 'MMMM y' }}</h2>
+    <div class="calendar-nav">
+      <button ttButton="secondary" type="button" (click)="move(-1)" aria-label="Previous month">
+        ‹
+      </button>
+      <button ttButton="secondary" type="button" (click)="move(0)">Today</button>
+      <button ttButton="secondary" type="button" (click)="move(1)" aria-label="Next month">
+        ›
+      </button>
+    </div>
+  </div>
+  @if (error()) {
+    <div class="calendar-message">
+      <app-feedback tone="error" [message]="error()" />
+      <button ttButton="secondary" type="button" (click)="load()">Try again</button>
+    </div>
+  }
+  <div class="grid" role="grid" aria-label="Month view">
+    @for (name of weekdays; track name) {
+      <div class="weekday" role="columnheader">{{ name }}</div>
+    }
+    @for (day of days(); track day.key) {
+      <div class="day" role="gridcell" [class.outside]="!day.inMonth" [class.today]="day.today">
+        <span class="date">{{ day.date | date: 'd' }}</span>
+        @for (item of day.items; track item.kind + item.id) {
+          <a class="entry" [class.task]="item.kind === 'task'" [routerLink]="itemRoute(item)">
+            <span class="entry-title">
+              @if (item.kind === 'meeting') {
+                {{ item.startsAt | date: 'shortTime' }} ·
+              } @else {
+                Due ·
+              }
+              {{ item.title }}
+            </span>
+            @if (outlookLabel(item.outlookStatus); as label) {
+              <span class="badge" [class.failed]="item.outlookStatus === 'failed'">{{
+                label
+              }}</span>
+            }
+          </a>
+        }
+      </div>
+    }
+  </div>
+</section>
+<section class="tt-panel agenda" aria-label="This month">
+  <h2>This month</h2>
+  @if (busy() && !items().length) {
+    <p role="status">Loading calendar…</p>
+  } @else if (!agenda().length) {
+    <p>No meetings or confirmed tasks with due dates this month.</p>
+  }
+  <ul class="tt-list">
+    @for (day of agenda(); track day.key) {
+      @for (item of day.items; track item.kind + item.id) {
+        <li>
+          <span class="when">
+            {{ day.date | date: 'EEE d MMM' }}
+            @if (item.startsAt) {
+              · {{ item.startsAt | date: 'shortTime' }}
+            }
+          </span>
+          <span class="what">
+            <a class="text-link" [routerLink]="itemRoute(item)">
+              {{ item.kind === 'task' ? 'Task: ' : 'Meeting: ' }}{{ item.title }}
+            </a>
+            @if (item.kind === 'task') {
+              <small>
+                {{ item.assignedToMe ? 'Assigned to you' : (item.ownerName ?? 'No owner') }} · from
+                {{ item.meetingTitle }}
+              </small>
+            }
+          </span>
+          <span class="where">
+            @if (outlookLabel(item.outlookStatus); as label) {
+              @if (item.outlookLink && item.outlookStatus === 'synced') {
+                <a class="badge" [href]="item.outlookLink" target="_blank" rel="noopener noreferrer"
+                  >{{ label }} ↗</a
+                >
+              } @else {
+                <span class="badge" [class.failed]="item.outlookStatus === 'failed'">{{
+                  label
+                }}</span>
+              }
+            }
+            @if (item.teamsJoinUrl) {
+              <a
+                class="text-link"
+                [href]="item.teamsJoinUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Join in Teams</a
+              >
+            }
+          </span>
+        </li>
+      }
+    }
+  </ul>
+</section>

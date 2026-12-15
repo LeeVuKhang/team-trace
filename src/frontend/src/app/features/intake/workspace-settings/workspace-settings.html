@@ -22,47 +22,5 @@
   </app-settings-section>
 }
 @if (section() === 'members') {
-  <app-settings-section title="People" description="Active members of this workspace.">
-    <form class="search-form" (ngSubmit)="find()">
-      <app-form-field fieldId="member-name" label="Search by name">
-        <input
-          class="tt-input"
-          id="member-name"
-          name="search"
-          type="search"
-          maxlength="200"
-          [(ngModel)]="query"
-        />
-      </app-form-field>
-      <button ttButton="secondary"><app-icon name="search" /> Search</button>
-    </form>
-    @if (members.isLoading()) {
-      <p role="status">Loading people…</p>
-    }
-    @if (members.error()) {
-      <app-feedback tone="error" [message]="errorText(members.error())" />
-      <button ttButton="secondary" (click)="members.reload()">Try again</button>
-    }
-    <app-feedback tone="error" [message]="error()" />
-    @if (members.hasValue()) {
-      @let data = members.value();
-      <ul class="tt-list" aria-label="Active members">
-        @for (member of data.items; track member.id) {
-          <li class="tt-row">
-            <span class="tt-monogram" aria-hidden="true">{{ initials(member) }}</span>
-            <div class="tt-row-main">{{ member.displayName || 'Workspace member' }}</div>
-          </li>
-        } @empty {
-          <li class="tt-row">
-            {{ search() ? 'No members match this search.' : 'No active members found.' }}
-          </li>
-        }
-      </ul>
-      @if (data.nextCursor) {
-        <button ttButton="secondary" [disabled]="busy()" (click)="moreMembers(data)">
-          Load more people
-        </button>
-      }
-    }
-  </app-settings-section>
+  <app-people-manager />
 }

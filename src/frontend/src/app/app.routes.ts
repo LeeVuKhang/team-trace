@@ -254,6 +254,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'calendar',
+        title: 'Team calendar | TeamTrace',
+        loadComponent: () =>
+          import('./features/team-calendar/team-calendar-page/team-calendar-page').then(
+            (m) => m.TeamCalendarPage,
+          ),
+      },
+      {
         path: 'history',
         title: 'Workspace history | TeamTrace',
         loadComponent: () =>
@@ -320,6 +328,13 @@ export const routes: Routes = [
     component: LandingPage,
   },
   { path: 'login', title: 'Sign in | TeamTrace', loadComponent: authPage },
+  {
+    // Not behind authGuard: the page keeps the invite token across sign-in itself.
+    path: 'app/invitation',
+    title: 'Workspace invitation | TeamTrace',
+    loadComponent: () =>
+      import('./features/people/invitation-page/invitation-page').then((m) => m.InvitationPage),
+  },
   {
     path: 'session-ended',
     title: 'Session ended | TeamTrace',

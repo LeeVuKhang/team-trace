@@ -26,6 +26,9 @@ public sealed class TeamTraceDbContext(DbContextOptions<TeamTraceDbContext> opti
     public DbSet<TeamTrace.Domain.Handoff.TaskHandoff> Handoffs => Set<TeamTrace.Domain.Handoff.TaskHandoff>();
     public DbSet<MicrosoftExportOperation> MicrosoftExports => Set<MicrosoftExportOperation>();
     public DbSet<MicrosoftConnection> MicrosoftConnections => Set<MicrosoftConnection>();
+    public DbSet<OutlookCalendarSync> OutlookCalendarSyncs => Set<OutlookCalendarSync>();
+    public DbSet<WorkspaceInvitation> Invitations => Set<WorkspaceInvitation>();
+    public DbSet<TeamTrace.Infrastructure.Notifications.NotificationState> NotificationStates => Set<TeamTrace.Infrastructure.Notifications.NotificationState>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<AppUser>().ToTable("app_user").HasKey(x => x.Id);
@@ -69,6 +72,41 @@ public sealed class TeamTraceDbContext(DbContextOptions<TeamTraceDbContext> opti
         });
         export.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
         export.HasOne<Meeting>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MeetingId }).HasPrincipalKey(x => new { x.WorkspaceId, x.Id });
+        var calendar = modelBuilder.Entity<OutlookCalendarSync>();
+        calendar.ToTable("outlook_calendar_sync", t =>
+        {
+            t.HasCheckConstraint("outlook_calendar_sync_kind", "item_kind IN ('task','meeting') AND (item_kind <> 'meeting' OR item_id = meeting_id)");
+            t.HasCheckConstraint("outlook_calendar_sync_status", "status IN ('pending','processing','synced','failed','skipped') AND attempts >= 0");
+            t.HasCheckConstraint("outlook_calendar_sync_lease", "(status = 'processing') = (lease_until IS NOT NULL)");
+        });
+        calendar.Property(x => x.ItemKind).HasMaxLength(16);
+        calendar.Property(x => x.Status).HasMaxLength(16);
+        calendar.Property(x => x.Code).HasMaxLength(80);
+        calendar.Property(x => x.WebLink).HasMaxLength(2048);
+        calendar.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        calendar.HasOne<Meeting>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.MeetingId }).HasPrincipalKey(x => new { x.WorkspaceId, x.Id });
+        calendar.HasIndex(x => new { x.UserId, x.ItemKind, x.ItemId }).IsUnique();
+        calendar.HasIndex(x => new { x.Status, x.AvailableAt });
+        calendar.HasIndex(x => new { x.WorkspaceId, x.UserId });
+        var invitation = modelBuilder.Entity<WorkspaceInvitation>();
+        invitation.ToTable("workspace_invitation", t =>
+        {
+            t.HasCheckConstraint("invitation_version", "version > 0");
+            t.HasCheckConstraint("invitation_role", "role IN ('Manager','Member','Viewer')");
+            t.HasCheckConstraint("invitation_status", "status IN ('Pending','Accepted','Revoked') AND ((status = 'Pending') = (closed_at IS NULL)) AND ((status = 'Accepted') = (accepted_by_user_id IS NOT NULL))");
+        });
+        invitation.Property(x => x.Email).HasMaxLength(WorkspaceInvitation.MaxEmailLength);
+        invitation.Property(x => x.TokenHash).HasMaxLength(64);
+        invitation.Property(x => x.Role).HasConversion<string>().HasMaxLength(16);
+        invitation.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+        invitation.HasIndex(x => x.TokenHash).IsUnique();
+        invitation.HasIndex(x => new { x.WorkspaceId, x.Status, x.CreatedAt });
+        invitation.HasOne<Workspace>().WithMany().HasForeignKey(x => x.WorkspaceId);
+        invitation.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CreatedByUserId);
+        invitation.HasOne<AppUser>().WithMany().HasForeignKey(x => x.AcceptedByUserId);
+        var notification = modelBuilder.Entity<TeamTrace.Infrastructure.Notifications.NotificationState>();
+        notification.ToTable("notification_state").HasKey(x => x.UserId);
+        notification.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
         AnalysisMapping.Configure(modelBuilder);
         HandoffMapping.Configure(modelBuilder);
         foreach (var entity in modelBuilder.Model.GetEntityTypes())

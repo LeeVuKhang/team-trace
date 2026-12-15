@@ -151,17 +151,24 @@
           <b>{{ pageLabel() }}</b>
         </div>
       </div>
-      @if (session?.workspace(); as workspace) {
-        @if (pageLabel() === 'Home' && session?.access()?.canWrite && !workspace.archivedAt) {
-          <a
-            class="topbar-action"
-            ttButton
-            [routerLink]="[session?.route(), 'meetings']"
-            [queryParams]="{ create: 1 }"
-          >
-            <app-icon name="plus" /> Create meeting
-          </a>
-        }
+      @if (production) {
+        <div class="topbar-actions">
+          @if (session?.workspace(); as workspace) {
+            @if (pageLabel() === 'Home' && session?.access()?.canWrite && !workspace.archivedAt) {
+              <a
+                class="topbar-action"
+                ttButton
+                [routerLink]="[session?.route(), 'meetings']"
+                [queryParams]="{ create: 1 }"
+              >
+                <app-icon name="plus" /> Create meeting
+              </a>
+            }
+          }
+          @if (!signedOut()) {
+            <app-notification-bell />
+          }
+        </div>
       }
       @if (directory; as demo) {
         <nav class="utilities" aria-label="Utilities">
