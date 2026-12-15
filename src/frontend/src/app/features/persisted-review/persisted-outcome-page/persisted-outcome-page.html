@@ -184,7 +184,7 @@
         <aside class="detail-card evidence-panel" aria-labelledby="outcome-evidence-heading">
           <header class="evidence-header">
             <h2 id="outcome-evidence-heading">Transcript evidence</h2>
-            <span class="evidence-count">{{ snap.evidence.length }}</span>
+            <span class="evidence-count">{{ evidenceGroups().length }}</span>
           </header>
           <div
             class="review-scroll-window"
@@ -196,9 +196,9 @@
             <ul class="evidence-list">
               @for (
                 item of evidenceExpanded()
-                  ? snap.evidence
-                  : snap.evidence.slice(0, evidencePreviewCount);
-                track item.segmentId + item.purpose
+                  ? evidenceGroups()
+                  : evidenceGroups().slice(0, evidencePreviewCount);
+                track item.segmentId
               ) {
                 <li>
                   <button
@@ -207,7 +207,7 @@
                     (click)="openEvidence(item.segmentId)"
                     [attr.aria-pressed]="evidence()?.id === item.segmentId"
                     [attr.aria-label]="
-                      item.purpose +
+                      item.purposes.map(purposeLabel).join(', ') +
                       ' · segment ' +
                       item.sequenceNo +
                       ' · ' +
@@ -225,10 +225,10 @@
                         : item.content
                     }}
                   </blockquote>
-                  @if (item.purpose !== 'Content') {
-                    <span class="evidence-purpose">{{
-                      item.purpose === 'Owner' ? 'Assignment' : 'Due date'
-                    }}</span>
+                  @for (purpose of item.purposes; track purpose) {
+                    @if (purpose !== 'Content') {
+                      <span class="evidence-purpose">{{ purposeLabel(purpose) }}</span>
+                    }
                   }
                 </li>
               } @empty {

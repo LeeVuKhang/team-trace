@@ -814,6 +814,87 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TeamTrace.Domain.Intake.WorkspaceInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AcceptedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("accepted_by_user_id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("role");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcceptedByUserId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("WorkspaceId", "Status", "CreatedAt");
+
+                    b.ToTable("workspace_invitation", null, t =>
+                        {
+                            t.HasCheckConstraint("invitation_role", "role IN ('Manager','Member','Viewer')");
+
+                            t.HasCheckConstraint("invitation_status", "status IN ('Pending','Accepted','Revoked') AND ((status = 'Pending') = (closed_at IS NULL)) AND ((status = 'Accepted') = (accepted_by_user_id IS NOT NULL))");
+
+                            t.HasCheckConstraint("invitation_version", "version > 0");
+                        });
+                });
+
             modelBuilder.Entity("TeamTrace.Domain.Intake.WorkspaceMember", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1068,6 +1149,10 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("account");
 
+                    b.Property<bool>("AutoCalendarSync")
+                        .HasColumnType("boolean")
+                        .HasColumnName("auto_calendar_sync");
+
                     b.Property<Guid>("ConnectionId")
                         .HasColumnType("uuid")
                         .HasColumnName("connection_id");
@@ -1166,6 +1251,107 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("microsoft_export_status", "status IN ('pending','unknown','rejected','saved')");
                         });
+                });
+
+            modelBuilder.Entity("TeamTrace.Infrastructure.MicrosoftGraph.OutlookCalendarSync", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("AvailableAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("available_at");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<string>("ItemKind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("item_kind");
+
+                    b.Property<DateTimeOffset?>("LeaseUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_until");
+
+                    b.Property<Guid>("MeetingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("meeting_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("WebLink")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("web_link");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status", "AvailableAt");
+
+                    b.HasIndex("WorkspaceId", "MeetingId");
+
+                    b.HasIndex("WorkspaceId", "UserId");
+
+                    b.HasIndex("UserId", "ItemKind", "ItemId")
+                        .IsUnique();
+
+                    b.ToTable("outlook_calendar_sync", null, t =>
+                        {
+                            t.HasCheckConstraint("outlook_calendar_sync_kind", "item_kind IN ('task','meeting') AND (item_kind <> 'meeting' OR item_id = meeting_id)");
+
+                            t.HasCheckConstraint("outlook_calendar_sync_lease", "(status = 'processing') = (lease_until IS NOT NULL)");
+
+                            t.HasCheckConstraint("outlook_calendar_sync_status", "status IN ('pending','processing','synced','failed','skipped') AND attempts >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("TeamTrace.Infrastructure.Notifications.NotificationState", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("SeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("seen_at");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("notification_state", (string)null);
                 });
 
             modelBuilder.Entity("TeamTrace.Infrastructure.Persistence.AnalysisCheckpoint", b =>
@@ -1388,6 +1574,26 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("TeamTrace.Domain.Intake.WorkspaceInvitation", b =>
+                {
+                    b.HasOne("TeamTrace.Domain.Intake.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AcceptedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TeamTrace.Domain.Intake.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TeamTrace.Domain.Intake.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TeamTrace.Domain.Intake.WorkspaceMember", b =>
                 {
                     b.HasOne("TeamTrace.Domain.Intake.AppUser", null)
@@ -1484,6 +1690,31 @@ namespace TeamTrace.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("WorkspaceId", "MeetingId")
                         .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TeamTrace.Infrastructure.MicrosoftGraph.OutlookCalendarSync", b =>
+                {
+                    b.HasOne("TeamTrace.Domain.Intake.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TeamTrace.Domain.Intake.Meeting", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "MeetingId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TeamTrace.Infrastructure.Notifications.NotificationState", b =>
+                {
+                    b.HasOne("TeamTrace.Domain.Intake.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

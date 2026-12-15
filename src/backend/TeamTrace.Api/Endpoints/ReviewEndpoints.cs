@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using TeamTrace.Application.Calendar;
 using TeamTrace.Application.Review;
 
 namespace TeamTrace.Api.Endpoints;
@@ -29,6 +30,8 @@ public static class ReviewEndpoints
         workspace.MapGet("/decisions", (Guid workspaceId, HttpContext h, IReviewReads reads, [AsParameters] DecisionFilter filter) => reads.DecisionsAsync(User(h), workspaceId, filter, h.RequestAborted));
         workspace.MapGet("/review-inbox", (Guid workspaceId, HttpContext h, IReviewReads reads, int page = 0) =>
             reads.InboxAsync(User(h), workspaceId, page, h.RequestAborted));
+        workspace.MapGet("/team-calendar", (Guid workspaceId, HttpContext h, ITeamCalendar calendar, DateOnly from, DateOnly to) =>
+            calendar.ReadAsync(User(h), workspaceId, from, to, h.RequestAborted));
         workspace.MapGet("/review-access", (Guid workspaceId, HttpContext h, IReviewReads reads) => reads.AccessAsync(User(h), workspaceId, h.RequestAborted));
         workspace.MapGet("/review-members", (Guid workspaceId, HttpContext h, IReviewReads reads, string? search = null, string? cursor = null) => reads.MembersAsync(User(h), workspaceId, search, cursor, h.RequestAborted));
         // Preserve the existing workspace activity array/page contract using the same projection as meeting history.

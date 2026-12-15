@@ -294,6 +294,7 @@ public sealed class MicrosoftOutlookTests
         public string Target { get; set; } = "fixture-folder";
         public bool UnknownDraft { get; set; }
         public bool RefreshRejected { get; set; }
+        public int CalendarFailures { get; set; }
         public ConcurrentQueue<(string Path, JsonElement Body)> Writes { get; } = new();
     }
 
@@ -314,11 +315,16 @@ public sealed class MicrosoftOutlookTests
             {
                 var document = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken);
                 fixture.Writes.Enqueue((uri.AbsolutePath, document));
+                if (uri.AbsolutePath == "/v1.0/me/calendar/events" && fixture.CalendarFailures > 0)
+                {
+                    fixture.CalendarFailures--;
+                    return Json(new { error = "synthetic" }, HttpStatusCode.ServiceUnavailable);
+                }
                 return uri.AbsolutePath switch
                 {
                     "/v1.0/me/mailFolders/drafts/messages" when fixture.UnknownDraft => Json(new { error = "synthetic" }, HttpStatusCode.ServiceUnavailable),
                     "/v1.0/me/mailFolders/drafts/messages" => Json(new { id = "draft", isDraft = true }, HttpStatusCode.Created),
-                    "/v1.0/me/calendar/events" => Json(new { id = "event" }, HttpStatusCode.Created),
+                    "/v1.0/me/calendar/events" => Json(new { id = "event", webLink = "https://outlook.office.com/calendar/item/fixture" }, HttpStatusCode.Created),
                     _ => throw new InvalidOperationException("Unexpected Graph write.")
                 };
             }

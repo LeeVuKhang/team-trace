@@ -46,6 +46,8 @@ import {
   activityLabel,
   editSnapshot,
   emptyDraft,
+  evidencePurposeLabel,
+  groupEvidence,
   uniqueRecords,
   validDraft,
 } from '../review-models';
@@ -72,6 +74,7 @@ import { HandoffPanel } from '../handoff-panel/handoff-panel';
 export class PersistedOutcomePage {
   readonly activityLabel = activityLabel;
   readonly timestamp = formatTimestamp;
+  readonly purposeLabel = evidencePurposeLabel;
   readonly context = inject(ReviewContext);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -87,8 +90,11 @@ export class PersistedOutcomePage {
     source: () => this.snapshot()?.id,
     computation: () => false,
   });
+  protected readonly evidenceGroups = computed(() =>
+    groupEvidence(this.snapshot()?.evidence ?? []),
+  );
   protected readonly hasMoreEvidence = computed(() => {
-    const items = this.snapshot()?.evidence ?? [];
+    const items = this.evidenceGroups();
     return (
       items.length > this.evidencePreviewCount ||
       items.some((item) => item.content.length > this.evidencePreviewLength)

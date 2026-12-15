@@ -3,9 +3,11 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using TeamTrace.Application.Intake;
 using TeamTrace.Application.MicrosoftGraph;
 using TeamTrace.Domain.Intake;
+using TeamTrace.Infrastructure.MicrosoftGraph;
 using TeamTrace.Infrastructure.Persistence;
 
 namespace TeamTrace.Infrastructure.Intake;
@@ -18,11 +20,16 @@ public static class IntakeRegistration
         services.AddScoped<IntakeService>();
         services.AddScoped<IIntakeService>(sp => sp.GetRequiredService<IntakeService>());
         services.AddScoped<IWorkspaceAuthorization, WorkspaceAuthorization>();
+        services.TryAddScoped<OutlookCalendarScheduler>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<TeamTrace.Application.Members.IWorkspacePeople, TeamTrace.Infrastructure.Members.WorkspacePeopleService>();
+        services.AddScoped<TeamTrace.Application.Notifications.INotificationFeed, TeamTrace.Infrastructure.Notifications.NotificationFeedService>();
         return services;
     }
 }
 
-public sealed class IntakeService(TeamTraceDbContext db, IConfiguration config, IWorkspaceAuthorization authorization) : IIntakeService
+public sealed class IntakeService(TeamTraceDbContext db, IConfiguration config, IWorkspaceAuthorization authorization,
+    OutlookCalendarScheduler calendar) : IIntakeService
 {
     private const int WorkspaceCreationLimit = 2;
 
@@ -182,6 +189,7 @@ public sealed class IntakeService(TeamTraceDbContext db, IConfiguration config, 
         await Lock(workspace, ct);
         await Authorize(user, workspace, true, false, ct);
         var row = AddMeeting(user, workspace, request);
+        await calendar.MeetingScheduledAsync(row, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return row;

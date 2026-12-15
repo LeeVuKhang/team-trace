@@ -58,7 +58,13 @@ describe('real authentication and demo routes', () => {
     http = TestBed.inject(HttpTestingController);
     harness = await RouterTestingHarness.create();
   });
+  // The production shell's notification bell polls in the background; answer it so request checks stay exact.
+  function flushNotifications() {
+    for (const request of http.match('/api/notifications'))
+      request.flush({ unreadCount: 0, items: [] });
+  }
   afterEach(() => {
+    flushNotifications();
     http.verify();
     harness.fixture.destroy();
     Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
@@ -85,6 +91,7 @@ describe('real authentication and demo routes', () => {
       timeout: 3500,
     });
     workspaces.flush([]);
+    flushNotifications();
     await harness.fixture.whenStable();
     harness.detectChanges();
   }

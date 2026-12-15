@@ -5,7 +5,9 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using TeamTrace.Api.Background;
 using TeamTrace.Application.MicrosoftGraph;
 using TeamTrace.Infrastructure.MicrosoftGraph;
 
@@ -34,6 +36,8 @@ internal static class MicrosoftGraphAuthentication
             options.ClientId = settings.Microsoft.ClientId;
             options.ClientSecret = settings.Microsoft.ClientSecret;
             options.KeyRingPath = enabled && !string.IsNullOrWhiteSpace(keyRing) ? keyRing : null;
+            options.FrontendOrigin = settings.FrontendOrigin;
+            options.CalendarSyncPollMilliseconds = configuration.GetValue("MicrosoftGraph:CalendarSyncPollMilliseconds", 3000);
         });
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IMicrosoftTokenProtection, MicrosoftTokenProtection>();
@@ -41,6 +45,8 @@ internal static class MicrosoftGraphAuthentication
         services.AddScoped<IOutlookCalendar, OutlookCalendar>();
         services.AddScoped<IOutlookExport, OutlookExport>();
         services.AddScoped<IMicrosoftAccounts>(sp => sp.GetRequiredService<MicrosoftAccountStore>());
+        services.TryAddScoped<OutlookCalendarScheduler>();
+        services.AddScoped<OutlookCalendarSyncProcessor>();
         services.AddHttpClient<MicrosoftGraphClient>(client =>
         {
             client.Timeout = TimeSpan.FromSeconds(20);
@@ -48,6 +54,7 @@ internal static class MicrosoftGraphAuthentication
         }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
             .RemoveAllLoggers();
         if (!enabled) return;
+        services.AddHostedService<OutlookCalendarSyncWorker>();
         authentication.AddOpenIdConnect(Scheme, _ => { });
         services.AddOptions<OpenIdConnectOptions>(Scheme)
             .Configure<IOptions<ApiAuthenticationOptions>>((oidc, configured) => Configure(oidc, configured.Value));

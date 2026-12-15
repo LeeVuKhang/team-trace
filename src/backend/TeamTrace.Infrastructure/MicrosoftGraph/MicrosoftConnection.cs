@@ -13,6 +13,9 @@ public sealed class MicrosoftConnection
     public string? ProtectedTokens { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
     public bool NeedsReconnect { get; set; }
+
+    /// <summary>The user's opt-in to add confirmed tasks and scheduled meetings to their Outlook calendar automatically.</summary>
+    public bool AutoCalendarSync { get; set; }
 }
 
 public sealed class MicrosoftGraphOptions
@@ -27,4 +30,8 @@ public sealed class MicrosoftGraphOptions
     public string ClientId { get; set; } = "";
     public string ClientSecret { get; set; } = "";
     public string? KeyRingPath { get; set; }
+
+    /// <summary>Trusted frontend origin used for links inside calendar events; empty omits the link.</summary>
+    public string FrontendOrigin { get; set; } = "";
+    public int CalendarSyncPollMilliseconds { get; set; } = 3000;
 }
